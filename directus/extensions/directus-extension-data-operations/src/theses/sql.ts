@@ -86,7 +86,7 @@ ORDER BY 2 DESC, 1`;
 // name, as for the timetables. Bindings: how many years back, the list
 // limit.
 export const recentUnmatchedNamesSql = `WITH ${resolvedSql(thesisTables.map(namesOf).join('\n  UNION ALL\n  '))}
-SELECT n."name", count(*)::integer AS "theses",
+SELECT n."name", count(DISTINCT (n."collection", n."thesis"))::integer AS "theses",
   (array_agg(n."collection" ORDER BY n."year" DESC, n."thesis" DESC))[1] AS "collection",
   (array_agg(n."thesis" ORDER BY n."year" DESC, n."thesis" DESC))[1] AS "id",
   COUNT(*) OVER () AS "total"

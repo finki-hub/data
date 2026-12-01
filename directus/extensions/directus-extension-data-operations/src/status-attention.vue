@@ -13,10 +13,10 @@ import {
 
 // What is not linked up yet: Moodle courses named like a course that
 // nothing counts (and older ones that would fill a year their course counts
-// nobody in), timetable and recent thesis names that match nothing, faculty structure
-// people that match no staff member, daily imports that stopped, and failed
-// calculations. Each list links to its rows and to
-// where the fix goes.
+// nobody in), timetable and recent thesis names that match nothing, faculty
+// structure people that match no staff member, daily imports that stopped,
+// and failed calculations. Each list links to its rows and to where the fix
+// goes.
 const { status } = defineProps<{ status: StatusView }>();
 
 const attention = computed(() => status.attention);
