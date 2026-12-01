@@ -80,6 +80,11 @@ const attentionView = z.object({
     items: z.array(z.object({ course: text, label: text, link: text })),
   }),
   stale: z.array(z.object({ flow: text, lastAt: maybeText, name: text })),
+  // Names on recent theses that match no staff member or alias.
+  theses: z.object({
+    count,
+    items: z.array(z.object({ link: text, name: text, theses: count })),
+  }),
   unmatched: z.object({
     count,
     items: z.array(

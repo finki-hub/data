@@ -115,14 +115,20 @@ type AttentionView = StatusView['attention'];
 
 // Every problem Needs attention lists: failed calculations, stopped
 // imports, unmatched timetable names, faculty structure issues, uncounted
-// look-alike Moodle courses and older ones that would fill a gap year.
+// look-alike Moodle courses, older ones that would fill a gap year and
+// unmatched names on recent theses.
 export const attentionTotal = (status: StatusView): number =>
   status.domains.filter(({ state }) => state === 'failed').length +
   status.attention.stale.length +
   status.attention.unmatched.count +
   status.attention.faculty.count +
   status.attention.lookalikes.count +
-  status.attention.gaps.count;
+  status.attention.gaps.count +
+  status.attention.theses.count;
+
+// How many theses name an unmatched person.
+export const thesesText = (theses: number): string =>
+  theses === 1 ? '1 thesis' : `${String(theses)} theses`;
 
 // The rows of a list the panel leaves out, or null when it shows them all.
 export const moreText = ({

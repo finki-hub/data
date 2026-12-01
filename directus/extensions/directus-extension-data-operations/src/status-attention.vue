@@ -4,14 +4,19 @@ import { computed } from 'vue';
 import type { StatusView } from './status-contract.js';
 
 import { collectionPage } from './managed-flows.js';
-import { attentionTotal, importStoppedText, moreText } from './status-facts.js';
+import {
+  attentionTotal,
+  importStoppedText,
+  moreText,
+  thesesText,
+} from './status-facts.js';
 
 // What is not linked up yet: Moodle courses named like a course that
 // nothing counts (and older ones that would fill a year their course counts
-// nobody in), timetable names that match nothing, faculty structure
-// people that match no staff member, daily imports that stopped, and failed
-// calculations. Each list links to its rows and to
-// where the fix goes.
+// nobody in), timetable and recent thesis names that match nothing, faculty
+// structure people that match no staff member, daily imports that stopped,
+// and failed calculations. Each list links to its rows and to where the fix
+// goes.
 const { status } = defineProps<{ status: StatusView }>();
 
 const attention = computed(() => status.attention);
@@ -112,6 +117,39 @@ const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
         class="note"
       >
         {{ moreText(attention.unmatched) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.theses.count > 0"
+      class="group"
+      data-check="theses"
+    >
+      <h4>Unmatched names on recent theses ({{ attention.theses.count }})</h4>
+      <p class="note">
+        This year's and last year's theses name them as mentor or committee
+        member, but no staff member or Staff Name matches, so those theses do
+        not list them. Add the person under
+        <router-link :to="staffPage">Staff</router-link>, or the name under
+        <router-link :to="fixes.teacher.link">{{
+          fixes.teacher.label
+        }}</router-link>
+        with or without a staff member (without one, the name is ignored).
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.theses.items"
+          :key="item.name"
+        >
+          <router-link :to="item.link">{{ item.name }}</router-link>
+          <span class="note"> · {{ thesesText(item.theses) }}</span>
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.theses)"
+        class="note"
+      >
+        {{ moreText(attention.theses) }}
       </p>
     </div>
 

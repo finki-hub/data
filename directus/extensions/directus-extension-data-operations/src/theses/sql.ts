@@ -39,12 +39,13 @@ SELECT ${values}, left(r.${quoted(date)}, 4)::integer, now()
 FROM json_to_recordset(?::json) AS r(${types})`;
 };
 
-// Every name a thesis of the table gives a staff member, with its role.
+// Every name a thesis of the table gives a staff member, with its role
+// and the table the thesis is in.
 const namesOf = ({ names, table }: ThesisTable): string => {
   const pairs = names
     .map(([role, column]) => `('${role}', t.${quoted(column)})`)
     .join(', ');
-  return `SELECT t."id" AS "thesis", t."year", r."role", r."name"
+  return `SELECT t."id" AS "thesis", '${table}' AS "collection", t."year", r."role", r."name"
   FROM "${table}" t
   CROSS JOIN LATERAL (VALUES ${pairs}) AS r("role", "name")
   WHERE r."name" IS NOT NULL`;
@@ -77,3 +78,22 @@ FROM thesis_names n
 WHERE NOT EXISTS (SELECT 1 FROM teacher_staff s WHERE s."teacher" = n."name")
 GROUP BY n."name"
 ORDER BY 2 DESC, 1`;
+
+// The names of the theses of the last few years (the year in their date
+// is the current one less the binding, or later) that no staff member or
+// alias stands for, most frequent first, each with its latest thesis and
+// the table it is in. A staff alias without a staff member ignores its
+// name, as for the timetables. Bindings: how many years back, the list
+// limit.
+export const recentUnmatchedNamesSql = `WITH ${resolvedSql(thesisTables.map(namesOf).join('\n  UNION ALL\n  '))}
+SELECT n."name", count(DISTINCT (n."collection", n."thesis"))::integer AS "theses",
+  (array_agg(n."collection" ORDER BY n."year" DESC, n."thesis" DESC))[1] AS "collection",
+  (array_agg(n."thesis" ORDER BY n."year" DESC, n."thesis" DESC))[1] AS "id",
+  COUNT(*) OVER () AS "total"
+FROM thesis_names n
+WHERE n."year" >= EXTRACT(YEAR FROM now())::integer - ?
+  AND btrim(n."name") <> ''
+  AND NOT EXISTS (SELECT 1 FROM teacher_staff s WHERE s."teacher" = n."name")
+GROUP BY n."name"
+ORDER BY 2 DESC, 1
+LIMIT ?`;
