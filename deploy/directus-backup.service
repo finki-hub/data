@@ -1,0 +1,11 @@
+[Unit]
+OnFailure=directus-alert@%n.service
+Description=Back up the FINKI Hub Directus database and uploads to R2
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/root/directus/backup.sh
+Nice=10
+IOSchedulingClass=idle

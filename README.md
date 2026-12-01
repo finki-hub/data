@@ -436,6 +436,25 @@ install -m 644 deploy/directus-watch.service deploy/directus-watch.timer \
 systemctl daemon-reload && systemctl enable --now directus-watch.timer
 ```
 
+### Backups
+
+`deploy/backup.sh` runs nightly from `directus-backup.timer` (02:30 UTC). It
+dumps the database (`pg_dump -Fc`, checked with `pg_restore --list`) and
+archives the uploads volume, keeps both in `/root/directus/backups` for 7
+days and uploads them to the private R2 bucket of `backup.env`: `daily/`,
+plus `weekly/` on Sundays (the bucket's lifecycle rules expire old copies).
+The files Directus stores in R2 are copied into `files/` of the same bucket,
+which nothing expires. The keys are read from `backup.env` and
+`storage.env` beside the script. A failed run posts through
+`directus-alert@.service`. To install or update it on the host:
+
+```sh
+install -m 755 deploy/backup.sh /root/directus/backup.sh
+install -m 644 deploy/directus-backup.service deploy/directus-backup.timer \
+  /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now directus-backup.timer
+```
+
 Setup is idempotent: it creates what is missing, realigns enum choices,
 applies the migrations and never overwrites a Studio edit of a preset,
 Flow, panel, folder or permission. It never writes a data record. A request
