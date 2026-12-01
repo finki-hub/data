@@ -69,6 +69,7 @@ const idle: StatusView = {
     gaps: { count: 0, items: [] },
     lookalikes: { count: 0, items: [] },
     stale: [],
+    theses: { count: 0, items: [] },
     unmatched: { count: 0, items: [] },
   },
   claim: null,

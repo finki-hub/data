@@ -12,6 +12,7 @@ import {
   lookalikesFromYear,
   readAttention,
   staleAfterHours,
+  thesisNamesYearsBack,
 } from '../directus/extensions/directus-extension-data-operations/src/attention-reads.js';
 import {
   attentionTotal,
@@ -25,6 +26,7 @@ const fakeSql = (answers: {
   readonly gaps?: readonly unknown[];
   readonly lookalikes: readonly unknown[];
   readonly stale: readonly unknown[];
+  readonly theses?: readonly unknown[];
   readonly unmatched: readonly unknown[];
 }) => {
   const calls: Array<{ bindings: unknown; sql: string }> = [];
@@ -36,6 +38,9 @@ const fakeSql = (answers: {
       }
       if (statement.includes('moodle_left_uncounted')) {
         return Promise.resolve({ rows: answers.lookalikes });
+      }
+      if (statement.includes('thesis_names')) {
+        return Promise.resolve({ rows: answers.theses ?? [] });
       }
       if (statement.includes('faculty_import_issues')) {
         return Promise.resolve({ rows: answers.faculty ?? [] });
@@ -93,6 +98,15 @@ describe('Needs attention', () => {
           stale: false,
         },
       ],
+      theses: [
+        {
+          collection: 'master_theses',
+          id: 1_309,
+          name: 'Oğuzhan Ceylan',
+          theses: '4',
+          total: '8',
+        },
+      ],
       unmatched: [
         {
           collection: 'timetable_slots',
@@ -141,6 +155,16 @@ describe('Needs attention', () => {
       stale: [
         { flow: 'Data / Import timetables', lastAt: null, name: 'Timetables' },
       ],
+      theses: {
+        count: 8,
+        items: [
+          {
+            link: '/content/master_theses/1309',
+            name: 'Oğuzhan Ceylan',
+            theses: 4,
+          },
+        ],
+      },
       unmatched: {
         count: 1,
         items: [
@@ -153,6 +177,7 @@ describe('Needs attention', () => {
       [lookalikesFromYear, attentionListLimit],
       [attentionListLimit],
       [attentionListLimit],
+      [thesisNamesYearsBack, attentionListLimit],
       [staleAfterHours, staleAfterHours, staleAfterHours],
     ]);
     // A course left uncounted on purpose, and an uncounted line of an
@@ -179,8 +204,20 @@ describe('Needs attention', () => {
     expect(calls[1]?.sql).toContain("WHERE y.label ~ '^[0-9]{4}/'");
     // Only the recent timetables, which courses.json reads.
     expect(calls[2]?.sql.match(/t\.recent/gu)).toHaveLength(3);
+    // Thesis names of the last years that nothing matched; a Staff Name
+    // without a staff member keeps its name off the list.
+    expect(calls[4]?.sql).toContain(
+      'n."year" >= EXTRACT(YEAR FROM now())::integer - ?',
+    );
+    expect(calls[4]?.sql).toContain(
+      'NOT EXISTS (SELECT 1 FROM teacher_staff s WHERE s."teacher" = n."name")',
+    );
+    expect(calls[4]?.sql).toContain('FROM "bachelor_theses" t');
+    expect(calls[4]?.sql).toContain('FROM "master_theses" t');
   });
+});
 
+describe('Needs attention, empty and totalled', () => {
   test('counts nothing when every list is empty', async () => {
     const { sql } = fakeSql({ lookalikes: [], stale: [], unmatched: [] });
 
@@ -189,6 +226,7 @@ describe('Needs attention', () => {
       gaps: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
       stale: [],
+      theses: { count: 0, items: [] },
       unmatched: { count: 0, items: [] },
     });
   });
@@ -200,6 +238,7 @@ describe('Needs attention', () => {
         gaps: { count: 5, items: [] },
         lookalikes: { count: 2, items: [] },
         stale: [{ flow: 'Data / Import theses', lastAt: null, name: 'Theses' }],
+        theses: { count: 6, items: [] },
         unmatched: { count: 3, items: [] },
       },
       domains: [
@@ -220,7 +259,7 @@ describe('Needs attention', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(16);
+    expect(attentionTotal(status)).toBe(22);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

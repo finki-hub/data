@@ -5,6 +5,7 @@ import type { AttentionView } from './status-contract.js';
 
 import { issueKinds } from './faculty/vocabulary.js';
 import { itemPage } from './managed-flows.js';
+import { recentUnmatchedNamesSql } from './theses/sql.js';
 
 // The reads of the Needs attention section: data that is not linked up
 // yet, each a bounded statement with bound values only.
@@ -19,6 +20,11 @@ export const staleAfterHours = 26;
 // The first year of the current accreditations (2018 and 2023): an older
 // Moodle course belongs to an earlier curriculum, which is not counted.
 export const lookalikesFromYear = 2_018;
+
+// How many years back the unmatched thesis names reach: this year's and
+// last year's theses, so a new mentor missing from Staff is noticed while
+// an old thesis of a former or outside committee member is not.
+export const thesisNamesYearsBack = 1;
 
 // The Latin letters that look like a Cyrillic one, and those Cyrillic
 // letters: a Moodle name typed with a Latin K or T ("Компјутерски
@@ -197,6 +203,14 @@ const facultyRow = z.object({
   total,
 });
 
+const thesisNameRow = z.object({
+  collection: z.enum(['bachelor_theses', 'master_theses']),
+  id,
+  name: z.string(),
+  theses: z.coerce.number().int(),
+  total,
+});
+
 const staleRow = z.object({
   flow: z.string(),
   last_at: z.string().nullable(),
@@ -219,6 +233,9 @@ export const readAttention = async (
   ).rows;
   const faculty = resultRows(facultyRow).parse(
     await sql.raw(facultySql, [limit]),
+  ).rows;
+  const thesisNames = resultRows(thesisNameRow).parse(
+    await sql.raw(recentUnmatchedNamesSql, [thesisNamesYearsBack, limit]),
   ).rows;
   const imports = resultRows(staleRow).parse(
     await sql.raw(staleSql, [
@@ -258,6 +275,14 @@ export const readAttention = async (
     stale: imports
       .filter(({ stale }) => stale)
       .map((row) => ({ flow: row.flow, lastAt: row.last_at, name: row.name })),
+    theses: {
+      count: thesisNames[0]?.total ?? 0,
+      items: thesisNames.map((row) => ({
+        link: itemPage(row.collection, row.id),
+        name: row.name,
+        theses: row.theses,
+      })),
+    },
     unmatched: {
       count: unmatched[0]?.total ?? 0,
       items: unmatched.map((row) => ({

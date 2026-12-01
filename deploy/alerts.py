@@ -18,6 +18,8 @@
     - the timetable import not succeeding for over a day
     - the thesis import not succeeding for over a day
     - the faculty structure import not succeeding for over a day
+    - names on this year's and last year's theses that match no staff
+      member or Staff Name (each posted once, when it first appears)
 
 The webhook URL is read from /root/directus/alerts.env (DISCORD_WEBHOOK_URL)
 and never printed. The last seen state lives in /var/lib/directus-alerts, so
@@ -64,6 +66,31 @@ join lateral (
 join courses c on c.id = best.id
 order by e.label
 """.replace("FOLD", FOLD)
+# Names on this year's and last year's theses that no committee row holds
+# (no staff member or Staff Name matched them, as in theses/sql.ts), unless
+# a Staff Name without a staff member ignores them. Names compare as the
+# import compares them: trimmed, lower case, inner whitespace collapsed.
+THESIS_UNMATCHED = r"""
+with names as (
+  select t.id, r.name, 'bachelor_thesis_staff' committee from bachelor_theses t
+  cross join lateral (values (t.mentor), (t.member_1), (t.member_2)) r(name)
+  where t.year >= extract(year from now())::integer - 1
+  union all
+  select t.id, r.name, 'master_thesis_staff' from master_theses t
+  cross join lateral (values (t.mentor), (t.president), (t.member)) r(name)
+  where t.year >= extract(year from now())::integer - 1
+)
+select distinct n.name from names n
+where btrim(coalesce(n.name, '')) <> ''
+  and not exists (select 1 from bachelor_thesis_staff s
+    where n.committee = 'bachelor_thesis_staff' and s.thesis = n.id and s.name = n.name)
+  and not exists (select 1 from master_thesis_staff s
+    where n.committee = 'master_thesis_staff' and s.thesis = n.id and s.name = n.name)
+  and not exists (select 1 from staff_aliases a where a.staff is null
+    and lower(regexp_replace(btrim(a.name), '\s+', ' ', 'g'))
+      = lower(regexp_replace(btrim(n.name), '\s+', ' ', 'g')))
+order by 1
+"""
 CATALOG = "https://data.finki-hub.com/catalog/courses.json"
 # The daily import runs at 04:30; a day plus two hours of slack.
 TIMETABLE_STALE_SECONDS = 26 * 3600
@@ -198,6 +225,26 @@ def check_timetable_names(state: dict) -> list[str]:
     ]
 
 
+def check_thesis_names(state: dict) -> list[str]:
+    """Names on recent theses that match no staff member, each posted once.
+    The first check records the ones already there silently."""
+    rows = sql(THESIS_UNMATCHED)
+    unmatched = rows.splitlines() if rows else []
+    baseline = "thesis_unmatched" not in state
+    known = set(state.get("thesis_unmatched", []))
+    state["thesis_unmatched"] = unmatched
+    new = [name for name in unmatched if name not in known]
+    if baseline or not new:
+        return []
+    return [
+        "⚠️ **New thesis names that match no staff member**: "
+        + ", ".join(f'"{name}"' for name in new[:10])
+        + (f" and {len(new) - 10} more" if len(new) > 10 else "")
+        + ". Add the person under Staff, or the name under Internals → "
+        "Staff Names in Studio (without a staff member to ignore it)."
+    ]
+
+
 def check_stale(state: dict, *, key: str, table: str, column: str,
                 limit: int, what: str, flow: str) -> list[str]:
     """An import whose last success (the newest `column` of `table`) is older
@@ -252,6 +299,7 @@ def watch() -> None:
         *check_operations(state),
         *check_health(state),
         *check_timetable_names(state),
+        *check_thesis_names(state),
         *check_stale(state, key="timetables_stale", table="timetables",
                      column="checked_at", limit=TIMETABLE_STALE_SECONDS,
                      what="timetable", flow="Import timetables"),
