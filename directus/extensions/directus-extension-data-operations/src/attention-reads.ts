@@ -88,10 +88,13 @@ LIMIT ?`;
 // the years before and after, so the count most likely misses them (a
 // misspelled name, a renamed course). Bindings: lookalikesFromYear, the
 // list limit.
+// An academic year whose label does not start with its first year
+// ("2015/2016") is skipped rather than failing the whole read.
 const gapSql = `WITH counts AS MATERIALIZED (
-  SELECT x.course, split_part(y.label, '/', 1)::integer AS year, x.count
+  SELECT x.course, substring(y.label from '^([0-9]{4})/')::integer AS year, x.count
   FROM course_enrollments x
   JOIN academic_years y ON y.id = x.academic_year
+  WHERE y.label ~ '^[0-9]{4}/'
 ),
 gaps AS (
   SELECT g.course, g.year FROM counts g

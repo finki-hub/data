@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import type { SqlClient } from '../directus/extensions/directus-extension-data-operations/src/coordination/sql-port.js';
@@ -6,6 +7,8 @@ import type { StatusView } from '../directus/extensions/directus-extension-data-
 import {
   attentionListLimit,
   foldSql,
+  homoglyphsCyrillic,
+  homoglyphsLatin,
   lookalikesFromYear,
   readAttention,
   staleAfterHours,
@@ -28,7 +31,7 @@ const fakeSql = (answers: {
   const sql = {
     raw: (statement: string, bindings?: unknown) => {
       calls.push({ bindings, sql: statement });
-      if (statement.includes('course_enrollments')) {
+      if (statement.includes('gaps AS (')) {
         return Promise.resolve({ rows: answers.gaps ?? [] });
       }
       if (statement.includes('moodle_left_uncounted')) {
@@ -172,6 +175,8 @@ describe('Needs attention', () => {
     expect(calls[1]?.sql).toContain('p.year = g.year - 1 AND p.count >= 5');
     expect(calls[1]?.sql).toContain('n.year = g.year + 1 AND n.count >= 5');
     expect(calls[1]?.sql).toContain('g.course = l.course AND g.year = l.year');
+    // A malformed academic year label is skipped, never cast.
+    expect(calls[1]?.sql).toContain("WHERE y.label ~ '^[0-9]{4}/'");
     // Only the recent timetables, which courses.json reads.
     expect(calls[2]?.sql.match(/t\.recent/gu)).toHaveLength(3);
   });
@@ -239,5 +244,18 @@ describe('Needs attention', () => {
     ).toBe(
       'Timetables: last success never. Run Data / Import timetables to see why.',
     );
+  });
+});
+
+describe('the look-alike fold', () => {
+  test('folds the same look-alike letters as the Discord alert', () => {
+    // deploy/alerts.py repeats the fold in its own query, so the dashboard
+    // and the alert agree on which Moodle courses look like a course.
+    const alerts = readFileSync('deploy/alerts.py', 'utf8');
+
+    expect(alerts).toContain(
+      `FOLD = "'${homoglyphsLatin}', '${homoglyphsCyrillic}'"`,
+    );
+    expect(homoglyphsLatin).toHaveLength(homoglyphsCyrillic.length);
   });
 });
