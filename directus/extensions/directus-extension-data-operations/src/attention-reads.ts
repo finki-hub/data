@@ -20,41 +20,92 @@ export const staleAfterHours = 26;
 // Moodle course belongs to an earlier curriculum, which is not counted.
 export const lookalikesFromYear = 2_018;
 
-// Moodle courses of the current accreditations (their first year in the
-// name is lookalikesFromYear or later) with at least 5 students that the
-// last count counted for nothing, whose name starts with the name, English
-// name or a Course Name of a course (the longest that matches, of 6
-// letters or more), unless listed in Left Uncounted; the most recent
-// first. The alert in deploy/alerts.py posts the new ones of every year.
-// Bindings: lookalikesFromYear, the list limit.
-const lookalikeSql = String.raw`WITH candidates AS (
+// The Latin letters that look like a Cyrillic one, and those Cyrillic
+// letters: a Moodle name typed with a Latin K or T ("Компјутерски
+// Kомпоненти", "Менаџмент на ИКT") still looks like its course. Both sides
+// of a comparison are lowercased and folded, so English names compare as
+// before.
+export const homoglyphsLatin = 'abcehjkmopstxy';
+export const homoglyphsCyrillic = 'авсенјкморѕтху';
+
+// A text lowercased with its Latin look-alike letters folded to Cyrillic.
+export const foldSql = (text: string): string =>
+  `translate(lower(${text}), '${homoglyphsLatin}', '${homoglyphsCyrillic}')`;
+
+// The uncounted Moodle courses with a year in the name and at least 5
+// students, unless listed in Left Uncounted, each with the course whose
+// name, English name or Course Name (folded, of 6 letters or more) is the
+// longest start of its folded name. A Course Name without a course wins
+// like any other and then matches no course, so that name is left out.
+// Only the Moodle courses whose year (the first in the name) meets
+// `yearCondition` are compared, since comparing names is the costly part.
+const lookalikesCte = (yearCondition: string): string => `candidates AS (
   SELECT e.id, e.label, substring(e.label from '(20[0-9]{2})')::integer AS year
   FROM moodle_course_entries e
-  WHERE substring(e.label from '(20[0-9]{2})')::integer >= ?
+  WHERE substring(e.label from '(20[0-9]{2})')::integer ${yearCondition}
     AND NOT EXISTS (SELECT 1 FROM moodle_counted_lines l WHERE l.entry = e.id)
     AND NOT EXISTS (SELECT 1 FROM moodle_left_uncounted u WHERE u.entry = e.id)
 ),
-sized AS (
-  SELECT c.id, c.label, c.year FROM candidates c
+sized AS MATERIALIZED (
+  SELECT c.id, c.label, c.year,
+    ${foldSql(String.raw`regexp_replace(c.label, '\s+', ' ', 'g')`)} AS folded
+  FROM candidates c
   JOIN moodle_history_memberships m ON m.entry = c.id
   GROUP BY c.id, c.label, c.year
   HAVING COUNT(*) >= 5
 ),
-names AS (
-  SELECT id, lower(name) n FROM courses
-  UNION SELECT id, lower(name_en) FROM courses WHERE name_en IS NOT NULL
-  UNION SELECT course, lower(name) FROM course_aliases
-)
-SELECT s.id, s.label, c.name AS course, COUNT(*) OVER () AS total
-FROM sized s
-JOIN LATERAL (
-  SELECT names.id FROM names
-  WHERE length(names.n) >= 6
-    AND starts_with(lower(regexp_replace(s.label, '\s+', ' ', 'g')), names.n)
-  ORDER BY length(names.n) DESC LIMIT 1
-) best ON TRUE
-JOIN courses c ON c.id = best.id
-ORDER BY s.year DESC, s.label
+names AS MATERIALIZED (
+  SELECT id, ${foldSql('name')} n FROM courses
+  UNION SELECT id, ${foldSql('name_en')} FROM courses WHERE name_en IS NOT NULL
+  UNION SELECT course, ${foldSql('name')} FROM course_aliases
+),
+lookalikes AS (
+  SELECT s.id, s.label, s.year, best.id AS course
+  FROM sized s
+  JOIN LATERAL (
+    SELECT names.id FROM names
+    WHERE length(names.n) >= 6
+      AND starts_with(s.folded, names.n)
+    ORDER BY length(names.n) DESC LIMIT 1
+  ) best ON TRUE
+)`;
+
+// Moodle courses of the current accreditations (their first year in the
+// name is lookalikesFromYear or later) that look like a course but the
+// last count counted for nothing; the most recent first. The alert in
+// deploy/alerts.py posts the new ones of every year.
+// Bindings: lookalikesFromYear, the list limit.
+const lookalikeSql = `WITH ${lookalikesCte('>= ?')}
+SELECT l.id, l.label, c.name AS course, COUNT(*) OVER () AS total
+FROM lookalikes l
+JOIN courses c ON c.id = l.course
+ORDER BY l.year DESC, l.label
+LIMIT ?`;
+
+// Older look-alike Moodle courses (before lookalikesFromYear, which the
+// list above leaves to the earlier curricula) that would fill a gap: their
+// course counts nothing in their academic year but at least 5 students in
+// the years before and after, so the count most likely misses them (a
+// misspelled name, a renamed course). Bindings: lookalikesFromYear, the
+// list limit.
+const gapSql = `WITH counts AS MATERIALIZED (
+  SELECT x.course, split_part(y.label, '/', 1)::integer AS year, x.count
+  FROM course_enrollments x
+  JOIN academic_years y ON y.id = x.academic_year
+),
+gaps AS (
+  SELECT g.course, g.year FROM counts g
+  JOIN counts p ON p.course = g.course AND p.year = g.year - 1 AND p.count >= 5
+  JOIN counts n ON n.course = g.course AND n.year = g.year + 1 AND n.count >= 5
+  WHERE g.count = 0 AND g.year < ?
+),
+${lookalikesCte('IN (SELECT year FROM gaps)')}
+SELECT l.id, l.label, c.name AS course,
+  concat(l.year, '/', l.year + 1) AS academic_year, COUNT(*) OVER () AS total
+FROM lookalikes l
+JOIN gaps g ON g.course = l.course AND g.year = l.year
+JOIN courses c ON c.id = l.course
+ORDER BY l.year DESC, l.label
 LIMIT ?`;
 
 // The subjects, teachers and rooms of the recent timetables (the ones
@@ -118,6 +169,14 @@ const lookalikeRow = z.object({
   total,
 });
 
+const gapRow = z.object({
+  academic_year: z.string(),
+  course: z.string(),
+  id,
+  label: z.string(),
+  total,
+});
+
 const unmatchedRow = z.object({
   collection: z.string(),
   id,
@@ -149,6 +208,9 @@ export const readAttention = async (
   const lookalikes = resultRows(lookalikeRow).parse(
     await sql.raw(lookalikeSql, [lookalikesFromYear, limit]),
   ).rows;
+  const gaps = resultRows(gapRow).parse(
+    await sql.raw(gapSql, [lookalikesFromYear, limit]),
+  ).rows;
   const unmatched = resultRows(unmatchedRow).parse(
     await sql.raw(unmatchedSql, [limit]),
   ).rows;
@@ -171,6 +233,15 @@ export const readAttention = async (
         kind: row.kind,
         link: itemPage('faculty_import_issues', row.id),
         name: row.name,
+      })),
+    },
+    gaps: {
+      count: gaps[0]?.total ?? 0,
+      items: gaps.map((row) => ({
+        academicYear: row.academic_year,
+        course: row.course,
+        label: row.label,
+        link: itemPage('moodle_course_entries', row.id),
       })),
     },
     lookalikes: {

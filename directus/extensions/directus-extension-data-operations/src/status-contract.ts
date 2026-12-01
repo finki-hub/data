@@ -67,6 +67,14 @@ const attentionView = z.object({
       }),
     ),
   }),
+  // Older look-alike Moodle courses that would fill a year their course
+  // counts nothing in.
+  gaps: z.object({
+    count,
+    items: z.array(
+      z.object({ academicYear: text, course: text, label: text, link: text }),
+    ),
+  }),
   lookalikes: z.object({
     count,
     items: z.array(z.object({ course: text, label: text, link: text })),

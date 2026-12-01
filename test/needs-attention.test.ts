@@ -5,6 +5,7 @@ import type { StatusView } from '../directus/extensions/directus-extension-data-
 
 import {
   attentionListLimit,
+  foldSql,
   lookalikesFromYear,
   readAttention,
   staleAfterHours,
@@ -18,6 +19,7 @@ import {
 // A database stand-in that answers each statement by what it reads.
 const fakeSql = (answers: {
   readonly faculty?: readonly unknown[];
+  readonly gaps?: readonly unknown[];
   readonly lookalikes: readonly unknown[];
   readonly stale: readonly unknown[];
   readonly unmatched: readonly unknown[];
@@ -26,6 +28,9 @@ const fakeSql = (answers: {
   const sql = {
     raw: (statement: string, bindings?: unknown) => {
       calls.push({ bindings, sql: statement });
+      if (statement.includes('course_enrollments')) {
+        return Promise.resolve({ rows: answers.gaps ?? [] });
+      }
       if (statement.includes('moodle_left_uncounted')) {
         return Promise.resolve({ rows: answers.lookalikes });
       }
@@ -44,6 +49,15 @@ const fakeSql = (answers: {
 describe('Needs attention', () => {
   test('reads the look-alike Moodle courses, unmatched names and stopped imports', async () => {
     const { calls, sql } = fakeSql({
+      gaps: [
+        {
+          academic_year: '2015/2016',
+          course: 'Компјутерски компоненти',
+          id: 1_862,
+          label: 'Компјутерски Kомпоненти 2015-2016',
+          total: '1',
+        },
+      ],
       faculty: [
         {
           body: 'Teaching and research council',
@@ -88,6 +102,17 @@ describe('Needs attention', () => {
     });
 
     await expect(readAttention(sql)).resolves.toEqual({
+      gaps: {
+        count: 1,
+        items: [
+          {
+            academicYear: '2015/2016',
+            course: 'Компјутерски компоненти',
+            label: 'Компјутерски Kомпоненти 2015-2016',
+            link: '/content/moodle_course_entries/1862',
+          },
+        ],
+      },
       faculty: {
         count: 2,
         items: [
@@ -122,6 +147,7 @@ describe('Needs attention', () => {
     });
     expect(calls.map(({ bindings }) => bindings)).toEqual([
       [lookalikesFromYear, attentionListLimit],
+      [lookalikesFromYear, attentionListLimit],
       [attentionListLimit],
       [attentionListLimit],
       [staleAfterHours, staleAfterHours, staleAfterHours],
@@ -131,10 +157,23 @@ describe('Needs attention', () => {
     expect(calls[0]?.sql).toContain(
       'NOT EXISTS (SELECT 1 FROM moodle_left_uncounted u WHERE u.entry = e.id)',
     );
-    expect(calls[0]?.sql).toContain("substring(e.label from '(20[0-9]{2})')");
+    expect(calls[0]?.sql).toContain(
+      "substring(e.label from '(20[0-9]{2})')::integer >= ?",
+    );
     expect(calls[0]?.sql).toContain('HAVING COUNT(*) >= 5');
+    // Both sides of a name comparison fold the Latin look-alike letters.
+    expect(calls[0]?.sql).toContain(foldSql('name'));
+    expect(calls[0]?.sql).toContain(
+      foldSql(String.raw`regexp_replace(c.label, '\s+', ' ', 'g')`),
+    );
+    // A gap: nothing counted in the year, at least 5 in the years around it,
+    // and only before the current accreditations.
+    expect(calls[1]?.sql).toContain('g.count = 0 AND g.year < ?');
+    expect(calls[1]?.sql).toContain('p.year = g.year - 1 AND p.count >= 5');
+    expect(calls[1]?.sql).toContain('n.year = g.year + 1 AND n.count >= 5');
+    expect(calls[1]?.sql).toContain('g.course = l.course AND g.year = l.year');
     // Only the recent timetables, which courses.json reads.
-    expect(calls[1]?.sql.match(/t\.recent/gu)).toHaveLength(3);
+    expect(calls[2]?.sql.match(/t\.recent/gu)).toHaveLength(3);
   });
 
   test('counts nothing when every list is empty', async () => {
@@ -142,6 +181,7 @@ describe('Needs attention', () => {
 
     await expect(readAttention(sql)).resolves.toEqual({
       faculty: { count: 0, items: [] },
+      gaps: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
       stale: [],
       unmatched: { count: 0, items: [] },
@@ -152,6 +192,7 @@ describe('Needs attention', () => {
     const status = {
       attention: {
         faculty: { count: 4, items: [] },
+        gaps: { count: 5, items: [] },
         lookalikes: { count: 2, items: [] },
         stale: [{ flow: 'Data / Import theses', lastAt: null, name: 'Theses' }],
         unmatched: { count: 3, items: [] },
@@ -174,7 +215,7 @@ describe('Needs attention', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(11);
+    expect(attentionTotal(status)).toBe(16);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

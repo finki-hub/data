@@ -13,7 +13,8 @@
       (each posted once, when it first appears)
     - Moodle courses that are not counted although their name starts with a
       course's name, English name or alias (a pattern that misses a new
-      spelling or an English group); posted once each, when it first appears
+      spelling, an English group or a Latin letter typed for a Cyrillic one);
+      posted once each, when it first appears
     - the timetable import not succeeding for over a day
     - the thesis import not succeeding for over a day
     - the faculty structure import not succeeding for over a day
@@ -32,29 +33,37 @@ import urllib.request
 ENV = pathlib.Path("/root/directus/alerts.env")
 STATE = pathlib.Path("/var/lib/directus-alerts/state.json")
 OVERTAKEN = {"SOURCE_CHANGED", "FINGERPRINT_CHANGED"}
+# The Latin letters that look like a Cyrillic one, folded to that letter on
+# both sides of a name comparison (as in attention-reads.ts), so a Moodle
+# name typed with a Latin K or T still looks like its course.
+FOLD = "'abcehjkmopstxy', 'авсенјкморѕтху'"
 # Uncounted Moodle courses named like a course: label, then the course whose
 # name, English name or alias is the longest prefix of it.
 MOODLE_UNCOUNTED = r"""
-with names as (
-  select id, lower(name) n from courses
-  union select id, lower(name_en) from courses where name_en is not null
-  union select course, lower(name) from course_aliases
+with names as materialized (
+  select id, translate(lower(name), FOLD) n from courses
+  union select id, translate(lower(name_en), FOLD) from courses where name_en is not null
+  union select course, translate(lower(name), FOLD) from course_aliases
+),
+entries as materialized (
+  select e.label,
+    translate(lower(regexp_replace(e.label, '\s+', ' ', 'g')), FOLD) folded
+  from moodle_course_entries e
+  where e.label ~ '\d{4}'
+    and not exists (select 1 from moodle_counted_lines l where l.entry = e.id)
+    and not exists (select 1 from moodle_left_uncounted u where u.entry = e.id)
+    and (select count(*) from moodle_history_memberships m where m.entry = e.id) >= 5
 )
 select e.label, c.name
-from moodle_course_entries e
+from entries e
 join lateral (
   select names.id from names
-  where length(names.n) >= 6
-    and starts_with(lower(regexp_replace(e.label, '\s+', ' ', 'g')), names.n)
+  where length(names.n) >= 6 and starts_with(e.folded, names.n)
   order by length(names.n) desc limit 1
 ) best on true
 join courses c on c.id = best.id
-where e.label ~ '\d{4}'
-  and not exists (select 1 from moodle_counted_lines l where l.entry = e.id)
-  and not exists (select 1 from moodle_left_uncounted u where u.entry = e.id)
-  and (select count(*) from moodle_history_memberships m where m.entry = e.id) >= 5
 order by e.label
-"""
+""".replace("FOLD", FOLD)
 CATALOG = "https://data.finki-hub.com/catalog/courses.json"
 # The daily import runs at 04:30; a day plus two hours of slack.
 TIMETABLE_STALE_SECONDS = 26 * 3600
