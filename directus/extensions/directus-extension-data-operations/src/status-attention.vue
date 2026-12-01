@@ -7,7 +7,8 @@ import { collectionPage } from './managed-flows.js';
 import { attentionTotal, importStoppedText, moreText } from './status-facts.js';
 
 // What is not linked up yet: Moodle courses named like a course that
-// nothing counts, timetable names that match nothing, faculty structure
+// nothing counts (and older ones that would fill a year their course counts
+// nobody in), timetable names that match nothing, faculty structure
 // people that match no staff member, daily imports that stopped, and failed
 // calculations. Each list links to its rows and to
 // where the fix goes.
@@ -176,6 +177,42 @@ const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
         class="note"
       >
         {{ moreText(attention.lookalikes) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.gaps.count > 0"
+      class="group"
+      data-check="gaps"
+    >
+      <h4>
+        Older Moodle courses that would fill a gap year ({{
+          attention.gaps.count
+        }})
+      </h4>
+      <p class="note">
+        Their course counts nobody in that year but students in the years around
+        it, so the count most likely misses this Moodle course. If it is that
+        course, fix its Moodle Patterns or add a Moodle Course Link; if it is
+        another one, add it to
+        <router-link :to="leftUncounted">Left Uncounted</router-link>.
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.gaps.items"
+          :key="item.link"
+        >
+          <router-link :to="item.link">{{ item.label }}</router-link>
+          <span class="note">
+            · {{ item.course }} counts nobody in {{ item.academicYear }}</span
+          >
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.gaps)"
+        class="note"
+      >
+        {{ moreText(attention.gaps) }}
       </p>
     </div>
   </section>

@@ -360,10 +360,16 @@ that is not linked up yet, each row linking to where it is fixed:
   (add a Course, Staff or Room Name, or mark it ignored there);
 - Moodle courses of the current accreditations (2018 on) with at least 5
   students that nothing counts but whose name starts with a course's name.
-  Fix the course's Moodle Patterns or add a Moodle Course Link; a Moodle
-  course that is another course goes into **Left Uncounted**
-  (`moodle_left_uncounted`, Enrollments), which only removes it from this
-  list and from the alert.
+  Latin letters typed for their Cyrillic look-alikes (a Latin K in
+  "Kомпоненти", a Latin T in "ИКT") do not hide the match: both names are
+  compared with them folded to Cyrillic. Fix the course's Moodle Patterns or
+  add a Moodle Course Link; a Moodle course that is another course goes into
+  **Left Uncounted** (`moodle_left_uncounted`, Enrollments), which only
+  removes it from this list and from the alert;
+- older Moodle courses (before 2018) named like a course that would fill a
+  gap year: their course counts nobody in that academic year but at least 5
+  students in the years before and after, so the count most likely misses
+  them. They are fixed the same way.
 
 Below it, the dashboard shows the calculations and their last
 failure, the Moodle snapshot counts and the rows whose **Published** flags
@@ -407,7 +413,7 @@ once when it is resolved:
   or room;
 - new Moodle courses that are not counted although their name starts with a
   course's name, English name or alias (a Moodle pattern that misses a new
-  spelling or an English group).
+  spelling, an English group or a Latin letter typed for a Cyrillic one).
 
 `directus-alert@.service` posts when a unit it is the `OnFailure` of fails
 (the Moodle sync and the watch itself). The webhook URL is read from

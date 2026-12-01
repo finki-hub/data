@@ -114,14 +114,15 @@ export const lastErrorText = ({
 type AttentionView = StatusView['attention'];
 
 // Every problem Needs attention lists: failed calculations, stopped
-// imports, unmatched timetable names, faculty structure issues and
-// uncounted look-alike Moodle courses.
+// imports, unmatched timetable names, faculty structure issues, uncounted
+// look-alike Moodle courses and older ones that would fill a gap year.
 export const attentionTotal = (status: StatusView): number =>
   status.domains.filter(({ state }) => state === 'failed').length +
   status.attention.stale.length +
   status.attention.unmatched.count +
   status.attention.faculty.count +
-  status.attention.lookalikes.count;
+  status.attention.lookalikes.count +
+  status.attention.gaps.count;
 
 // The rows of a list the panel leaves out, or null when it shows them all.
 export const moreText = ({
