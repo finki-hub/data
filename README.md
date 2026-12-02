@@ -155,8 +155,10 @@ extension that setup applies.
 
 A course's count for an academic year is the number of distinct Moodle
 accounts in at least one Moodle course (`moodle_course_entries`, **Moodle
-Courses**) counted for that course and year. Two kinds of rule count a
-Moodle course:
+Courses**) counted for that course and year. Staff accounts, the ones
+whose mail is at `@finki.ukim.mk` itself (not `@students.finki.ukim.mk`),
+teach the course and are left out; an account with no mail counts. Two
+kinds of rule count a Moodle course:
 
 - a **Moodle Pattern** (`moodle_pattern_mappings`) tests its pattern
   against each Moodle course name and, for an all-years pattern, reads the
