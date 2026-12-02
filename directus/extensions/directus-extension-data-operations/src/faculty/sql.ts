@@ -19,6 +19,10 @@ FROM "curriculum_entries" e JOIN "curriculum_generations" g ON g."id" = e."gener
 WHERE g."published" AND e."url" IS NOT NULL
 GROUP BY e."url" ORDER BY e."url"`;
 
+// The syllabus links the last run reported missing, read before the
+// issues are replaced.
+export const flaggedSyllabiSql = `SELECT "detail" FROM "faculty_import_issues" WHERE "kind" = 'missing_syllabus'`;
+
 // The holders of the latest term of the dean's office.
 export const currentTermSql = `SELECT d."position", s."id" AS "staff", s."name", d."year"
 FROM "deans_office" d JOIN "staff" s ON s."id" = d."staff"

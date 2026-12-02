@@ -300,10 +300,11 @@ hand.
 
 The same run checks the syllabus link (`/subject/<code>`) of every
 curriculum entry of a published generation: a page the site serves only for
-a code it does not know (its title is the bare code) is listed in **Needs
-attention** as a missing syllabus page, naming the entries that link it. A
-page that still fails after three tries (the site answers bursts with 503)
-is left unchecked and never fails the import.
+a code it does not know (its title is the bare code), or answers with 404 or
+410, is listed in **Needs attention** as a missing syllabus page, naming the
+entries that link it. A page that still fails after three tries (the site
+answers bursts with 503) is left unchecked and never fails the import; one
+the last run listed stays listed until a run reads it.
 
 People are matched to staff by their profile page (`staff.profile`), then
 email, then name without titles; a name two staff members share matches no

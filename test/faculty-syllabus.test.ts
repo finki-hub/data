@@ -33,8 +33,9 @@ describe('isMissingSyllabus', () => {
 });
 
 describe('readMissingSyllabi', () => {
-  test('reports each unknown code once, naming its entries; a failing page is left unchecked', async () => {
+  test('reports each unknown or gone code once, naming its entries; a failing page is left unchecked', async () => {
     const failing = subject('F23L1S001');
+    const gone = subject('F23L1S002');
     const calls: Record<string, number> = {};
     const pages: Record<string, string> = {
       [subject('F18L3S07')]: syllabusPage('F18L3S07'),
@@ -43,10 +44,12 @@ describe('readMissingSyllabi', () => {
     const text = (url: string): Promise<string> => {
       calls[url] = (calls[url] ?? 0) + 1;
       const page = pages[url];
+      const status = url === gone ? 404 : 503;
       return page === undefined
         ? Promise.reject(
-            new FacultyImportError(`${url}: HTTP 503`, {
+            new FacultyImportError(`${url}: HTTP ${String(status)}`, {
               code: 'FACULTY_SITE_FAILED',
+              status,
             }),
           )
         : Promise.resolve(page);
@@ -65,11 +68,12 @@ describe('readMissingSyllabi', () => {
       { entries: 'Биолошки (2018)', url: subject('F18L3S07') },
       { entries: 'Биолошки (2023)', url: subject('F18L3S078') },
       { entries: 'Некој (2023)', url: failing },
+      { entries: 'Избришан (2023)', url: gone },
       { entries: 'Стар (2018)', url: 'https://oldsite.finki.ukim.mk/x' },
     ]);
 
     expect(result).toEqual({
-      checked: 2,
+      checked: 3,
       issues: [
         {
           body: 'Curricula',
@@ -79,13 +83,22 @@ describe('readMissingSyllabi', () => {
           name: 'Биолошки (2018)',
           profile: null,
         },
+        {
+          body: 'Curricula',
+          detail: gone,
+          email: null,
+          kind: 'missing_syllabus',
+          name: 'Избришан (2023)',
+          profile: null,
+        },
       ],
-      unchecked: 1,
+      unchecked: [{ entries: 'Некој (2023)', url: failing }],
     });
-    // Three tries of the failing page, with pauses between; the page off
-    // the site is never read.
+    // Three tries of the failing page, with pauses between; one of the gone
+    // page; the page off the site is never read.
     expect(calls[failing]).toBe(3);
-    expect(Object.keys(calls)).toHaveLength(3);
+    expect(calls[gone]).toBe(1);
+    expect(Object.keys(calls)).toHaveLength(4);
     expect(paused.length).toBeGreaterThan(10);
   });
 

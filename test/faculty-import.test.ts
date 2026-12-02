@@ -38,12 +38,14 @@ import {
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/parse.js';
 import {
   buildPlan,
+  type IssueRow,
   type Pages,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/plan.js';
 import {
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
+  flaggedSyllabiSql,
   insertBodyMembersSql,
   insertInstitutesSql,
   insertIssuesSql,
@@ -559,6 +561,7 @@ type Statement = { readonly bindings: SqlBinding[]; readonly sql: string };
 
 const fakeDatabase = (
   links: ReadonlyArray<{ entries: string; url: string }> = [],
+  flagged: readonly string[] = [],
 ) => {
   const transactions: Statement[][] = [];
   const client = (log: Statement[]): SqlClient => ({
@@ -566,6 +569,11 @@ const fakeDatabase = (
       log.push({ bindings, sql });
       if (sql === syllabusLinksSql) {
         return Promise.resolve({ rows: links });
+      }
+      if (sql === flaggedSyllabiSql) {
+        return Promise.resolve({
+          rows: flagged.map((detail) => ({ detail })),
+        });
       }
       if (sql === staffRefsSql) {
         return Promise.resolve({ rows: staff });
@@ -674,20 +682,21 @@ describe('the faculty structure import', () => {
     });
     expect(summary.unmatched.length).toBeGreaterThan(0);
     expect(summary.issues).toBeGreaterThanOrEqual(summary.unmatched.length);
-    // One transaction: lock, guard, the staff and the term read, the four
-    // tables cleared, then the fills and the staff updates.
+    // One transaction: lock, guard, the staff, term and reported syllabus
+    // reads, the four tables cleared, then the fills and the staff updates.
     expect(transactions).toHaveLength(1);
 
     const [log = []] = transactions;
     const sql = log.map((statement) => statement.sql);
 
-    expect(sql.slice(0, 4)).toEqual([
+    expect(sql.slice(0, 5)).toEqual([
       facultyLockSql,
       openGuardSql('institutes'),
       staffRefsSql,
       currentTermSql,
+      flaggedSyllabiSql,
     ]);
-    expect(sql.slice(4, 4 + clearStructureSql.length)).toEqual(
+    expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
     expect(sql.at(-2)).toBe(updateProfilesSql);
@@ -949,5 +958,43 @@ describe('the syllabus check in a run', () => {
         kind: 'missing_syllabus',
       }),
     );
+  });
+
+  test('on a busy site, keeps a reported page that fails every try, and drops one never reported', async () => {
+    const { database, transactions } = fakeDatabase(
+      [
+        { entries: 'Биолошки (2018)', url: subject('F18L3S07') },
+        { entries: 'Некој (2023)', url: subject('F23L1S001') },
+      ],
+      [subject('F18L3S07')],
+    );
+    const { feed: calm } = answers();
+    const feed = {
+      ...calm,
+      source: {
+        ...calm.source,
+        text: (url: string) =>
+          url.includes('/subject/')
+            ? Promise.reject(
+                new FacultyImportError(`${url}: HTTP 503`, {
+                  code: 'FACULTY_SITE_FAILED',
+                  status: 503,
+                }),
+              )
+            : calm.source.text(url),
+      },
+    };
+
+    const summary = await runFacultyImport(database, feed);
+    const [log = []] = transactions;
+    const issues = log.find(({ sql }) => sql === insertIssuesSql);
+    const written = JSON.parse(String(issues?.bindings[0])) as IssueRow[];
+
+    expect(summary.syllabi).toEqual({ checked: 0, unchecked: 2 });
+    expect(
+      written
+        .filter(({ kind }) => kind === 'missing_syllabus')
+        .map(({ detail }) => detail),
+    ).toEqual([subject('F18L3S07')]);
   });
 });
