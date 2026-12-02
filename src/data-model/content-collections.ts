@@ -118,7 +118,10 @@ export const contentCollections: readonly ModelCollection[] = [
       }),
       required('title', 'string', { label: 'Title' }),
       requiredChoice('position', staffPositions, 'Position'),
-      required('email', 'string', { label: 'Email' }),
+      scalar('email', 'string', {
+        label: 'Email',
+        note: 'Leave empty when the address is not known; never guess one.',
+      }),
       scalar('cabinet', 'string', { label: 'Office' }),
       scalar('profile', 'text', { label: 'Profile page' }),
       // The staff member's Moodle profile link, published as courses.

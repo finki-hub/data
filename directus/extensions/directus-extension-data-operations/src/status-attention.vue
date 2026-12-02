@@ -35,6 +35,7 @@ const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
 const issueKindLabels = {
   deans_office: "Dean's office",
+  missing_syllabus: 'No syllabus page',
   unmatched_person: 'Unmatched',
 };
 const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
@@ -158,14 +159,16 @@ const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
       class="group"
       data-check="faculty"
     >
-      <h4>Faculty structure issues ({{ attention.faculty.count }})</h4>
+      <h4>Faculty site issues ({{ attention.faculty.count }})</h4>
       <p class="note">
         An unmatched person is on a page of finki.ukim.mk but matches no staff
         member by profile page, email or name: add the profile page or email to
         the person under
         <router-link :to="staffPage">Staff</router-link>
         and the next import links them. A Dean's office difference is only
-        flagged; Dean's Office stays as it is.
+        flagged; Dean's Office stays as it is. A missing syllabus page is a
+        curriculum entry whose syllabus link leads to a code the site does not
+        know: correct the entry's link (or its code) under Curriculum.
       </p>
       <ul>
         <li

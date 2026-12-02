@@ -36,15 +36,21 @@ describe('required columns of the published rows', () => {
       'finki',
       'title',
       'position',
-      'email',
     ]);
     expect(requiredOf('rooms')).toEqual(['name', 'type', 'location']);
+  });
+
+  test('leaves the staff email optional: an unknown address stays empty', () => {
+    expect(toFieldPayload(findField('staff', 'email'), 1)).toMatchObject({
+      meta: { required: false },
+      schema: { is_nullable: true },
+      type: 'string',
+    });
   });
 
   test.each([
     ['staff', 'title'],
     ['staff', 'position'],
-    ['staff', 'email'],
     ['rooms', 'type'],
   ] as const)(
     'declares %s.%s required in its field payload',

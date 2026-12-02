@@ -1033,7 +1033,8 @@
           "label": "Position"
         },
         "email": {
-          "label": "Email"
+          "label": "Email",
+          "note": "Leave empty when the address is not known; never guess one."
         },
         "cabinet": {
           "label": "Office"

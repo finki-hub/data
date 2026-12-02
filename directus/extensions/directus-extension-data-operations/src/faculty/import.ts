@@ -8,6 +8,7 @@ import type { StaffRef } from './match.js';
 import { json, openGuard, run } from '../coordination/sql-run.js';
 import { UnrecognizedPageError } from './html.js';
 import {
+  isMissingSyllabus,
   parseBio,
   parseCenters,
   parseCouncil,
@@ -17,25 +18,35 @@ import {
   parseKadarList,
   parseMedia,
 } from './parse.js';
-import { buildPlan, type Pages, type Plan, type TermHolder } from './plan.js';
+import {
+  buildPlan,
+  type IssueRow,
+  type Pages,
+  type Plan,
+  type TermHolder,
+} from './plan.js';
 import {
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
+  flaggedSyllabiSql,
   insertBodyMembersSql,
   insertCentersSql,
   insertInstitutesSql,
   insertIssuesSql,
   insertMembersSql,
   staffRefsSql,
+  syllabusLinksSql,
   updateProfilesSql,
 } from './sql.js';
 import {
+  bodyNames,
   centersPagePath,
   councilPagePath,
   deanPagePath,
   defaultFacultySite,
   institutesPagePath,
+  syllabusPath,
 } from './vocabulary.js';
 
 // The faculty structure import: reads the dean's office, council,
@@ -53,6 +64,11 @@ const listPageSize = 100;
 // stays polite to the faculty's site.
 export const defaultPauseMs = 200;
 
+// How often a syllabus page is asked for before it is left unchecked, and
+// how many pauses come before each retry: the site answers bursts with 503.
+const syllabusAttempts = 3;
+const retryPauses = 5;
+
 // Where the import reads the pages: the site over a source, pausing
 // between requests.
 export type FacultyFeed = {
@@ -69,6 +85,9 @@ export type FacultyImportSummary = {
   readonly issues: number;
   readonly members: number;
   readonly photos: number;
+  // The syllabus pages of the published curricula: how many were read and
+  // how many could not be (a failure there never fails the import).
+  readonly syllabi: { readonly checked: number; readonly unchecked: number };
   readonly unmatched: ReadonlyArray<{
     readonly body: string;
     readonly name: string;
@@ -90,6 +109,12 @@ const staffRows = z.array(
   }),
 );
 
+const syllabusRows = z.array(
+  z.object({ entries: z.string(), url: z.string() }),
+);
+
+const flaggedRows = z.array(z.object({ detail: z.string().nullable() }));
+
 const termRows = z.array(
   z.object({
     name: z.string(),
@@ -99,17 +124,20 @@ const termRows = z.array(
   }),
 );
 
-// A refusal of the import, with a code the Flow answers.
+// A refusal of the import, with a code the Flow answers and, for an HTTP
+// answer that is not OK, its status.
 export class FacultyImportError extends Error {
   public readonly code: string;
   public override readonly name = 'FacultyImportError';
+  public readonly status: number | undefined;
 
   public constructor(
     message: string,
-    options: ErrorOptions & { readonly code: string },
+    options: ErrorOptions & { readonly code: string; readonly status?: number },
   ) {
     super(message, options);
     this.code = options.code;
+    this.status = options.status;
   }
 }
 
@@ -204,6 +232,111 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   return { bios, centers, council, dean, institutes, kadar, photos };
 };
 
+// The code a syllabus link names, or null for a link that is not a
+// syllabus page of the site.
+const trailingSlash = /\/$/u;
+const codeOf = (base: string, url: string): null | string => {
+  if (!url.startsWith(base)) {
+    return null;
+  }
+  const code = url.slice(base.length).replace(trailingSlash, '');
+  return code === '' || code.includes('/') ? null : code;
+};
+
+// The answers that say a page is not there: no retry changes them.
+const goneStatuses: ReadonlySet<number> = new Set([404, 410]);
+
+type SyllabusRead =
+  { readonly html: string; readonly kind: 'page' } | { readonly kind: 'gone' };
+
+// A page read with retries, gone when the site answers it is not there, or
+// null when every try failed: the site answers bursts with 503, and a
+// syllabus page is never worth failing the import.
+const readWithRetries = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+  url: string,
+): Promise<null | SyllabusRead> => {
+  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
+    if (attempt > 1) {
+      for (let pause = 0; pause < retryPauses; pause++) {
+        await feed.pause();
+      }
+    }
+    try {
+      return { html: await source.text(url), kind: 'page' };
+    } catch (error) {
+      if (!(error instanceof FacultyImportError)) {
+        throw error;
+      }
+      if (error.status !== undefined && goneStatuses.has(error.status)) {
+        return { kind: 'gone' };
+      }
+    }
+  }
+  return null;
+};
+
+export type SyllabusCheck = {
+  readonly checked: number;
+  readonly issues: readonly IssueRow[];
+  // The links whose page failed every try.
+  readonly unchecked: readonly SyllabusLink[];
+};
+
+type SyllabusLink = { readonly entries: string; readonly url: string };
+
+const syllabusIssue = ({ entries, url }: SyllabusLink): IssueRow => ({
+  body: bodyNames.curricula,
+  detail: url,
+  email: null,
+  kind: 'missing_syllabus',
+  name: entries,
+  profile: null,
+});
+
+// The syllabus pages the published curricula link that the site does not
+// know (isMissingSyllabus) or answers are not there (404, 410), one issue
+// each, naming the entries that link it. Only pages under the site's
+// syllabus path are read; a page that still fails after the retries is
+// left unchecked, not reported.
+export const readMissingSyllabi = async (
+  feed: FacultyFeed,
+  links: readonly SyllabusLink[],
+): Promise<SyllabusCheck> => {
+  const base = `${root(feed.site)}${syllabusPath}`;
+  const source = spaced(feed);
+  const issues: IssueRow[] = [];
+  const unchecked: SyllabusLink[] = [];
+  let checked = 0;
+  for (const link of links) {
+    const code = codeOf(base, link.url);
+    if (code === null) {
+      continue;
+    }
+    const read = await readWithRetries(feed, source, link.url);
+    if (read === null) {
+      unchecked.push(link);
+      continue;
+    }
+    checked += 1;
+    if (read.kind === 'gone' || isMissingSyllabus(read.html, code)) {
+      issues.push(syllabusIssue(link));
+    }
+  }
+  return { checked, issues, unchecked };
+};
+
+// The unchecked links the last run reported missing, reported again: an
+// issue stays listed until a run reads its page.
+const keptSyllabusIssues = (
+  flagged: ReadonlyArray<{ readonly detail: null | string }>,
+  unchecked: readonly SyllabusLink[],
+): IssueRow[] => {
+  const urls = new Set(flagged.map(({ detail }) => detail));
+  return unchecked.filter(({ url }) => urls.has(url)).map(syllabusIssue);
+};
+
 const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   for (const statement of clearStructureSql) {
     await run(client, statement);
@@ -232,6 +365,9 @@ export const runFacultyImport = async (
     }
     throw error;
   }
+  const linkRead = await run(database, syllabusLinksSql);
+  const links = syllabusRows.parse(linkRead.rows);
+  const syllabi = await readMissingSyllabi(feed, links);
   return database.transaction(async (client) => {
     await run(client, facultyLockSql);
     await openGuard(client, 'institutes');
@@ -239,7 +375,16 @@ export const runFacultyImport = async (
     const termRead = await run(client, currentTermSql);
     const staff: StaffRef[] = staffRows.parse(staffRead.rows);
     const term: TermHolder[] = termRows.parse(termRead.rows);
-    const plan = buildPlan(pages, staff, term);
+    const flaggedRead = await run(client, flaggedSyllabiSql);
+    const kept = keptSyllabusIssues(
+      flaggedRows.parse(flaggedRead.rows),
+      syllabi.unchecked,
+    );
+    const built = buildPlan(pages, staff, term);
+    const plan = {
+      ...built,
+      issues: [...built.issues, ...syllabi.issues, ...kept],
+    };
     await writePlan(client, plan);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
@@ -249,6 +394,10 @@ export const runFacultyImport = async (
       issues: plan.issues.length,
       members: plan.members.length,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
+      syllabi: {
+        checked: syllabi.checked,
+        unchecked: syllabi.unchecked.length,
+      },
       unmatched: plan.issues
         .filter(({ kind }) => kind === 'unmatched_person')
         .map(({ body, name }) => ({ body, name })),
@@ -324,6 +473,7 @@ const bodyOrRefuse = async (
 const failed = (url: string, status: number): FacultyImportError =>
   new FacultyImportError(`${url}: HTTP ${String(status)}`, {
     code: 'FACULTY_SITE_FAILED',
+    status,
   });
 
 // WordPress answers a page past the last with this code.
