@@ -291,3 +291,18 @@ export const parseBio = (html: string): null | string => {
     .filter((paragraph) => paragraph !== '');
   return paragraphs.length === 0 ? null : paragraphs.join('\n\n');
 };
+
+const titlePattern = /<title[^>]*>(?<title>[^<]*)<\/title>/iu;
+
+// Whether a syllabus page is the site's empty answer for a code it does not
+// know: its title names the code alone ("F18L3S07 – ФИНКИ"), where a real
+// page names the course first ("Маркетинг (F23L1S026) – ФИНКИ"). A page
+// without a title is not judged.
+export const isMissingSyllabus = (html: string, code: string): boolean => {
+  const title = titlePattern.exec(html)?.groups?.['title'];
+  if (title === undefined) {
+    return false;
+  }
+  const [named = ''] = decodeEntities(title).split(' – ', 1);
+  return named.trim() === code;
+};

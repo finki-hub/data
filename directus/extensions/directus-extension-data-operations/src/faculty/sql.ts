@@ -11,6 +11,14 @@ export const facultyLockSql =
 export const staffRefsSql =
   'SELECT "id", "name", "email", "profile" FROM "staff"';
 
+// The syllabus pages the published curricula link, each with the entries
+// that link it ("Name (2018)"), in URL order. Read before the
+// transaction: the pages are fetched first.
+export const syllabusLinksSql = `SELECT e."url", string_agg(DISTINCT e."name" || ' (' || g."code" || ')', ', ') AS "entries"
+FROM "curriculum_entries" e JOIN "curriculum_generations" g ON g."id" = e."generation"
+WHERE g."published" AND e."url" IS NOT NULL
+GROUP BY e."url" ORDER BY e."url"`;
+
 // The holders of the latest term of the dean's office.
 export const currentTermSql = `SELECT d."position", s."id" AS "staff", s."name", d."year"
 FROM "deans_office" d JOIN "staff" s ON s."id" = d."staff"

@@ -8,6 +8,7 @@ import type { StaffRef } from './match.js';
 import { json, openGuard, run } from '../coordination/sql-run.js';
 import { UnrecognizedPageError } from './html.js';
 import {
+  isMissingSyllabus,
   parseBio,
   parseCenters,
   parseCouncil,
@@ -17,7 +18,13 @@ import {
   parseKadarList,
   parseMedia,
 } from './parse.js';
-import { buildPlan, type Pages, type Plan, type TermHolder } from './plan.js';
+import {
+  buildPlan,
+  type IssueRow,
+  type Pages,
+  type Plan,
+  type TermHolder,
+} from './plan.js';
 import {
   clearStructureSql,
   currentTermSql,
@@ -28,14 +35,17 @@ import {
   insertIssuesSql,
   insertMembersSql,
   staffRefsSql,
+  syllabusLinksSql,
   updateProfilesSql,
 } from './sql.js';
 import {
+  bodyNames,
   centersPagePath,
   councilPagePath,
   deanPagePath,
   defaultFacultySite,
   institutesPagePath,
+  syllabusPath,
 } from './vocabulary.js';
 
 // The faculty structure import: reads the dean's office, council,
@@ -53,6 +63,11 @@ const listPageSize = 100;
 // stays polite to the faculty's site.
 export const defaultPauseMs = 200;
 
+// How often a syllabus page is asked for before it is left unchecked, and
+// how many pauses come before each retry: the site answers bursts with 503.
+const syllabusAttempts = 3;
+const retryPauses = 5;
+
 // Where the import reads the pages: the site over a source, pausing
 // between requests.
 export type FacultyFeed = {
@@ -69,6 +84,9 @@ export type FacultyImportSummary = {
   readonly issues: number;
   readonly members: number;
   readonly photos: number;
+  // The syllabus pages of the published curricula: how many were read and
+  // how many could not be (a failure there never fails the import).
+  readonly syllabi: { readonly checked: number; readonly unchecked: number };
   readonly unmatched: ReadonlyArray<{
     readonly body: string;
     readonly name: string;
@@ -88,6 +106,10 @@ const staffRows = z.array(
     name: z.string(),
     profile: z.string().nullable(),
   }),
+);
+
+const syllabusRows = z.array(
+  z.object({ entries: z.string(), url: z.string() }),
 );
 
 const termRows = z.array(
@@ -204,6 +226,85 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   return { bios, centers, council, dean, institutes, kadar, photos };
 };
 
+// The code a syllabus link names, or null for a link that is not a
+// syllabus page of the site.
+const trailingSlash = /\/$/u;
+const codeOf = (base: string, url: string): null | string => {
+  if (!url.startsWith(base)) {
+    return null;
+  }
+  const code = url.slice(base.length).replace(trailingSlash, '');
+  return code === '' || code.includes('/') ? null : code;
+};
+
+// A page read with retries, or null when every try failed: the site answers
+// bursts with 503, and a syllabus page is never worth failing the import.
+const readWithRetries = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+  url: string,
+): Promise<null | string> => {
+  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
+    if (attempt > 1) {
+      for (let pause = 0; pause < retryPauses; pause++) {
+        await feed.pause();
+      }
+    }
+    try {
+      return await source.text(url);
+    } catch (error) {
+      if (!(error instanceof FacultyImportError)) {
+        throw error;
+      }
+    }
+  }
+  return null;
+};
+
+export type SyllabusCheck = {
+  readonly checked: number;
+  readonly issues: readonly IssueRow[];
+  readonly unchecked: number;
+};
+
+// The syllabus pages the published curricula link that the site does not
+// know (isMissingSyllabus), one issue each, naming the entries that link
+// it. Only pages under the site's syllabus path are read; a page that still
+// fails after the retries is left unchecked, not reported.
+export const readMissingSyllabi = async (
+  feed: FacultyFeed,
+  links: ReadonlyArray<{ readonly entries: string; readonly url: string }>,
+): Promise<SyllabusCheck> => {
+  const base = `${root(feed.site)}${syllabusPath}`;
+  const source = spaced(feed);
+  const issues: IssueRow[] = [];
+  let checked = 0;
+  let unchecked = 0;
+  for (const { entries, url } of links) {
+    const code = codeOf(base, url);
+    if (code === null) {
+      continue;
+    }
+    const html = await readWithRetries(feed, source, url);
+    if (html === null) {
+      unchecked += 1;
+      continue;
+    }
+    checked += 1;
+    if (isMissingSyllabus(html, code)) {
+      issues.push({
+        body: bodyNames.curricula,
+        detail: url,
+        email: null,
+        kind: 'missing_syllabus',
+        name: entries,
+        profile: null,
+      });
+    }
+  }
+  return { checked, issues, unchecked };
+};
+
 const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   for (const statement of clearStructureSql) {
     await run(client, statement);
@@ -232,6 +333,9 @@ export const runFacultyImport = async (
     }
     throw error;
   }
+  const linkRead = await run(database, syllabusLinksSql);
+  const links = syllabusRows.parse(linkRead.rows);
+  const syllabi = await readMissingSyllabi(feed, links);
   return database.transaction(async (client) => {
     await run(client, facultyLockSql);
     await openGuard(client, 'institutes');
@@ -239,7 +343,8 @@ export const runFacultyImport = async (
     const termRead = await run(client, currentTermSql);
     const staff: StaffRef[] = staffRows.parse(staffRead.rows);
     const term: TermHolder[] = termRows.parse(termRead.rows);
-    const plan = buildPlan(pages, staff, term);
+    const built = buildPlan(pages, staff, term);
+    const plan = { ...built, issues: [...built.issues, ...syllabi.issues] };
     await writePlan(client, plan);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
@@ -249,6 +354,7 @@ export const runFacultyImport = async (
       issues: plan.issues.length,
       members: plan.members.length,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
+      syllabi: { checked: syllabi.checked, unchecked: syllabi.unchecked },
       unmatched: plan.issues
         .filter(({ kind }) => kind === 'unmatched_person')
         .map(({ body, name }) => ({ body, name })),

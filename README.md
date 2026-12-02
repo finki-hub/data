@@ -298,6 +298,13 @@ run and keeps the previous data. The run pauses between requests, so it takes
 a few minutes; **Data / Import faculty structure** on the dashboard runs it by
 hand.
 
+The same run checks the syllabus link (`/subject/<code>`) of every
+curriculum entry of a published generation: a page the site serves only for
+a code it does not know (its title is the bare code) is listed in **Needs
+attention** as a missing syllabus page, naming the entries that link it. A
+page that still fails after three tries (the site answers bursts with 503)
+is left unchecked and never fails the import.
+
 People are matched to staff by their profile page (`staff.profile`), then
 email, then name without titles; a name two staff members share matches no
 one. Anyone left over is listed in **Needs attention** (stored in
@@ -356,8 +363,10 @@ that is not linked up yet, each row linking to where it is fixed:
 
 - failed calculations, and the timetable, thesis or faculty structure import
   when it has not succeeded for 26 hours;
-- people of the faculty structure pages that match no staff member, and a
-  Dean's office term that differs from the Dean's office page;
+- people of the faculty structure pages that match no staff member, a
+  Dean's office term that differs from the Dean's office page, and
+  curriculum entries whose syllabus link leads to a code the site does not
+  know;
 - subjects, teachers and rooms of the recent timetables that match nothing
   (add a Course, Staff or Room Name, or mark it ignored there);
 - names on this year's and last year's theses (mentors and committee

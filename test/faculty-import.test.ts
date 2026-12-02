@@ -46,7 +46,9 @@ import {
   facultyLockSql,
   insertBodyMembersSql,
   insertInstitutesSql,
+  insertIssuesSql,
   staffRefsSql,
+  syllabusLinksSql,
   updateProfilesSql,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/sql.js';
 import {
@@ -555,11 +557,16 @@ describe('the faculty structure plan', () => {
 
 type Statement = { readonly bindings: SqlBinding[]; readonly sql: string };
 
-const fakeDatabase = () => {
+const fakeDatabase = (
+  links: ReadonlyArray<{ entries: string; url: string }> = [],
+) => {
   const transactions: Statement[][] = [];
   const client = (log: Statement[]): SqlClient => ({
     raw: (sql, bindings = []) => {
       log.push({ bindings, sql });
+      if (sql === syllabusLinksSql) {
+        return Promise.resolve({ rows: links });
+      }
       if (sql === staffRefsSql) {
         return Promise.resolve({ rows: staff });
       }
@@ -916,6 +923,31 @@ describe('the faculty structure model', () => {
     expect(facultyImportFlow.name).toBe('Data / Import faculty structure');
     expect(facultyScheduleFlow.name).toBe(
       'Data / Import faculty structure daily',
+    );
+  });
+});
+
+const subject = (code: string) => `${site}/subject/${code}`;
+
+describe('the syllabus check in a run', () => {
+  test('a run writes the missing syllabus pages with the other issues', async () => {
+    const { database, transactions } = fakeDatabase([
+      { entries: 'Биолошки (2018)', url: subject('F18L3S07') },
+    ]);
+    const { feed } = answers({
+      [subject('F18L3S07')]: `<title>F18L3S07 &#8211; ФИНКИ</title>`,
+    });
+
+    const summary = await runFacultyImport(database, feed);
+    const [log = []] = transactions;
+    const issues = log.find(({ sql }) => sql === insertIssuesSql);
+
+    expect(summary.syllabi).toEqual({ checked: 1, unchecked: 0 });
+    expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual(
+      expect.objectContaining({
+        detail: subject('F18L3S07'),
+        kind: 'missing_syllabus',
+      }),
     );
   });
 });
