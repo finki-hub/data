@@ -5,6 +5,7 @@ import {
   countPairs,
   defaultPattern,
   defaultYearPattern,
+  isStaffMail,
   lineYear,
   type PatternMapping,
   patternProblem,
@@ -500,6 +501,27 @@ describe('countPairs', () => {
     ]);
   });
 
+  test('leaves staff accounts out of every count', () => {
+    const memberships = [
+      { entry: 1, moodleUser: 100 },
+      { entry: 1, moodleUser: 200 },
+      { entry: 2, moodleUser: 200 },
+    ];
+
+    expect(
+      countPairs({
+        counted: [counted(1, [10, 1], 1), counted(2, [10, 2], 1)],
+        courses: [{ id: 10 }],
+        memberships,
+        staff: new Set([200]),
+        years: pairYears,
+      }),
+    ).toEqual([
+      { academicYear: 1, count: 1, course: 10 },
+      { academicYear: 2, count: 0, course: 10 },
+    ]);
+  });
+
   test('a line without a holder counts 0', () => {
     expect(
       countPairs({
@@ -509,5 +531,17 @@ describe('countPairs', () => {
         years: [{ id: 1 }],
       }),
     ).toEqual([{ academicYear: 1, count: 0, course: 10 }]);
+  });
+});
+
+describe('isStaffMail', () => {
+  test('marks the faculty domain itself, in any case, and nothing else', () => {
+    expect(isStaffMail('stefan.andonov@finki.ukim.mk')).toBeTruthy();
+    expect(isStaffMail(' Ivan.Chorbev@FINKI.ukim.mk ')).toBeTruthy();
+    expect(isStaffMail('manuel.trajchev@students.finki.ukim.mk')).toBe(false);
+    expect(isStaffMail('simona.samardjiska@ru.nl')).toBe(false);
+    expect(isStaffMail('')).toBe(false);
+    expect(isStaffMail(null)).toBe(false);
+    expect(isStaffMail(undefined)).toBe(false);
   });
 });

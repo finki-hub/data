@@ -1,4 +1,4 @@
-import { countedLineSources } from '../enrollment-lines.js';
+import { countedLineSources, staffMailDomain } from '../enrollment-lines.js';
 import { calculationDomains } from './domains.js';
 import { neutralActions } from './fingerprint.js';
 import {
@@ -145,11 +145,13 @@ WHERE m."claim_token" = ?
 ORDER BY 1, 2, 3, 5`;
 
 // One count row per course and academic year: the distinct Moodle users
-// holding a line counted for that pair, 0 when none does. Binding:
+// holding a line counted for that pair, 0 when none does, leaving out the
+// staff accounts isStaffMail marks (enrollment-lines.ts). Binding:
 // revision.
 export const enrollmentsSql = `INSERT INTO "course_enrollments" ("course", "academic_year", "count", "computed_revision", "computed_at")
 SELECT c."id", y."id", COUNT(DISTINCT h."moodle_user")::integer, ?, clock_timestamp()
 FROM "courses" c CROSS JOIN "academic_years" y
 LEFT JOIN "moodle_counted_lines" l ON l."course" = c."id" AND l."academic_year" = y."id"
 LEFT JOIN "moodle_history_memberships" h ON h."entry" = l."entry"
+  AND NOT EXISTS (SELECT 1 FROM "moodle_users" u WHERE u."id" = h."moodle_user" AND lower(btrim(u."Mail")) LIKE '%${staffMailDomain}')
 GROUP BY c."id", y."id" ORDER BY c."id", y."id"`;

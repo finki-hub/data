@@ -228,25 +228,40 @@ export type PairCount = Readonly<{
   course: number;
 }>;
 
+// The mail domain of a staff account. Students mail from a subdomain
+// (@students.finki.ukim.mk), which this does not match.
+export const staffMailDomain = '@finki.ukim.mk';
+
+// Whether a Moodle account's mail marks it as staff: a teacher or assistant
+// on a course is not one of its participants, so the count leaves it out.
+export const isStaffMail = (mail: null | string | undefined): boolean =>
+  mail?.trim().toLowerCase().endsWith(staffMailDomain) ?? false;
+
 export type PairSources = Readonly<{
   counted: readonly CountedLine[];
   courses: ReadonlyArray<{ readonly id: number }>;
   memberships: readonly Membership[];
+  // The Moodle users isStaffMail marks, which no pair counts.
+  staff?: ReadonlySet<number>;
   years: ReadonlyArray<{ readonly id: number }>;
 }>;
 
 // The count of every course and academic year, in course, then year order:
-// the distinct Moodle users holding a line counted for that pair, 0 when
-// none does. Counted lines of a course or year not listed are ignored.
+// the distinct Moodle users, staff left out, holding a line counted for
+// that pair, 0 when none does. Counted lines of a course or year not listed
+// are ignored.
 export const countPairs = (sources: PairSources): PairCount[] => {
   const holders = Map.groupBy(sources.memberships, ({ entry }) => entry);
   const linesOf = Map.groupBy(sources.counted, ({ academicYear, course }) =>
     pairKey(course, academicYear),
   );
+  const staff = sources.staff ?? new Set<number>();
   const usersOf = (lines: readonly CountedLine[]): Set<number> =>
     new Set(
       lines.flatMap(({ entry }) =>
-        (holders.get(entry) ?? []).map(({ moodleUser }) => moodleUser),
+        (holders.get(entry) ?? [])
+          .map(({ moodleUser }) => moodleUser)
+          .filter((user) => !staff.has(user)),
       ),
     );
   return sources.courses.flatMap((course) =>

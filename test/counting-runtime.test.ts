@@ -25,6 +25,7 @@ import {
   type Membership,
   type PatternMapping,
   resolveLines,
+  staffMailDomain,
 } from '../directus/extensions/directus-extension-data-operations/src/enrollment-lines.js';
 import { pagesScript } from '../src/flows/count-enrollments-scripts.js';
 import {
@@ -561,6 +562,9 @@ describe('the completion statements', () => {
       'LEFT JOIN "moodle_counted_lines" l ON l."course" = c."id" AND l."academic_year" = y."id"',
     );
     expect(enrollmentsSql).toContain('COUNT(DISTINCT h."moodle_user")');
+    expect(enrollmentsSql).toContain(
+      `AND NOT EXISTS (SELECT 1 FROM "moodle_users" u WHERE u."id" = h."moodle_user" AND lower(btrim(u."Mail")) LIKE '%${staffMailDomain}')`,
+    );
     expect(enrollmentsSql.match(/\?/gu)).toHaveLength(1);
     expect(stageSql).toContain(
       'INSERT INTO "data_operation_matches" ("claim_token", "page_token", "entry", "pattern_mapping", "year_label")',
