@@ -41,6 +41,9 @@ services:
       # The model has more collections than an unlicensed Directus allows.
       LICENSE_KEY: ${DIRECTUS_LICENSE_KEY:-}
       MAX_PAYLOAD_SIZE: 10mb
+      # Analytics is off while POSTHOG_KEY is empty.
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
       PUBLIC_URL: ${DIRECTUS_PUBLIC_URL:-http://localhost:8055}
       SECRET: ${DIRECTUS_SECRET:-replace-this-local-secret-with-32-bytes}
       STORAGE_LOCAL_DRIVER: local
