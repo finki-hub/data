@@ -409,6 +409,10 @@ files beside it (`secrets.env`, `licence.env`, `storage.env`, `sso.env`
 and `moodle-sync.env`, listed in the file), never from this repository. On the `finki-hub` host, Caddy proxies
 `data.finki-hub.com` to it.
 
+`POSTHOG_KEY` in the `.env` beside it turns on personless PostHog analytics
+of the imports and calculations (`import_run`, `write_guard_rejected`);
+without it nothing is sent.
+
 To deploy a change:
 
 1. Nothing for code: Watchtower on the host pulls each new image and

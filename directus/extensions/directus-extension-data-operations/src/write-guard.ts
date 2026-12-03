@@ -1,5 +1,6 @@
 import { defineHook } from '@directus/extensions-sdk';
 
+import { captureWriteGuardRejected } from './analytics.js';
 import {
   type GuardedDeclaration,
   guardedDeclarations,
@@ -33,6 +34,7 @@ export const registerWriteGuards = (
   for (const declaration of guardedDeclarations) {
     for (const event of guardedEvents) {
       filter(`${declaration.collection}.items.${event}`, () => {
+        captureWriteGuardRejected(declaration.collection);
         throw writeGuardRefusal(declaration);
       });
     }

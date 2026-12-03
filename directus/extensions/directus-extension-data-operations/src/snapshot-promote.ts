@@ -29,6 +29,7 @@ import {
   recordQuietly,
   snapshotError,
 } from './snapshot/errors.js';
+import { trackedPromotion } from './snapshot/run-analytics.js';
 import { type SnapshotDeps } from './snapshot/stage.js';
 import { countText } from './text.js';
 
@@ -200,9 +201,10 @@ export const runSnapshotPromotion = async (
 };
 
 export default defineOperationApi({
-  handler: async (options, context: OperationContext) => {
-    requireCaller(context.accountability);
-    return runSnapshotPromotion(options, await snapshotDeps(context));
-  },
+  handler: (options, context: OperationContext) =>
+    trackedPromotion(options, context.accountability, async () => {
+      requireCaller(context.accountability);
+      return runSnapshotPromotion(options, await snapshotDeps(context));
+    }),
   id: snapshotPromoteId,
 });

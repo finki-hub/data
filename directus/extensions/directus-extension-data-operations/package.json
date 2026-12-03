@@ -9,6 +9,7 @@
   "dependencies": {
     "@directus/extensions-sdk": "^18.1.2",
     "@directus/types": "19.0.0",
+    "posthog-node": "^6.3.0",
     "vue": "3.5.43",
     "zod": "^4.6.7"
   },
@@ -20,6 +21,7 @@
       { "type": "operation", "name": "finki-hub-data-coordinate", "source": { "app": "src/app.ts", "api": "src/coordinate.ts" } },
       { "type": "hook", "name": "finki-hub-data-recovery", "source": "src/recovery.ts" },
       { "type": "hook", "name": "finki-hub-write-guard", "source": "src/write-guard.ts" },
+      { "type": "hook", "name": "finki-hub-analytics", "source": "src/analytics-hook.ts" },
       { "type": "hook", "name": "finki-hub-pattern-guard", "source": "src/pattern-guard.ts" },
       { "type": "hook", "name": "finki-hub-course-default-mapping", "source": "src/course-default-mapping.ts" },
       { "type": "operation", "name": "finki-hub-snapshot-import", "source": { "app": "src/snapshot-import-app.ts", "api": "src/snapshot-import.ts" } },

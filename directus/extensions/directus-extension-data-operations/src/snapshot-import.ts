@@ -19,6 +19,7 @@ import {
   logFailure,
   recordQuietly,
 } from './snapshot/errors.js';
+import { trackedStaging } from './snapshot/run-analytics.js';
 import { type SnapshotDeps, stageFile } from './snapshot/stage.js';
 
 const snapshotImportId = 'finki-hub-snapshot-import';
@@ -75,9 +76,10 @@ export const runSnapshotImport = async (
 };
 
 export default defineOperationApi({
-  handler: async (options, context: OperationContext) => {
-    requireCaller(context.accountability);
-    return runSnapshotImport(options, await snapshotDeps(context));
-  },
+  handler: (options, context: OperationContext) =>
+    trackedStaging(context.accountability, async () => {
+      requireCaller(context.accountability);
+      return runSnapshotImport(options, await snapshotDeps(context));
+    }),
   id: snapshotImportId,
 });

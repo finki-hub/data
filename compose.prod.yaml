@@ -12,6 +12,9 @@ name: directus
 #                (the "Directus" GitHub OAuth app and Google OAuth client)
 #   moodle-sync.env  FINKI_HUB_DATA_TOKEN (the "Moodle sync" admin user),
 #                COURSES_CAS_USERNAME and COURSES_CAS_PASSWORD
+#   .env         POSTHOG_KEY (and optionally POSTHOG_HOST): compose
+#                interpolation, like the other FINKI Hub services; analytics
+#                is off while it is empty
 services:
   directus:
     # Built by CI from this repository (Directus, CSV-import patch,
@@ -67,6 +70,9 @@ services:
       IP_CUSTOM_HEADER: cf-connecting-ip
       WEBSOCKETS_ENABLED: "false"
       LOG_LEVEL: info
+      # Personless PostHog analytics of the imports and calculations.
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
       # Single sign-on: only users already linked to a GitHub login or a
       # Google email can sign in this way; nobody can register.
       AUTH_PROVIDERS: github,google
