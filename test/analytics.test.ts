@@ -592,6 +592,22 @@ describe('write_guard_rejected', () => {
     });
   });
 
+  test('reports each collection at most once per five minutes', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { analytics } = await load();
+    analytics.captureWriteGuardRejected('moodle_counted_lines');
+    analytics.captureWriteGuardRejected('moodle_counted_lines');
+    now.mockReturnValue(1_000_000 + 5 * 60_000);
+    analytics.captureWriteGuardRejected('moodle_counted_lines');
+    const events = await sent();
+    now.mockRestore();
+
+    expect(events.map((event) => event.event)).toStrictEqual([
+      'write_guard_rejected',
+      'write_guard_rejected',
+    ]);
+  });
+
   test('the write guard filter counts its refusal', async () => {
     await load();
     const { registerWriteGuards }: typeof WriteGuard =

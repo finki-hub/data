@@ -287,10 +287,18 @@ export const captureImportRun = (run: ImportRun): void => {
 
 // One refused Directus item write on a guarded (derived, candidate or
 // staging) collection: the collection's name is schema, never data.
+// A client retrying a refused write would otherwise send one event per
+// attempt, so each collection reports at most once per window.
+const writeGuardWindowMs = 5 * 60_000;
+const writeGuardLastSent = new Map<string, number>();
+
 export const captureWriteGuardRejected = (collection: string): void => {
-  if (collectionPattern.test(collection)) {
-    capture('write_guard_rejected', { collection });
-  }
+  if (!collectionPattern.test(collection)) return;
+  const now = Date.now();
+  const last = writeGuardLastSent.get(collection);
+  if (last !== undefined && now - last < writeGuardWindowMs) return;
+  writeGuardLastSent.set(collection, now);
+  capture('write_guard_rejected', { collection });
 };
 
 // Times one run of an operation and captures it, whatever it answers; the

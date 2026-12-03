@@ -6,7 +6,7 @@ import { shutdownAnalytics } from './analytics.js';
 // seconds (shutdownAnalytics); events are sent as they are captured, so
 // this only catches the last ones.
 export default defineHook(({ action }) => {
-  action('server.stop', () => {
-    void shutdownAnalytics();
+  action('server.stop', async () => {
+    await shutdownAnalytics();
   });
 });
