@@ -346,11 +346,14 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
       (nameQuery) => items.readByQuery(nameQuery),
       criteria.name,
     );
-    const yearLines = await readYearLines(accountability, criteria);
+    const nobody = ids?.length === 0;
+    const yearLines = nobody
+      ? undefined
+      : await readYearLines(accountability, criteria);
     const missing = criteria.include.some(
       (course) => yearLines !== undefined && !yearLines.has(course),
     );
-    return ids?.length === 0 || missing
+    return nobody || missing
       ? undefined
       : { items, query: buildSearchQuery(criteria, ids, yearLines), yearLines };
   };
