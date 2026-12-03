@@ -21,8 +21,9 @@ const countedFor = (course: string) => ({
 
 describe('Search by course', () => {
   test('matches a course through the lines the count counted for it', () => {
+    // Each its own `_some`, so two required courses are two lines.
     expect(countedCourseCondition('Дискретни структури 1')).toEqual({
-      history_memberships: countedFor('Дискретни структури 1'),
+      history_memberships: { _some: countedFor('Дискретни структури 1') },
     });
     expect(countedCourseCondition('Алгоритми', true)).toEqual({
       history_memberships: { _none: countedFor('Алгоритми') },

@@ -30,6 +30,7 @@ export const criteriaSchema = z.object({
   exclude: courseNames,
   filter: nativeFilter.nullish(),
   include: courseNames,
+  inYear: z.boolean().default(false),
   match: z.enum(matchModes).default('line'),
   name: z.string().max(nameLength).nullish(),
   page: z.number().int().min(1),
@@ -95,6 +96,7 @@ const reasons: Readonly<Record<Field, (issue: Issue) => string>> = {
   exclude: namesReason,
   filter: filterReason,
   include: namesReason,
+  inYear: () => 'expected true or false',
   match: () => 'expected course or line',
   name: (issue) =>
     issue.code === 'too_big'

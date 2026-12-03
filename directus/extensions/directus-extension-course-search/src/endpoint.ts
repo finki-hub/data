@@ -18,11 +18,14 @@ import {
   countedCourseCondition,
   countedForAny,
   courseCondition,
+  entryCondition,
   splitHistory,
 } from './history.js';
 import { mailName, nameMatcher, nameWords } from './name-match.js';
 import {
   activeInYearCondition,
+  courseYear,
+  linesInYear,
   studentsOnlyCondition,
   yearNames,
 } from './narrowing.js';
@@ -75,6 +78,7 @@ type SearchCriteria = {
   readonly exclude: readonly string[];
   readonly filter?: Filter | null | undefined;
   readonly include: readonly string[];
+  readonly inYear?: boolean;
   readonly match?: MatchMode;
   readonly search?: null | string | undefined;
   readonly students?: boolean;
@@ -116,13 +120,28 @@ export const nameMatchIds = async (
   }
 };
 
-// The search query, narrowed to `ids` when a name query picked them.
+// The history lines of each required course in the criteria's year
+// (courseYear).
+type YearLines = ReadonlyMap<string, ReadonlyArray<number | string>>;
+
+// The search query, narrowed to `ids` when a name query picked them. With
+// `yearLines`, a required course matches only through its lines of that
+// year.
 export const buildSearchQuery = (
   criteria: SearchCriteria,
   ids?: ReadonlyArray<number | string>,
+  yearLines?: YearLines,
 ): CourseSearchQuery => {
-  const condition =
-    criteria.match === 'course' ? countedCourseCondition : courseCondition;
+  const required = (course: string): Filter => {
+    if (yearLines) return entryCondition(yearLines.get(course) ?? []);
+    return criteria.match === 'course'
+      ? countedCourseCondition(course)
+      : courseCondition(course);
+  };
+  const excluded = (course: string): Filter =>
+    criteria.match === 'course'
+      ? countedCourseCondition(course, true)
+      : courseCondition(course, true);
   return {
     filter: {
       _and: [
@@ -130,8 +149,8 @@ export const buildSearchQuery = (
         ...(ids ? [{ id: { _in: [...ids] } }] : []),
         ...(criteria.students ? [studentsOnlyCondition] : []),
         ...(criteria.year ? [activeInYearCondition(criteria.year)] : []),
-        ...criteria.include.map((course) => condition(course)),
-        ...criteria.exclude.map((course) => condition(course, true)),
+        ...criteria.include.map(required),
+        ...criteria.exclude.map(excluded),
       ],
     },
     ...(criteria.search && { search: criteria.search }),
@@ -141,16 +160,19 @@ export const buildSearchQuery = (
 type MatchCriteria = Pick<SearchCriteria, 'include' | 'match'>;
 
 // The fields and deep query of a result page. By course, they also bring
-// each user's memberships whose line counts for a picked course, so the
-// page can mark the lines that matched.
+// each user's memberships whose line counts for a picked course (in the
+// year, with `yearLines`), so the page can mark the lines that matched.
 export const matchedLinesQuery = (
   criteria: MatchCriteria,
+  yearLines?: YearLines,
 ): { readonly deep?: Query['deep']; readonly fields: string[] } =>
   criteria.match === 'course' && criteria.include.length > 0
     ? {
         deep: {
           history_memberships: {
-            _filter: countedForAny(criteria.include),
+            _filter: yearLines
+              ? { entry: { _in: yearLines.values().toArray().flat() } }
+              : countedForAny(criteria.include),
             _limit: -1,
           },
         },
@@ -290,8 +312,28 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
     }
   });
 
-  // The caller's Moodle users and the query of the criteria, or undefined
-  // when a name query picks no one.
+  // The history lines of each required course in the criteria's year, or
+  // undefined when the criteria do not ask for one.
+  const readYearLines = async (
+    accountability: Accountability | undefined,
+    criteria: Criteria,
+  ): Promise<undefined | YearLines> => {
+    const year = courseYear(criteria);
+    if (year === undefined) return undefined;
+    const lines = new services.ItemsService('moodle_counted_lines', {
+      accountability,
+      schema: await getSchema(),
+    });
+    return linesInYear(
+      (query) => lines.readByQuery(query),
+      criteria.include,
+      year,
+    );
+  };
+
+  // The caller's Moodle users, the query of the criteria and the year's
+  // lines, or undefined when a name query picks no one or a required course
+  // has no line in the year.
   const searchQuery = async (
     accountability: Accountability | undefined,
     criteria: Criteria,
@@ -304,9 +346,16 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
       (nameQuery) => items.readByQuery(nameQuery),
       criteria.name,
     );
-    return ids?.length === 0
+    const nobody = ids?.length === 0;
+    const yearLines = nobody
       ? undefined
-      : { items, query: buildSearchQuery(criteria, ids) };
+      : await readYearLines(accountability, criteria);
+    const missing = criteria.include.some(
+      (course) => yearLines !== undefined && !yearLines.has(course),
+    );
+    return nobody || missing
+      ? undefined
+      : { items, query: buildSearchQuery(criteria, ids, yearLines), yearLines };
   };
 
   router.post('/search', async (request, response, next) => {
@@ -327,7 +376,7 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
       const { items, query } = search;
       const [rows, counts] = await Promise.all([
         readPage(items, {
-          ...matchedLinesQuery(criteria),
+          ...matchedLinesQuery(criteria, search.yearLines),
           page: criteria.page,
           query,
           sort: criteria.sort,
@@ -363,7 +412,7 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
         search === undefined
           ? []
           : await readAll(search.items, {
-              ...matchedLinesQuery(criteria),
+              ...matchedLinesQuery(criteria, search.yearLines),
               query: search.query,
               sort: criteria.sort,
             });

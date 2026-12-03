@@ -2,6 +2,8 @@ import type { Filter } from '@directus/types';
 
 import { z } from 'zod';
 
+type Reader = (query: Record<string, unknown>) => Promise<readonly unknown[]>;
+
 // The two narrowings of Search beside the courses: students only, and
 // active in an academic year.
 
@@ -24,13 +26,63 @@ export const studentsOnlyCondition: Filter = {
 // year.
 export const activeInYearCondition = (year: string): Filter => ({
   history_memberships: {
-    entry: { counted_for: { academic_year: { label: { _eq: year } } } },
+    _some: {
+      entry: { counted_for: { academic_year: { label: { _eq: year } } } },
+    },
   },
 });
 
-const yearRows = z.array(z.object({ label: z.string().nullish() }));
+const countedRows = z.array(
+  z.object({
+    course: z.object({ name: z.string() }),
+    entry: z.union([z.string(), z.number()]),
+  }),
+);
 
-type Reader = (query: Record<string, unknown>) => Promise<readonly unknown[]>;
+type Criteria = {
+  readonly include: readonly string[];
+  readonly inYear?: boolean;
+  readonly match?: string;
+  readonly year?: null | string | undefined;
+};
+
+// The year the required courses must be taken in, when the criteria ask
+// for it: by course, with a year and at least one required course.
+export const courseYear = (criteria: Criteria): string | undefined =>
+  criteria.match === 'course' &&
+  criteria.inYear === true &&
+  criteria.year &&
+  criteria.include.length > 0
+    ? criteria.year
+    : undefined;
+
+// The history lines the last count counted for each of these courses in
+// this academic year.
+export const linesInYear = async (
+  read: Reader,
+  courses: readonly string[],
+  year: string,
+): Promise<Map<string, Array<number | string>>> => {
+  const rows = countedRows.parse(
+    await read({
+      fields: ['entry', 'course.name'],
+      filter: {
+        _and: [
+          { course: { name: { _in: [...courses] } } },
+          { academic_year: { label: { _eq: year } } },
+        ],
+      },
+      limit: -1,
+    }),
+  );
+  const lines = new Map<string, Array<number | string>>();
+  for (const { course, entry } of rows) {
+    lines.set(course.name, [...(lines.get(course.name) ?? []), entry]);
+  }
+  return lines;
+};
+
+const yearRows = z.array(z.object({ label: z.string().nullish() }));
 
 // The academic years Search offers, latest first.
 export const yearNames = async (read: Reader): Promise<string[]> =>
