@@ -49,6 +49,8 @@ export type SearchController = {
   readonly students: boolean;
   // The academic year a user must be active in; empty for any year.
   readonly year: string;
+  // By course, the required courses only in that year.
+  readonly inYear: boolean;
   readonly years: string[];
   readonly courses: string[];
   readonly people: Person[];
@@ -75,6 +77,7 @@ export type SearchController = {
   readonly setSort: (sort: SearchController['sort']) => void;
   readonly setStudents: (students: boolean) => void;
   readonly setYear: (year: string) => void;
+  readonly setInYear: (inYear: boolean) => void;
 };
 
 const layout = defineLayout({
@@ -97,6 +100,7 @@ const layout = defineLayout({
     const sort = ref<SearchController['sort']>('Name');
     const students = ref(false);
     const year = ref('');
+    const inYear = ref(false);
     const total = ref(0);
     const loading = ref(false);
     const loadingCourses = ref(false);
@@ -113,7 +117,7 @@ const layout = defineLayout({
       exclude: exclude.value,
       sort: sort.value,
       students: students.value,
-      ...(year.value && { year: year.value }),
+      ...(year.value && { inYear: inYear.value, year: year.value }),
       search: props.search,
       filter: props.filter,
     }));
@@ -174,6 +178,7 @@ const layout = defineLayout({
       exclude.value = [];
       students.value = false;
       year.value = '';
+      inYear.value = false;
       page.value = 1;
     };
 
@@ -210,6 +215,7 @@ const layout = defineLayout({
         sort,
         students,
         year,
+        inYear,
         years,
         total,
         loading,
@@ -253,6 +259,10 @@ const layout = defineLayout({
         setYear: (value: string) => {
           applyName();
           year.value = value;
+        },
+        setInYear: (value: boolean) => {
+          applyName();
+          inYear.value = value;
         },
         pages: computed(() => Math.max(1, Math.ceil(total.value / pageSize))),
         hasCriteria: computed(

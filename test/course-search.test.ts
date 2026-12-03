@@ -700,6 +700,7 @@ describe('CSV export', () => {
     ).toStrictEqual({
       exclude: [],
       include: [],
+      inYear: false,
       match: 'line',
       sort: 'Name',
       students: false,

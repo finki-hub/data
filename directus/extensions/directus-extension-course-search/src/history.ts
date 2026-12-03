@@ -60,13 +60,25 @@ const countedFor = (course: string) => ({
   entry: { counted_for: { course: { name: { _eq: course } } } },
 });
 
+// Each required course is its own `_some`: Directus joins sibling to-many
+// conditions without a quantifier onto one row, so two required courses
+// would need one line counted for both, and match no one.
 export const countedCourseCondition = (
   course: string,
   excluded = false,
 ): Filter =>
   excluded
     ? { history_memberships: { _none: countedFor(course) } }
-    : { history_memberships: countedFor(course) };
+    : { history_memberships: { _some: countedFor(course) } };
+
+type Id = number | string;
+
+// A user with one of these history lines: the lines counted for a course
+// in one academic year. The lines are read first because Directus drops a
+// `_some` holding two conditions, such as a course and a year.
+export const entryCondition = (entries: readonly Id[]): Filter => ({
+  history_memberships: { _some: { entry: { _in: [...entries] } } },
+});
 
 // Only the memberships whose line counts for one of these courses.
 export const countedForAny = (courses: readonly string[]): Filter => ({

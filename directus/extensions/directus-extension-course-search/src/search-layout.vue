@@ -10,6 +10,10 @@ import SearchResults from './search-results.vue';
 defineOptions({ inheritAttrs: false });
 const { controller } = defineProps<{ controller: SearchController }>();
 
+function changeInYear(event: Event) {
+  controller.setInYear((event.target as HTMLInputElement).checked);
+}
+
 function changeMatch(event: Event) {
   const { value } = event.target as HTMLInputElement;
   if (value === 'course' || value === 'line') controller.setMatch(value);
@@ -112,10 +116,18 @@ function changeYear(event: Event) {
             </option>
           </select></label
         >
+        <label v-if="controller.match === 'course' && controller.year"
+          ><input
+            type="checkbox"
+            :checked="controller.inYear"
+            @change="changeInYear"
+          />Has these courses in that year</label
+        >
         <p>
           Students leaves out staff and outside mail addresses; an account
           without a visible address stays. Active in a year means a Moodle
-          course counted for that academic year.
+          course counted for that academic year; by course, Has these courses in
+          that year asks the same of every course in Has all these courses.
         </p>
       </fieldset>
 

@@ -111,7 +111,9 @@ enrollment counts. By Moodle course name, a name matches only that exact
 history line. Each result marks the history lines that matched. **Students**
 leaves out staff and outside mail addresses (an account without a visible
 address stays: most are students who hide it), and **Active in** a year
-keeps the users with a Moodle course counted for that academic year. The main collections:
+keeps the users with a Moodle course counted for that academic year. By
+course, **Has these courses in that year** asks the same of every required
+course. The main collections:
 
 - **Courses** (`courses`): name, English name (the official one from FINKI's
   English subject pages, published as `name-en`), abbreviation, tags,
