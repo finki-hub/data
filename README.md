@@ -15,7 +15,7 @@ The live instance is <https://data.finki-hub.com>.
 | `src/data-model/`                                         | The schema as code: every collection, field, relation, label and Studio presentation `npm run setup` installs.                                                               |
 | `src/flows/`                                              | The managed Flows: Moodle snapshot import, history index, enrollment counts and their schedule, and the timetable, thesis and faculty structure imports.                                        |
 | `directus/extensions/directus-extension-data-operations/` | The coordinator of the derived data, the snapshot import, the write guards, the dashboard panels, the status endpoint, the `/catalog` endpoint and the `/docs` API reference. |
-| `directus/extensions/directus-extension-course-search/`   | The **Search** layout over Moodle users (by name in Cyrillic or Latin, or the name in a mail address; has all of / none of these courses, matched by course or by exact Moodle course name; the matching users download as CSV).                                              |
+| `directus/extensions/directus-extension-course-search/`   | The **Search** layout over Moodle users (by name in Cyrillic or Latin, or the name in a mail address; has all of / none of these courses, matched by course or by exact Moodle course name; students only; active in an academic year; the matching users download as CSV).                                              |
 | `directus/branding/`                                      | Logo, login artwork and theme, applied by `npm run brand`.                                                                                                                   |
 | `test/`                                                   | Unit and contract tests (`npm test`), plus two opt-in integration suites.                                                                                                    |
 
@@ -108,7 +108,10 @@ courses they took or did not. By course (the default), a course matches
 every Moodle course the last count counted for it, in any year: its name
 variants, English names and Moodle course links, so Search agrees with the
 enrollment counts. By Moodle course name, a name matches only that exact
-history line. Each result marks the history lines that matched. The main collections:
+history line. Each result marks the history lines that matched. **Students**
+leaves out staff and outside mail addresses (an account without a visible
+address stays: most are students who hide it), and **Active in** a year
+keeps the users with a Moodle course counted for that academic year. The main collections:
 
 - **Courses** (`courses`): name, English name (the official one from FINKI's
   English subject pages, published as `name-en`), abbreviation, tags,

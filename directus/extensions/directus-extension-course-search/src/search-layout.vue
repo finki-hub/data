@@ -14,6 +14,14 @@ function changeMatch(event: Event) {
   const { value } = event.target as HTMLInputElement;
   if (value === 'course' || value === 'line') controller.setMatch(value);
 }
+
+function changeStudents(event: Event) {
+  controller.setStudents((event.target as HTMLInputElement).checked);
+}
+
+function changeYear(event: Event) {
+  controller.setYear((event.target as HTMLSelectElement).value);
+}
 </script>
 
 <template>
@@ -76,6 +84,38 @@ function changeMatch(event: Event) {
               ? 'A course matches every Moodle course counted for it: its name variants, English names and links, in every year.'
               : 'A Moodle course name matches only that exact name.'
           }}
+        </p>
+      </fieldset>
+
+      <fieldset class="narrow">
+        <legend>Only</legend>
+        <label
+          ><input
+            type="checkbox"
+            :checked="controller.students"
+            @change="changeStudents"
+          />Students</label
+        >
+        <label
+          >Active in
+          <select
+            :value="controller.year"
+            @change="changeYear"
+          >
+            <option value="">any year</option>
+            <option
+              v-for="year in controller.years"
+              :key="year"
+              :value="year"
+            >
+              {{ year }}
+            </option>
+          </select></label
+        >
+        <p>
+          Students leaves out staff and outside mail addresses; an account
+          without a visible address stays. Active in a year means a Moodle
+          course counted for that academic year.
         </p>
       </fieldset>
 
@@ -256,7 +296,8 @@ p {
 .name-search h3 {
   margin-block-end: 8px;
 }
-.match-mode {
+.match-mode,
+.narrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -265,21 +306,41 @@ p {
   border: none;
   padding: 0;
 }
-.match-mode legend {
+.match-mode legend,
+.narrow legend {
   float: left;
   font-weight: 600;
   color: var(--theme--foreground-accent);
 }
-.match-mode label {
+.match-mode label,
+.narrow label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
 }
-.match-mode input {
+.match-mode input,
+.narrow input {
   accent-color: var(--theme--primary);
 }
-.match-mode p {
+.narrow select {
+  padding: 4px 8px;
+  border: var(--theme--border-width) solid
+    var(--theme--form--field--input--border-color, var(--theme--border-color));
+  border-radius: var(--theme--border-radius);
+  background: var(
+    --theme--form--field--input--background,
+    var(--theme--background)
+  );
+  color: var(--theme--foreground);
+  font: inherit;
+}
+.narrow select:focus-visible {
+  outline: 2px solid var(--theme--primary);
+  outline-offset: 2px;
+}
+.match-mode p,
+.narrow p {
   flex-basis: 100%;
   margin: 0;
   font-size: 13px;

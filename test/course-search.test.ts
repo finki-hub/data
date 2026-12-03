@@ -697,7 +697,13 @@ describe('CSV export', () => {
   test('takes the search criteria without a page', () => {
     expect(
       exportCriteriaSchema.parse({ exclude: [], include: [], page: 3 }),
-    ).toStrictEqual({ exclude: [], include: [], match: 'line', sort: 'Name' });
+    ).toStrictEqual({
+      exclude: [],
+      include: [],
+      match: 'line',
+      sort: 'Name',
+      students: false,
+    });
   });
 });
 
