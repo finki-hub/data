@@ -100,19 +100,46 @@ const created = {
   years: [] as unknown[],
 };
 
-// The lines the counts have counted for the synthetic courses.
+const query = (filter: object) =>
+  `filter=${encodeURIComponent(JSON.stringify(filter))}`;
+
+// The lines the counts have counted for this run's courses.
 const countedLines = async (): Promise<number> => {
   const rows = z
     .array(z.object({ count: z.object({ id: z.coerce.number() }) }))
     .parse(
       await data(
-        `/items/moodle_counted_lines?aggregate[count]=id&filter[course][name][_starts_with]=${encodeURIComponent('Synthetic Search')}`,
+        `/items/moodle_counted_lines?aggregate[count]=id&${query({ course: { _in: created.courses } })}`,
       ),
     );
   return rows[0]?.count.id ?? 0;
 };
 
+// The rows a run that never cleaned up left behind, by their names.
+const removeLeftovers = async (
+  collection: string,
+  field: string,
+  values: readonly string[],
+) => {
+  const found = ids.parse(
+    await data(
+      `/items/${collection}?fields=id&limit=-1&${query({ [field]: { _in: values } })}`,
+    ),
+  );
+  await remove(
+    collection,
+    found.map(({ id }) => id),
+  );
+};
+
 before(async () => {
+  await removeLeftovers(
+    'moodle_users',
+    'Name',
+    users.map(({ Name }) => Name),
+  );
+  await removeLeftovers('courses', 'name', [courseA, courseB, courseC]);
+  await removeLeftovers('academic_years', 'label', [earlier, later]);
   created.years = ids
     .parse(
       await post('/items/academic_years', [
@@ -152,10 +179,21 @@ before(async () => {
   }
 });
 
+// Every removal is tried, also when one before it fails.
 after(async () => {
-  await remove('moodle_users', created.users);
-  await remove('courses', created.courses);
-  await remove('academic_years', created.years);
+  const removals = await Promise.allSettled([
+    remove('moodle_users', created.users),
+    remove('courses', created.courses),
+  ]);
+  removals.push(
+    ...(await Promise.allSettled([remove('academic_years', created.years)])),
+  );
+  const failures = removals.flatMap((outcome) =>
+    outcome.status === 'rejected' ? [outcome.reason as unknown] : [],
+  );
+  if (failures.length > 0) {
+    throw new AggregateError(failures, 'Synthetic rows were not all removed');
+  }
 });
 
 const resultRows = z.array(
