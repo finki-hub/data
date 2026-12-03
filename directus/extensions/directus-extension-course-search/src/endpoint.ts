@@ -21,6 +21,11 @@ import {
   splitHistory,
 } from './history.js';
 import { mailName, nameMatcher, nameWords } from './name-match.js';
+import {
+  activeInYearCondition,
+  studentsOnlyCondition,
+  yearNames,
+} from './narrowing.js';
 
 const macedonianCollator = new Intl.Collator('mk');
 
@@ -72,6 +77,8 @@ type SearchCriteria = {
   readonly include: readonly string[];
   readonly match?: MatchMode;
   readonly search?: null | string | undefined;
+  readonly students?: boolean;
+  readonly year?: null | string | undefined;
 };
 
 // Directus's own error body: one error, its code in `extensions`.
@@ -121,6 +128,8 @@ export const buildSearchQuery = (
       _and: [
         ...(criteria.filter ? [criteria.filter] : []),
         ...(ids ? [{ id: { _in: [...ids] } }] : []),
+        ...(criteria.students ? [studentsOnlyCondition] : []),
+        ...(criteria.year ? [activeInYearCondition(criteria.year)] : []),
         ...criteria.include.map((course) => condition(course)),
         ...criteria.exclude.map((course) => condition(course, true)),
       ],
@@ -261,6 +270,20 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
         data: [...courses].sort((left, right) =>
           macedonianCollator.compare(left, right),
         ),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/years', async (request, response, next) => {
+    try {
+      const items = new services.ItemsService('academic_years', {
+        accountability: request.accountability,
+        schema: await getSchema(),
+      });
+      response.json({
+        data: await yearNames((query) => items.readByQuery(query)),
       });
     } catch (error) {
       next(error);

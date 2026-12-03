@@ -16,6 +16,7 @@ import { pageSize } from './limits.js';
 import { nameWords } from './name-match.js';
 import { useNameQuery } from './name-query.js';
 import CourseSearch from './search-layout.vue';
+import { useYears } from './year-list.js';
 
 const personSchema = z.object({
   id: z.union([z.string(), z.number()]),
@@ -45,6 +46,10 @@ export type SearchController = {
   readonly exclude: string[];
   readonly page: number;
   readonly sort: 'Name' | 'Courses Count' | '-Courses Count';
+  readonly students: boolean;
+  // The academic year a user must be active in; empty for any year.
+  readonly year: string;
+  readonly years: string[];
   readonly courses: string[];
   readonly people: Person[];
   readonly total: number;
@@ -68,6 +73,8 @@ export type SearchController = {
   readonly setExclude: (courses: string[]) => void;
   readonly setPage: (page: number) => void;
   readonly setSort: (sort: SearchController['sort']) => void;
+  readonly setStudents: (students: boolean) => void;
+  readonly setYear: (year: string) => void;
 };
 
 const layout = defineLayout({
@@ -88,12 +95,15 @@ const layout = defineLayout({
     const people = ref<Person[]>([]);
     const page = ref(1);
     const sort = ref<SearchController['sort']>('Name');
+    const students = ref(false);
+    const year = ref('');
     const total = ref(0);
     const loading = ref(false);
     const loadingCourses = ref(false);
     const error = ref<string | null>(null);
     const coursesError = ref<string | null>(null);
     const supported = computed(() => props.collection === 'moodle_users');
+    const { load: loadYears, years } = useYears(api, supported);
     let resultsRequest: AbortController | undefined;
     let optionsRequest: AbortController | undefined;
     const criteria = computed(() => ({
@@ -102,6 +112,8 @@ const layout = defineLayout({
       include: include.value,
       exclude: exclude.value,
       sort: sort.value,
+      students: students.value,
+      ...(year.value && { year: year.value }),
       search: props.search,
       filter: props.filter,
     }));
@@ -160,43 +172,25 @@ const layout = defineLayout({
       applyName();
       include.value = [];
       exclude.value = [];
+      students.value = false;
+      year.value = '';
       page.value = 1;
     };
 
     const refresh = async (): Promise<void> => {
-      await Promise.all([loadCourses(), search()]);
+      await Promise.all([loadCourses(), loadYears(), search()]);
     };
 
+    // A change of the criteria starts again at page 1; any change searches.
     watch(
-      [
-        match,
-        nameQuery,
-        include,
-        exclude,
-        sort,
-        () => props.filter,
-        () => props.search,
-      ],
+      criteria,
       () => {
         page.value = 1;
       },
       { deep: true },
     );
-    watch(
-      [
-        match,
-        nameQuery,
-        include,
-        exclude,
-        page,
-        sort,
-        () => props.filter,
-        () => props.search,
-      ],
-      search,
-      { deep: true, immediate: true },
-    );
-    onMounted(loadCourses);
+    watch([criteria, page], search, { deep: true, immediate: true });
+    onMounted(() => Promise.all([loadCourses(), loadYears()]));
     onBeforeUnmount(() => {
       resultsRequest?.abort();
       optionsRequest?.abort();
@@ -214,6 +208,9 @@ const layout = defineLayout({
         people,
         page,
         sort,
+        students,
+        year,
+        years,
         total,
         loading,
         loadingCourses,
@@ -249,13 +246,23 @@ const layout = defineLayout({
           applyName();
           sort.value = value;
         },
+        setStudents: (value: boolean) => {
+          applyName();
+          students.value = value;
+        },
+        setYear: (value: string) => {
+          applyName();
+          year.value = value;
+        },
         pages: computed(() => Math.max(1, Math.ceil(total.value / pageSize))),
         hasCriteria: computed(
           () =>
             nameWords(name.value).length +
               include.value.length +
               exclude.value.length >
-            0,
+              0 ||
+            students.value ||
+            year.value !== '',
         ),
         // The page header's own criteria that narrow the search too.
         nativeCriteria: computed(() => [
