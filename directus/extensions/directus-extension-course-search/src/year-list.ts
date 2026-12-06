@@ -3,26 +3,31 @@ import type { useApi } from '@directus/extensions-sdk';
 import { type Ref, ref } from 'vue';
 import { z } from 'zod';
 
+import { failureText } from './failure-text.js';
+
 const yearsSchema = z.object({ data: z.array(z.string()) });
 
 // The academic years the Active in list offers, latest first. They are only
-// a convenience: when they fail to load the list offers any year alone and
-// the rest of Search works.
+// a convenience: when they fail to load the list offers any year alone, the
+// rest of Search works, and the error says why the list is short.
 export const useYears = (
   api: ReturnType<typeof useApi>,
   supported: Readonly<Ref<boolean>>,
 ) => {
   const years = ref<string[]>([]);
+  const error = ref<null | string>(null);
   const load = async (): Promise<void> => {
     if (!supported.value) return;
+    error.value = null;
     try {
       const response = await api.get<unknown>(
         '/finki-hub-course-history/years',
       );
       years.value = yearsSchema.parse(response.data).data;
-    } catch {
+    } catch (error_) {
       years.value = [];
+      error.value = failureText('Year list', error_);
     }
   };
-  return { load, years };
+  return { loadYears: load, years, yearsError: error };
 };

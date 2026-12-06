@@ -60,6 +60,7 @@ export type SearchController = {
   readonly loadingCourses: boolean;
   readonly error: string | null;
   readonly coursesError: string | null;
+  readonly yearsError: string | null;
   readonly supported: boolean;
   readonly hasCriteria: boolean;
   readonly nativeCriteria: readonly string[];
@@ -67,6 +68,7 @@ export type SearchController = {
   readonly criteria: Record<string, unknown>;
   readonly reset: () => void;
   readonly loadCourses: () => Promise<void>;
+  readonly loadYears: () => Promise<void>;
   readonly search: () => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly setMatch: (match: MatchMode) => void;
@@ -107,7 +109,7 @@ const layout = defineLayout({
     const error = ref<string | null>(null);
     const coursesError = ref<string | null>(null);
     const supported = computed(() => props.collection === 'moodle_users');
-    const { load: loadYears, years } = useYears(api, supported);
+    const { loadYears, years, yearsError } = useYears(api, supported);
     let resultsRequest: AbortController | undefined;
     let optionsRequest: AbortController | undefined;
     const criteria = computed(() => ({
@@ -222,8 +224,10 @@ const layout = defineLayout({
         loadingCourses,
         error,
         coursesError,
+        yearsError,
         supported,
         loadCourses,
+        loadYears,
         search,
         reset,
         refresh,
