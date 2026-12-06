@@ -60,6 +60,7 @@ export type SearchController = {
   readonly loadingCourses: boolean;
   readonly error: string | null;
   readonly coursesError: string | null;
+  readonly yearsError: string | null;
   readonly supported: boolean;
   readonly hasCriteria: boolean;
   readonly nativeCriteria: readonly string[];
@@ -67,6 +68,7 @@ export type SearchController = {
   readonly criteria: Record<string, unknown>;
   readonly reset: () => void;
   readonly loadCourses: () => Promise<void>;
+  readonly loadYears: () => Promise<void>;
   readonly search: () => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly setMatch: (match: MatchMode) => void;
@@ -107,7 +109,7 @@ const layout = defineLayout({
     const error = ref<string | null>(null);
     const coursesError = ref<string | null>(null);
     const supported = computed(() => props.collection === 'moodle_users');
-    const { load: loadYears, years } = useYears(api, supported);
+    const yearList = useYears(api, supported);
     let resultsRequest: AbortController | undefined;
     let optionsRequest: AbortController | undefined;
     const criteria = computed(() => ({
@@ -183,7 +185,7 @@ const layout = defineLayout({
     };
 
     const refresh = async (): Promise<void> => {
-      await Promise.all([loadCourses(), loadYears(), search()]);
+      await Promise.all([loadCourses(), yearList.loadYears(), search()]);
     };
 
     // A change of the criteria starts again at page 1; any change searches.
@@ -195,10 +197,11 @@ const layout = defineLayout({
       { deep: true },
     );
     watch([criteria, page], search, { deep: true, immediate: true });
-    onMounted(() => Promise.all([loadCourses(), loadYears()]));
+    onMounted(() => Promise.all([loadCourses(), yearList.loadYears()]));
     onBeforeUnmount(() => {
       resultsRequest?.abort();
       optionsRequest?.abort();
+      yearList.cancelYears();
     });
 
     return {
@@ -216,14 +219,16 @@ const layout = defineLayout({
         students,
         year,
         inYear,
-        years,
+        years: yearList.years,
         total,
         loading,
         loadingCourses,
         error,
         coursesError,
+        yearsError: yearList.yearsError,
         supported,
         loadCourses,
+        loadYears: yearList.loadYears,
         search,
         reset,
         refresh,

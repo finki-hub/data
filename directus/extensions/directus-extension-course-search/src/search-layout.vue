@@ -163,6 +163,19 @@ function changeYear(event: Event) {
           Retry
         </button></v-notice
       >
+      <v-notice
+        v-if="controller.yearsError"
+        key="v-notice-years"
+        type="warning"
+        >{{ controller.yearsError }}
+        <button
+          class="retry"
+          type="button"
+          @click="controller.loadYears"
+        >
+          Retry
+        </button></v-notice
+      >
 
       <section
         class="results-section"
