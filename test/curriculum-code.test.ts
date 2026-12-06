@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { curriculumGuardStatements } from '../directus/extensions/directus-extension-data-operations/src/curriculum-guards.js';
-import { codeLevel } from '../directus/extensions/directus-extension-data-operations/src/exports/curriculum-code.js';
+import {
+  codeLevel,
+  isEntryCode,
+} from '../directus/extensions/directus-extension-data-operations/src/exports/curriculum-code.js';
 import { findCollection, findField } from './data-model-test-helpers.js';
 
 // The curriculum level is the digit after `F<yy>L` at the start of the
@@ -26,6 +29,23 @@ const withoutLevel = [
   ' F18L3W055',
   'F18L',
   'F18LXW055',
+  'CSEW505',
+] as const;
+
+// 2013 codes: an entry may carry them, but they give no level.
+const codes2013 = ['CSEW505', 'CSES813', 'CSES201'] as const;
+
+const notEntryCodes = [
+  'f18L3W055',
+  'F8L3',
+  'XF18L3',
+  'SYN23-001',
+  'CSEW50',
+  'CSEW5050',
+  'CSEX505',
+  'cses813',
+  ' CSES813',
+  'AIS',
 ] as const;
 
 const guardSql = curriculumGuardStatements().join('\n');
@@ -45,6 +65,10 @@ describe('codeLevel', () => {
     expect(codeLevel(code)).toBeNull();
   });
 
+  test.each(codes2013)('gives no level for the 2013 code %s', (code) => {
+    expect(codeLevel(code)).toBeNull();
+  });
+
   test('gives no level for a missing or empty code', () => {
     expect([codeLevel(null), codeLevel(undefined), codeLevel('')]).toEqual([
       null,
@@ -60,28 +84,28 @@ describe('the curriculum entry code guard', () => {
       'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code" ON "curriculum_entries"',
     );
     expect(guardSql).toContain(
-      "RAISE EXCEPTION 'curriculum_entries.code has no level: expected F<yy>L<level>'",
+      "RAISE EXCEPTION 'curriculum_entries.code has no level: expected F<yy>L<level> or a 2013 code'",
     );
     expect(guardSql).toContain(
       `DETAIL = 'Key (code)=(' || COALESCE(NEW."code"::text, 'NULL') || '): ' || 'entry ' || COALESCE(NEW."id"::text, 'NULL');`,
     );
   });
 
-  test('tests the start codeLevel reads: every code with a level passes, every other one is refused', () => {
+  test('tests what isEntryCode admits: a code with a level or a 2013 code passes, every other one is refused', () => {
     const start = new RegExp(guardPattern, 'u');
+    const codes = [
+      ...withLevel.map(([code]) => code),
+      ...withoutLevel,
+      ...codes2013,
+      ...notEntryCodes,
+    ];
 
-    expect(guardPattern).toBe('^F[0-9]{2}L[0-9]');
-    expect(
-      [...withLevel.map(([code]) => code), ...withoutLevel].map((code) => [
-        code,
-        start.test(code),
-      ]),
-    ).toEqual(
-      [...withLevel.map(([code]) => code), ...withoutLevel].map((code) => [
-        code,
-        codeLevel(code) !== null,
-      ]),
+    expect(guardPattern).toBe('^(F[0-9]{2}L[0-9]|CSE[SW][0-9]{3}$)');
+    expect(codes.map((code) => [code, start.test(code)])).toEqual(
+      codes.map((code) => [code, isEntryCode(code)]),
     );
+    expect(codes2013.every((code) => isEntryCode(code))).toBeTruthy();
+    expect(notEntryCodes.some((code) => isEntryCode(code))).toBe(false);
   });
 });
 
@@ -92,7 +116,7 @@ describe('the curriculum entry model', () => {
     ).not.toContain('level');
     expect(findField('curriculum_entries', 'code')).toMatchObject({
       kind: 'string',
-      note: 'The digit after L is the level: F18L3W055 is level 3.',
+      note: 'The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none.',
       nullable: true,
     });
   });

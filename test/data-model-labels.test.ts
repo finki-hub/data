@@ -335,6 +335,7 @@ const englishLabels: readonly string[] = [
   'degree_programs.cycle: Cycle',
   'degree_programs.duration_years: Duration (years)',
   'degree_programs.accreditation: Accreditation',
+  'degree_programs.active: Active',
   'degree_programs.language: Language',
   'degree_programs.url: Program page',
   'degree_programs.title: Degree title',

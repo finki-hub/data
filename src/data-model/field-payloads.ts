@@ -45,6 +45,7 @@ export const enumMaxLength = 64;
 
 const interfaces: Readonly<Record<ModelScalarKind, string>> = {
   boolean: 'boolean',
+  float: 'input',
   integer: 'input',
   json: 'input-code',
   string: 'input',

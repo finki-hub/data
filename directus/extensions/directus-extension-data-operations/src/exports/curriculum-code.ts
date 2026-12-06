@@ -5,7 +5,7 @@
 // with the entry's generation. The import refuses a non-empty code without
 // that start (curriculum_code_without_level), courses.json publishes
 // `<generation>-level` from it, and the database guard of
-// curriculum-guards.ts states the same start in SQL, `^F[0-9]{2}L[0-9]`.
+// curriculum-guards.ts admits that start or a 2013 code (isEntryCode).
 
 const levelStart = /^F\d{2}L(?<level>\d)/u;
 
@@ -15,3 +15,12 @@ export const codeLevel = (code: null | string | undefined): null | number => {
   const level = levelStart.exec(code ?? '')?.groups?.['level'];
   return level === undefined ? null : Number(level);
 };
+
+// A 2013 subject code: CSEW505 (winter) or CSES813 (summer). Levels came
+// with the 2018 accreditation, so such a code gives none.
+const code2013 = /^CSE[SW]\d{3}$/u;
+
+// Whether an entry may carry the code: one that gives a level, or a 2013
+// code. curriculum-guards.ts states the same in SQL.
+export const isEntryCode = (code: string): boolean =>
+  codeLevel(code) !== null || code2013.test(code);

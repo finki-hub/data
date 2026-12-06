@@ -191,11 +191,8 @@ describe('readSyllabi', () => {
           profile: null,
         },
       ],
-      literature: [
-        { books: [], url: subject('F18L3S07') },
-        { books: [book], url: subject('F18L3S078') },
-        { books: [], url: gone },
-      ],
+      // Only pages that list books: the others keep what their entries have.
+      literature: [{ books: [book], url: subject('F18L3S078') }],
       unchecked: [{ entries: 'Некој (2023)', url: failing }],
     });
     // Three tries of the failing page, with pauses between; one of the gone

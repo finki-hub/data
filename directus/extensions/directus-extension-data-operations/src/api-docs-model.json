@@ -443,7 +443,7 @@
         },
         "code": {
           "label": "Code",
-          "note": "The digit after L is the level: F18L3W055 is level 3."
+          "note": "The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none."
         },
         "semester": {
           "label": "Semester"
@@ -651,6 +651,10 @@
         "accreditation": {
           "label": "Accreditation",
           "note": "The year of the accreditation, such as 2023."
+        },
+        "active": {
+          "label": "Active",
+          "note": "Off for a program of a deactivated accreditation, such as 2013."
         },
         "language": {
           "label": "Language",

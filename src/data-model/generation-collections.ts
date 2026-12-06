@@ -168,6 +168,12 @@ export const generationCollections: readonly ModelCollection[] = [
         label: 'Accreditation',
         note: 'The year of the accreditation, such as 2023.',
       }),
+      scalar('active', 'boolean', {
+        defaultValue: true,
+        label: 'Active',
+        note: 'Off for a program of a deactivated accreditation, such as 2013.',
+        nullable: false,
+      }),
       scalar('language', 'string', {
         label: 'Language',
         note: 'Only when an official page states it.',
@@ -269,7 +275,7 @@ export const generationCollections: readonly ModelCollection[] = [
         label: 'Group name',
         note: 'As the program page names the group.',
       }),
-      scalar('credits', 'integer', { label: 'ECTS' }),
+      scalar('credits', 'float', { label: 'ECTS' }),
       scalar('requires', 'text', {
         label: 'Prerequisites',
         note: 'As the program page writes them.',
