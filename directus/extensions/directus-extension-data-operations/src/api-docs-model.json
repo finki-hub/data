@@ -745,6 +745,14 @@
         "channel": {
           "label": "Channel"
         },
+        "chat_channel_id": {
+          "label": "Chat Channel ID",
+          "note": "The Discord ID of the #чет channel this role opens on the FINKI Hub server."
+        },
+        "materials_channel_id": {
+          "label": "Materials Channel ID",
+          "note": "The Discord ID of the #материјали channel this role opens; empty when there is none."
+        },
         "courses": {
           "label": "Courses",
           "related": {

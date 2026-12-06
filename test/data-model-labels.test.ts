@@ -270,6 +270,8 @@ const englishLabels: readonly string[] = [
   'discord_channels: Discord channels / Discord channel',
   'discord_channels.semester: Semester',
   'discord_channels.channel: Channel',
+  'discord_channels.chat_channel_id: Chat channel ID',
+  'discord_channels.materials_channel_id: Materials channel ID',
   'discord_channels.courses: Courses',
   'discord_channel_courses: Channel courses / Channel course',
   'discord_channel_courses.discord_channel: Discord channel',

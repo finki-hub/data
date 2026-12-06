@@ -57,6 +57,8 @@ const remainingNotes = [
   'staff.finki: Off for other faculties, visiting professors and external collaborators: they stay active unless there is a reason not to.',
   'staff.email: Leave empty when the address is not known; never guess one.',
   "staff.photo: The address of the photo on the faculty's site; empty when the profile only has the faculty's default image.",
+  'discord_channels.chat_channel_id: The Discord ID of the #чет channel this role opens on the FINKI Hub server.',
+  'discord_channels.materials_channel_id: The Discord ID of the #материјали channel this role opens; empty when there is none.',
   'exam_sessions.file: The PDF or Excel schedule, published under its file name.',
   'curriculum_entries.code: The digit after L is the level: F18L3W055 is level 3.',
   "curriculum_entries.channel: Published as channel. Independent of the course's Discord channel.",
