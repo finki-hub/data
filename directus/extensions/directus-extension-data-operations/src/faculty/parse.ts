@@ -356,12 +356,20 @@ const booksList = (html: string, heading: string): string | undefined => {
     : html.slice(start + booksListStart.length, end);
 };
 
+const onlyYear = /^\d{4}$/u;
+
 const bookOf = (line: string, required: boolean): Book => {
   const parts = line.split('|').map((part) => part.trim());
   if (parts.length < 2) {
     return { authors: '', publisher: null, required, title: line, year: null };
   }
-  const [authors = '', title = '', publisher = '', year = ''] = parts;
+  // Three columns ending in a year leave out the publisher.
+  const [first = '', second = '', third = ''] = parts;
+  const columns =
+    parts.length === 3 && onlyYear.test(third)
+      ? [first, second, '', third]
+      : parts;
+  const [authors = '', title = '', publisher = '', year = ''] = columns;
   const found = bookYear.exec(year)?.groups?.['year'];
   return {
     authors,

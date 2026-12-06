@@ -73,6 +73,32 @@ describe('parseLiterature', () => {
     expect(parseLiterature('<main>no literature</main>')).toEqual([]);
   });
 
+  test('reads three columns ending in a year as a book without a publisher', () => {
+    const page = books(
+      [
+        '1. S. Juba | Learning PostgreSQL | 2015',
+        '2. R. Kimball | The ETL Toolkit | Wiley',
+      ].join('<br>'),
+    );
+
+    expect(parseLiterature(page)).toEqual([
+      {
+        authors: 'S. Juba',
+        publisher: null,
+        required: true,
+        title: 'Learning PostgreSQL',
+        year: 2_015,
+      },
+      {
+        authors: 'R. Kimball',
+        publisher: 'Wiley',
+        required: true,
+        title: 'The ETL Toolkit',
+        year: null,
+      },
+    ]);
+  });
+
   test('does not take the next heading list for a heading without one', () => {
     const page =
       '<strong>Задолжителна литература</strong><p>-</p>' +
