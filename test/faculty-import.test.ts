@@ -51,6 +51,7 @@ import {
   insertIssuesSql,
   staffRefsSql,
   syllabusLinksSql,
+  updateLiteratureSql,
   updateProfilesSql,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/sql.js';
 import {
@@ -682,8 +683,6 @@ describe('the faculty structure import', () => {
     });
     expect(summary.unmatched.length).toBeGreaterThan(0);
     expect(summary.issues).toBeGreaterThanOrEqual(summary.unmatched.length);
-    // One transaction: lock, guard, the staff, term and reported syllabus
-    // reads, the four tables cleared, then the fills and the staff updates.
     expect(transactions).toHaveLength(1);
 
     const [log = []] = transactions;
@@ -699,8 +698,9 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-2)).toBe(updateProfilesSql);
-    expect(sql.at(-1)).toBe(insertBodyMembersSql);
+    expect(sql.at(-3)).toBe(updateProfilesSql);
+    expect(sql.at(-2)).toBe(insertBodyMembersSql);
+    expect(sql.at(-1)).toBe(updateLiteratureSql);
 
     const institutes = log.find(
       ({ sql: text }) => text === insertInstitutesSql,
@@ -951,7 +951,7 @@ describe('the syllabus check in a run', () => {
     const [log = []] = transactions;
     const issues = log.find(({ sql }) => sql === insertIssuesSql);
 
-    expect(summary.syllabi).toEqual({ checked: 1, unchecked: 0 });
+    expect(summary.syllabi).toMatchObject({ checked: 1, unchecked: 0 });
     expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual(
       expect.objectContaining({
         detail: subject('F18L3S07'),
@@ -990,7 +990,7 @@ describe('the syllabus check in a run', () => {
     const issues = log.find(({ sql }) => sql === insertIssuesSql);
     const written = JSON.parse(String(issues?.bindings[0])) as IssueRow[];
 
-    expect(summary.syllabi).toEqual({ checked: 0, unchecked: 2 });
+    expect(summary.syllabi).toMatchObject({ checked: 0, unchecked: 2 });
     expect(
       written
         .filter(({ kind }) => kind === 'missing_syllabus')

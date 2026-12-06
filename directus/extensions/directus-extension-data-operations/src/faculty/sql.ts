@@ -23,6 +23,13 @@ GROUP BY e."url" ORDER BY e."url"`;
 // issues are replaced.
 export const flaggedSyllabiSql = `SELECT "detail" FROM "faculty_import_issues" WHERE "kind" = 'missing_syllabus'`;
 
+// Binding: the literature of each syllabus page read, as JSON ({URL,
+// literature}, literature null for none). Every entry linking the page
+// takes it; an unchanged entry is not written.
+export const updateLiteratureSql = `UPDATE "curriculum_entries" e SET "literature" = r."literature"
+FROM json_to_recordset(?::json) AS r("url" text, "literature" json)
+WHERE e."url" = r."url" AND e."literature"::jsonb IS DISTINCT FROM r."literature"::jsonb`;
+
 // The holders of the latest term of the dean's office.
 export const currentTermSql = `SELECT d."position", s."id" AS "staff", s."name", d."year"
 FROM "deans_office" d JOIN "staff" s ON s."id" = d."staff"

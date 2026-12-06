@@ -306,3 +306,86 @@ export const isMissingSyllabus = (html: string, code: string): boolean => {
   const [named = ''] = decodeEntities(title).split(' – ', 1);
   return named.trim() === code;
 };
+
+// A book of a syllabus page's literature (section 22): "1. Authors |
+// Title | Publisher | Year", required (22.1) or additional (22.2).
+export type Book = {
+  readonly authors: string;
+  readonly publisher: null | string;
+  readonly required: boolean;
+  readonly title: string;
+  readonly year: null | number;
+};
+
+const literatureHeadings = [
+  ['Задолжителна литература', true],
+  ['Дополнителна литература', false],
+] as const;
+const booksListStart = '<div class="finki-books-list">';
+const lineBreak = /<br\s*\/?>/iu;
+// Invisible direction marks the site leaves inside author names.
+const directionMarks = [
+  '\u{200E}',
+  '\u{200F}',
+  '\u{202A}',
+  '\u{202B}',
+  '\u{202C}',
+  '\u{202D}',
+  '\u{202E}',
+];
+const withoutDirectionMarks = (text: string): string => {
+  let rest = text;
+  for (const mark of directionMarks) rest = rest.replaceAll(mark, '');
+  return rest;
+};
+const bookNumber = /^\d+\.\s*/u;
+const bookYear = /\b(?<year>\d{4})\b/u;
+// The column header an empty list shows in place of books.
+const listHeader = 'Ред.бр.';
+
+// The list under one heading, or undefined when the page has none.
+const booksList = (html: string, heading: string): string | undefined => {
+  const at = html.indexOf(`${heading}</strong>`);
+  const start = at === -1 ? -1 : html.indexOf(booksListStart, at);
+  const end = start === -1 ? -1 : html.indexOf('</div>', start);
+  return end === -1
+    ? undefined
+    : html.slice(start + booksListStart.length, end);
+};
+
+const bookOf = (line: string, required: boolean): Book => {
+  const parts = line.split('|').map((part) => part.trim());
+  if (parts.length < 2) {
+    return { authors: '', publisher: null, required, title: line, year: null };
+  }
+  const [authors = '', title = '', publisher = '', year = ''] = parts;
+  const found = bookYear.exec(year)?.groups?.['year'];
+  return {
+    authors,
+    publisher: publisher === '' ? null : publisher,
+    required,
+    title,
+    year: found === undefined ? null : Number(found),
+  };
+};
+
+// The literature of a syllabus page, required books first, each book once;
+// empty when the page lists none.
+export const parseLiterature = (html: string): Book[] => {
+  const seen = new Set<string>();
+  return literatureHeadings.flatMap(([heading, required]) =>
+    (booksList(html, heading) ?? '')
+      .split(lineBreak)
+      .map((line) =>
+        textOf(withoutDirectionMarks(line)).replace(bookNumber, ''),
+      )
+      .filter((line) => line !== '' && !line.startsWith(listHeader))
+      .map((line) => bookOf(line, required))
+      .filter(({ authors, publisher, title, year }) => {
+        const key = JSON.stringify([authors, title, publisher, year]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+  );
+};

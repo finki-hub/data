@@ -302,6 +302,7 @@ const englishLabels: readonly string[] = [
   'curriculum_entries.code: Code',
   'curriculum_entries.semester: Semester',
   'curriculum_entries.prerequisites: Prerequisites',
+  'curriculum_entries.literature: Literature',
   'curriculum_entries.channel: Has a Discord channel',
   'curriculum_entries.course_links: Linked courses',
   'curriculum_entries.program_states: Accreditation programs',
