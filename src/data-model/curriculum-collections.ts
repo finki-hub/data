@@ -41,6 +41,9 @@ export const curriculumCollections: readonly ModelCollection[] = [
       }),
       scalar('semester', 'integer', { label: 'Semester' }),
       scalar('prerequisites', 'text', { label: 'Prerequisites' }),
+      // From the subject page, written by Data / Import faculty structure:
+      // [{authors, title, publisher, year, required}], empty for none.
+      scalar('literature', 'json', { label: 'Literature', readOnly: true }),
       scalar('channel', 'boolean', {
         label: 'Has a Discord channel',
         note: "Published as channel. Independent of the course's Discord channel.",

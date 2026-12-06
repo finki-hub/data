@@ -8,6 +8,7 @@ import type { StaffRef } from './match.js';
 import { json, openGuard, run } from '../coordination/sql-run.js';
 import { UnrecognizedPageError } from './html.js';
 import {
+  type Book,
   isMissingSyllabus,
   parseBio,
   parseCenters,
@@ -16,6 +17,7 @@ import {
   parseInstitute,
   parseInstituteIndex,
   parseKadarList,
+  parseLiterature,
   parseMedia,
 } from './parse.js';
 import {
@@ -37,6 +39,7 @@ import {
   insertMembersSql,
   staffRefsSql,
   syllabusLinksSql,
+  updateLiteratureSql,
   updateProfilesSql,
 } from './sql.js';
 import {
@@ -85,9 +88,14 @@ export type FacultyImportSummary = {
   readonly issues: number;
   readonly members: number;
   readonly photos: number;
-  // The syllabus pages of the published curricula: how many were read and
-  // how many could not be (a failure there never fails the import).
-  readonly syllabi: { readonly checked: number; readonly unchecked: number };
+  // The syllabus pages of the published curricula: how many were read, how
+  // many list literature, and how many could not be read (a failure there
+  // never fails the import).
+  readonly syllabi: {
+    readonly checked: number;
+    readonly literature: number;
+    readonly unchecked: number;
+  };
   readonly unmatched: ReadonlyArray<{
     readonly body: string;
     readonly name: string;
@@ -280,6 +288,11 @@ const readWithRetries = async (
 export type SyllabusCheck = {
   readonly checked: number;
   readonly issues: readonly IssueRow[];
+  // The literature of every page read; none for a missing page.
+  readonly literature: ReadonlyArray<{
+    readonly books: readonly Book[];
+    readonly url: string;
+  }>;
   // The links whose page failed every try.
   readonly unchecked: readonly SyllabusLink[];
 };
@@ -295,12 +308,13 @@ const syllabusIssue = ({ entries, url }: SyllabusLink): IssueRow => ({
   profile: null,
 });
 
-// The syllabus pages the published curricula link that the site does not
-// know (isMissingSyllabus) or answers are not there (404, 410), one issue
-// each, naming the entries that link it. Only pages under the site's
-// syllabus path are read; a page that still fails after the retries is
-// left unchecked, not reported.
-export const readMissingSyllabi = async (
+// The syllabus pages the published curricula link: the ones the site does
+// not know (isMissingSyllabus) or answers are not there (404, 410), one
+// issue each, naming the entries that link it, and the literature of every
+// page read. Only pages under the site's syllabus path are read; a page
+// that still fails after the retries is left unchecked, not reported, and
+// keeps the literature it had.
+export const readSyllabi = async (
   feed: FacultyFeed,
   links: readonly SyllabusLink[],
 ): Promise<SyllabusCheck> => {
@@ -308,6 +322,7 @@ export const readMissingSyllabi = async (
   const source = spaced(feed);
   const issues: IssueRow[] = [];
   const unchecked: SyllabusLink[] = [];
+  const literature: Array<{ books: Book[]; url: string }> = [];
   let checked = 0;
   for (const link of links) {
     const code = codeOf(base, link.url);
@@ -320,11 +335,16 @@ export const readMissingSyllabi = async (
       continue;
     }
     checked += 1;
-    if (read.kind === 'gone' || isMissingSyllabus(read.html, code)) {
+    const books =
+      read.kind === 'gone' || isMissingSyllabus(read.html, code)
+        ? undefined
+        : parseLiterature(read.html);
+    if (books === undefined) {
       issues.push(syllabusIssue(link));
     }
+    literature.push({ books: books ?? [], url: link.url });
   }
-  return { checked, issues, unchecked };
+  return { checked, issues, literature, unchecked };
 };
 
 // The unchecked links the last run reported missing, reported again: an
@@ -367,7 +387,7 @@ export const runFacultyImport = async (
   }
   const linkRead = await run(database, syllabusLinksSql);
   const links = syllabusRows.parse(linkRead.rows);
-  const syllabi = await readMissingSyllabi(feed, links);
+  const syllabi = await readSyllabi(feed, links);
   return database.transaction(async (client) => {
     await run(client, facultyLockSql);
     await openGuard(client, 'institutes');
@@ -386,6 +406,14 @@ export const runFacultyImport = async (
       issues: [...built.issues, ...syllabi.issues, ...kept],
     };
     await writePlan(client, plan);
+    await run(client, updateLiteratureSql, [
+      json(
+        syllabi.literature.map(({ books, url }) => ({
+          literature: books.length === 0 ? null : books,
+          url,
+        })),
+      ),
+    ]);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       centers: plan.centers.length,
@@ -396,6 +424,8 @@ export const runFacultyImport = async (
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
       syllabi: {
         checked: syllabi.checked,
+        literature: syllabi.literature.filter(({ books }) => books.length > 0)
+          .length,
         unchecked: syllabi.unchecked.length,
       },
       unmatched: plan.issues

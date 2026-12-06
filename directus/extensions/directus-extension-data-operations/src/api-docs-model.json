@@ -451,6 +451,9 @@
         "prerequisites": {
           "label": "Prerequisites"
         },
+        "literature": {
+          "label": "Literature"
+        },
         "channel": {
           "label": "Has A Discord Channel",
           "note": "Whether the subject gets a channel on the FINKI Hub Discord server, as the courses.json channel key."

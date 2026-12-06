@@ -672,7 +672,7 @@ describe('import summaries', () => {
         issues: 5,
         members: 6,
         photos: 7,
-        syllabi: { checked: 1, unchecked: 0 },
+        syllabi: { checked: 1, literature: 0, unchecked: 0 },
         unmatched: [unmatched],
       }),
     ];

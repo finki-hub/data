@@ -311,6 +311,14 @@ entries that link it. A page that still fails after three tries (the site
 answers bursts with 503) is left unchecked and never fails the import; one
 the last run listed stays listed until a run reads it.
 
+It also reads the literature of every page it reads (section 22, required
+and additional books) into `curriculum_entries.literature`, a list of
+`{authors, title, publisher, year, required}`, each book once; every entry
+linking the page takes it, and a page without books leaves it empty. Today
+only the 2023 pages list books. A page left unchecked keeps its literature.
+The grading breakdown and class hours of the pages are not imported: they are
+not reliable.
+
 People are matched to staff by their profile page (`staff.profile`), then
 email, then name without titles; a name two staff members share matches no
 one. Anyone left over is listed in **Needs attention** (stored in

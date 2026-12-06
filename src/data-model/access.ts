@@ -80,6 +80,7 @@ export const publicReads: readonly PublicRead[] = [
       'code',
       'semester',
       'prerequisites',
+      'literature',
       'channel',
       'program_states',
       'equivalency_memberships',
