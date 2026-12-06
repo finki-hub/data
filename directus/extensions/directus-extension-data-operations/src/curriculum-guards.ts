@@ -65,7 +65,7 @@ const guards: readonly Guard[] = [
   },
   {
     body: `IF COALESCE(NEW."code", '') <> '' AND NEW."code" !~ '${entryCodePattern}' THEN
-    ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'has no level: expected F<yy>L<level> or a 2013 code'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"'])]))}
+    ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is not a subject code: expected F<yy>L<level> or a 2013 code'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"'])]))}
   END IF;`,
     declarations: '',
     events: 'INSERT OR UPDATE OF "code"',

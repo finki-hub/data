@@ -2,10 +2,9 @@
 // after `F`, the two generation digits and `L` at the start of the code
 // (F18L3W055 is level 3). Only that start is read: F18L3S07, with a
 // two-digit serial, is level 3, and the generation digits are not compared
-// with the entry's generation. The import refuses a non-empty code without
-// that start (curriculum_code_without_level), courses.json publishes
-// `<generation>-level` from it, and the database guard of
-// curriculum-guards.ts admits that start or a 2013 code (isEntryCode).
+// with the entry's generation. courses.json publishes `<generation>-level`
+// from it, and the database guard of curriculum-guards.ts refuses a
+// non-empty code without that start unless it is a 2013 code (isEntryCode).
 
 const levelStart = /^F\d{2}L(?<level>\d)/u;
 

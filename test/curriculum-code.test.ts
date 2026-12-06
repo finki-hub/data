@@ -84,7 +84,7 @@ describe('the curriculum entry code guard', () => {
       'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code" ON "curriculum_entries"',
     );
     expect(guardSql).toContain(
-      "RAISE EXCEPTION 'curriculum_entries.code has no level: expected F<yy>L<level> or a 2013 code'",
+      "RAISE EXCEPTION 'curriculum_entries.code is not a subject code: expected F<yy>L<level> or a 2013 code'",
     );
     expect(guardSql).toContain(
       `DETAIL = 'Key (code)=(' || COALESCE(NEW."code"::text, 'NULL') || '): ' || 'entry ' || COALESCE(NEW."id"::text, 'NULL');`,

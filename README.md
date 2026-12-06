@@ -195,7 +195,9 @@ Macedonian and English), the total ECTS, the coordinator (linked to
 **Staff**, which lists their **Coordinated Programs**), the description
 and the curriculum rules (course counts, elective limits); the 2018 pages
 list only courses. Edit it in Studio when the faculty adds or retires a
-program.
+program. **Active** is off for a program of a deactivated accreditation
+(all 2013 programs); it marks the row for readers of the collection and
+hides nothing: the program stays in `/items/degree_programs`.
 
 A master's program's courses are in **Program Courses**
 (`degree_program_courses`): each mandatory course with its semester, each
