@@ -62,6 +62,8 @@ describe('the Discord channels', () => {
     ).toEqual([
       ['semester', 'integer', false],
       ['channel', 'string', false],
+      ['chat_channel_id', 'string', true],
+      ['materials_channel_id', 'string', true],
     ]);
 
     const [semester] = fields;

@@ -10,7 +10,8 @@ import {
 import { enumField, m2o, required, scalar } from './fields.js';
 
 // The reference lists the one-time workbook import fills beside the
-// content: the Discord channels and their links to the courses, and the
+// content: the Discord channels (named after the course role, with the IDs
+// of the channels it opens) and their links to the courses, and the
 // council and
 // dean's office histories. No published file reads them.
 export const referenceCollections: readonly ModelCollection[] = [
@@ -25,6 +26,14 @@ export const referenceCollections: readonly ModelCollection[] = [
         nullable: false,
       }),
       required('channel', 'string', { label: 'Channel' }),
+      scalar('chat_channel_id', 'string', {
+        label: 'Chat channel ID',
+        note: 'The Discord ID of the #чет channel this role opens on the FINKI Hub server.',
+      }),
+      scalar('materials_channel_id', 'string', {
+        label: 'Materials channel ID',
+        note: 'The Discord ID of the #материјали channel this role opens; empty when there is none.',
+      }),
     ],
     hidden: false,
     icon: 'forum',
