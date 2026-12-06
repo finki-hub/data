@@ -72,6 +72,17 @@ describe('parseLiterature', () => {
     expect(parseLiterature(books(header))).toEqual([]);
     expect(parseLiterature('<main>no literature</main>')).toEqual([]);
   });
+
+  test('does not take the next heading list for a heading without one', () => {
+    const page =
+      '<strong>Задолжителна литература</strong><p>-</p>' +
+      '<strong>Дополнителна литература</strong>' +
+      '<div class="finki-books-list">1. Lecture notes</div>';
+
+    expect(parseLiterature(page)).toEqual([
+      expect.objectContaining({ required: false, title: 'Lecture notes' }),
+    ]);
+  });
 });
 
 describe('isMissingSyllabus', () => {

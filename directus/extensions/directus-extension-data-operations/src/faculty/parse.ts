@@ -343,10 +343,13 @@ const bookYear = /\b(?<year>\d{4})\b/u;
 // The column header an empty list shows in place of books.
 const listHeader = 'Ред.бр.';
 
-// The list under one heading, or undefined when the page has none.
+// The list under one heading, or undefined when the page has none: a list
+// past the next heading belongs to that one.
 const booksList = (html: string, heading: string): string | undefined => {
   const at = html.indexOf(`${heading}</strong>`);
-  const start = at === -1 ? -1 : html.indexOf(booksListStart, at);
+  const next = at === -1 ? -1 : html.indexOf('<strong>', at);
+  const found = at === -1 ? -1 : html.indexOf(booksListStart, at);
+  const start = next !== -1 && next < found ? -1 : found;
   const end = start === -1 ? -1 : html.indexOf('</div>', start);
   return end === -1
     ? undefined
