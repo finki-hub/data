@@ -195,7 +195,9 @@ Macedonian and English), the total ECTS, the coordinator (linked to
 **Staff**, which lists their **Coordinated Programs**), the description
 and the curriculum rules (course counts, elective limits); the 2018 pages
 list only courses. Edit it in Studio when the faculty adds or retires a
-program.
+program. **Active** is off for a program of a deactivated accreditation
+(all 2013 programs); it marks the row for readers of the collection and
+hides nothing: the program stays in `/items/degree_programs`.
 
 A master's program's courses are in **Program Courses**
 (`degree_program_courses`): each mandatory course with its semester, each
@@ -314,8 +316,10 @@ the last run listed stays listed until a run reads it.
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of
 `{authors, title, publisher, year, required}`, each book once; every entry
-linking the page takes it, and a page without books leaves it empty. Today
-only the 2023 pages list books. A page left unchecked keeps its literature.
+linking the page takes it. Today only the 2023 pages list books; a page
+without books, or left unchecked, keeps the literature its entries have, so
+the 2013 and 2018 literature loaded from the syllabi of the accreditations
+stays.
 The grading breakdown and class hours of the pages are not imported: they are
 not reliable.
 

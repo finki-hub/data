@@ -184,7 +184,7 @@ export type ModelCollectionKey =
 // Directus files (a file field, stored as the file's UUID).
 export type RelatedCollection = 'directus_files' | ModelCollectionKey;
 
-export type ModelScalarKind = 'json' | 'timestamp' | FieldKind;
+export type ModelScalarKind = 'float' | 'json' | 'timestamp' | FieldKind;
 
 type ModelFieldBase = {
   readonly field: string;

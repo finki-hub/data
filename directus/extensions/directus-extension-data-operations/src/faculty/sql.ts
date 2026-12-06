@@ -23,9 +23,9 @@ GROUP BY e."url" ORDER BY e."url"`;
 // issues are replaced.
 export const flaggedSyllabiSql = `SELECT "detail" FROM "faculty_import_issues" WHERE "kind" = 'missing_syllabus'`;
 
-// Binding: the literature of each syllabus page read, as JSON ({URL,
-// literature}, literature null for none). Every entry linking the page
-// takes it; an unchanged entry is not written.
+// Binding: the literature of each syllabus page read that lists books, as
+// JSON ({URL, literature}). Every entry linking the page takes it; an
+// unchanged entry is not written, nor one whose page lists none.
 export const updateLiteratureSql = `UPDATE "curriculum_entries" e SET "literature" = r."literature"
 FROM json_to_recordset(?::json) AS r("url" text, "literature" json)
 WHERE e."url" = r."url" AND e."literature"::jsonb IS DISTINCT FROM r."literature"::jsonb`;

@@ -288,7 +288,7 @@ const readWithRetries = async (
 export type SyllabusCheck = {
   readonly checked: number;
   readonly issues: readonly IssueRow[];
-  // The literature of every page read; none for a missing page.
+  // The literature of every page read that lists books.
   readonly literature: ReadonlyArray<{
     readonly books: readonly Book[];
     readonly url: string;
@@ -311,9 +311,10 @@ const syllabusIssue = ({ entries, url }: SyllabusLink): IssueRow => ({
 // The syllabus pages the published curricula link: the ones the site does
 // not know (isMissingSyllabus) or answers are not there (404, 410), one
 // issue each, naming the entries that link it, and the literature of every
-// page read. Only pages under the site's syllabus path are read; a page
-// that still fails after the retries is left unchecked, not reported, and
-// keeps the literature it had.
+// page read that lists books. Only pages under the site's syllabus path are
+// read; a page that still fails after the retries is left unchecked, not
+// reported. An entry whose page lists no books keeps the literature it had,
+// which may come from another source, such as the accreditation's syllabi.
 export const readSyllabi = async (
   feed: FacultyFeed,
   links: readonly SyllabusLink[],
@@ -342,7 +343,9 @@ export const readSyllabi = async (
     if (books === undefined) {
       issues.push(syllabusIssue(link));
     }
-    literature.push({ books: books ?? [], url: link.url });
+    if (books !== undefined && books.length > 0) {
+      literature.push({ books, url: link.url });
+    }
   }
   return { checked, issues, literature, unchecked };
 };
@@ -409,7 +412,7 @@ export const runFacultyImport = async (
     await run(client, updateLiteratureSql, [
       json(
         syllabi.literature.map(({ books, url }) => ({
-          literature: books.length === 0 ? null : books,
+          literature: books,
           url,
         })),
       ),
@@ -424,8 +427,7 @@ export const runFacultyImport = async (
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
       syllabi: {
         checked: syllabi.checked,
-        literature: syllabi.literature.filter(({ books }) => books.length > 0)
-          .length,
+        literature: syllabi.literature.length,
         unchecked: syllabi.unchecked.length,
       },
       unmatched: plan.issues
