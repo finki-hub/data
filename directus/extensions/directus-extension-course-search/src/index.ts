@@ -109,7 +109,7 @@ const layout = defineLayout({
     const error = ref<string | null>(null);
     const coursesError = ref<string | null>(null);
     const supported = computed(() => props.collection === 'moodle_users');
-    const { loadYears, years, yearsError } = useYears(api, supported);
+    const yearList = useYears(api, supported);
     let resultsRequest: AbortController | undefined;
     let optionsRequest: AbortController | undefined;
     const criteria = computed(() => ({
@@ -185,7 +185,7 @@ const layout = defineLayout({
     };
 
     const refresh = async (): Promise<void> => {
-      await Promise.all([loadCourses(), loadYears(), search()]);
+      await Promise.all([loadCourses(), yearList.loadYears(), search()]);
     };
 
     // A change of the criteria starts again at page 1; any change searches.
@@ -197,10 +197,11 @@ const layout = defineLayout({
       { deep: true },
     );
     watch([criteria, page], search, { deep: true, immediate: true });
-    onMounted(() => Promise.all([loadCourses(), loadYears()]));
+    onMounted(() => Promise.all([loadCourses(), yearList.loadYears()]));
     onBeforeUnmount(() => {
       resultsRequest?.abort();
       optionsRequest?.abort();
+      yearList.cancelYears();
     });
 
     return {
@@ -218,16 +219,16 @@ const layout = defineLayout({
         students,
         year,
         inYear,
-        years,
+        years: yearList.years,
         total,
         loading,
         loadingCourses,
         error,
         coursesError,
-        yearsError,
+        yearsError: yearList.yearsError,
         supported,
         loadCourses,
-        loadYears,
+        loadYears: yearList.loadYears,
         search,
         reset,
         refresh,
