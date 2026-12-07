@@ -11,8 +11,9 @@ import {
 // The database guards of the curriculum generations: each row that names
 // a generation, directly or through its entry or program, must name the
 // same one, and only a generation with a curriculum takes entries. A
-// non-empty entry code must give a level or be a 2013 code. Studio filters its pickers by
-// generation as a convenience; these triggers are the boundary for every
+// non-empty entry code must give a level, or be a 2013 code on an entry of
+// the 2013 generation. Studio filters its pickers by generation as a
+// convenience; these triggers are the boundary for every
 // writer (REST, Flows, imports, raw SQL); each refuses as every row guard
 // does (row-guards.ts).
 //
@@ -25,10 +26,12 @@ import {
 
 const newGeneration = 'NEW."generation"';
 
-// A code that gives a level, `F<yy>L<level>`, or a 2013 code (CSEW505,
-// CSES813), which has none: the SQL form of isEntryCode
-// (exports/curriculum-code.ts), pinned to it by a test.
-const entryCodePattern = '^(F[0-9]{2}L[0-9]|CSE[SW][0-9]{3}$)';
+// A code that gives a level, `F<yy>L<level>`, and a 2013 code (CSEW505,
+// CSES813), which has none and only an entry of the 2013 generation may
+// carry: the SQL form of isEntryCode (exports/curriculum-code.ts), pinned
+// to it by a test.
+const levelCodePattern = '^F[0-9]{2}L[0-9]';
+const code2013Pattern = '^CSE[SW][0-9]{3}$';
 
 const guards: readonly Guard[] = [
   {
@@ -64,11 +67,17 @@ const guards: readonly Guard[] = [
     table: 'curriculum_entries',
   },
   {
-    body: `IF COALESCE(NEW."code", '') <> '' AND NEW."code" !~ '${entryCodePattern}' THEN
-    ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is not a subject code: expected F<yy>L<level> or a 2013 code'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"'])]))}
+    body: `IF COALESCE(NEW."code", '') <> '' AND NEW."code" !~ '${levelCodePattern}' THEN
+    IF NEW."code" !~ '${code2013Pattern}' THEN
+      ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is not a subject code: expected F<yy>L<level> or a 2013 code'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"'])]))}
+    END IF;
+    SELECT "code" INTO generation_code FROM "curriculum_generations" WHERE "id" = NEW."generation" FOR SHARE;
+    IF generation_code IS DISTINCT FROM '2013' THEN
+      ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is a 2013 code on an entry of another generation'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"']), fact(['generation', 'generation_code'])]))}
+    END IF;
   END IF;`,
-    declarations: '',
-    events: 'INSERT OR UPDATE OF "code"',
+    declarations: 'generation_code text;',
+    events: 'INSERT OR UPDATE OF "code", "generation"',
     name: 'curriculum_entries_code_guard',
     table: 'curriculum_entries',
   },

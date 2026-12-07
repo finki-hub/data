@@ -4,7 +4,8 @@
 // two-digit serial, is level 3, and the generation digits are not compared
 // with the entry's generation. courses.json publishes `<generation>-level`
 // from it, and the database guard of curriculum-guards.ts refuses a
-// non-empty code without that start unless it is a 2013 code (isEntryCode).
+// non-empty code without that start unless it is a 2013 code on an entry of
+// the 2013 generation (isEntryCode).
 
 const levelStart = /^F\d{2}L(?<level>\d)/u;
 
@@ -19,7 +20,8 @@ export const codeLevel = (code: null | string | undefined): null | number => {
 // with the 2018 accreditation, so such a code gives none.
 const code2013 = /^CSE[SW]\d{3}$/u;
 
-// Whether an entry may carry the code: one that gives a level, or a 2013
-// code. curriculum-guards.ts states the same in SQL.
-export const isEntryCode = (code: string): boolean =>
-  codeLevel(code) !== null || code2013.test(code);
+// Whether an entry of the generation (its code, such as 2023) may carry
+// the code: one that gives a level, or a 2013 code on a 2013 entry.
+// curriculum-guards.ts states the same in SQL; only its test calls this.
+export const isEntryCode = (code: string, generation: string): boolean =>
+  codeLevel(code) !== null || (generation === '2013' && code2013.test(code));
