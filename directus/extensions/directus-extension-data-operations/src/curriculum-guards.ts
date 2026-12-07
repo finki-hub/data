@@ -1,4 +1,8 @@
 import {
+  generationCodePatterns,
+  levelCodePattern,
+} from './exports/curriculum-code.js';
+import {
   fact,
   type Guard,
   guardStatements,
@@ -11,8 +15,8 @@ import {
 // The database guards of the curriculum generations: each row that names
 // a generation, directly or through its entry or program, must name the
 // same one, and only a generation with a curriculum takes entries. A
-// non-empty entry code must give a level, or be a 2013 code on an entry of
-// the 2013 generation. Studio filters its pickers by generation as a
+// non-empty entry code must give a level, or be the code of an older
+// generation (2011, 2013) on an entry of that generation. Studio filters its pickers by generation as a
 // convenience; these triggers are the boundary for every
 // writer (REST, Flows, imports, raw SQL); each refuses as every row guard
 // does (row-guards.ts).
@@ -26,12 +30,14 @@ import {
 
 const newGeneration = 'NEW."generation"';
 
-// A code that gives a level, `F<yy>L<level>`, and a 2013 code (CSEW505,
-// CSES813), which has none and only an entry of the 2013 generation may
-// carry: the SQL form of isEntryCode (exports/curriculum-code.ts), pinned
-// to it by a test.
-const levelCodePattern = '^F[0-9]{2}L[0-9]';
-const code2013Pattern = '^CSE[SW][0-9]{3}$';
+// The code an entry of each older generation may carry, as a SQL CASE on
+// the generation's code: the SQL form of isEntryCode
+// (exports/curriculum-code.ts), from the same patterns.
+const generationCodeCase = `CASE generation_code ${Object.entries(
+  generationCodePatterns,
+)
+  .map(([generation, pattern]) => `WHEN '${generation}' THEN '${pattern}'`)
+  .join(' ')} END`;
 
 const guards: readonly Guard[] = [
   {
@@ -68,12 +74,9 @@ const guards: readonly Guard[] = [
   },
   {
     body: `IF COALESCE(NEW."code", '') <> '' AND NEW."code" !~ '${levelCodePattern}' THEN
-    IF NEW."code" !~ '${code2013Pattern}' THEN
-      ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is not a subject code: expected F<yy>L<level> or a 2013 code'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"'])]))}
-    END IF;
     SELECT "code" INTO generation_code FROM "curriculum_generations" WHERE "id" = NEW."generation" FOR SHARE;
-    IF generation_code IS DISTINCT FROM '2013' THEN
-      ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is a 2013 code on an entry of another generation'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"']), fact(['generation', 'generation_code'])]))}
+    IF NOT COALESCE(NEW."code" ~ ${generationCodeCase}, false) THEN
+      ${refuse('curriculum_entries', rowMessage('curriculum_entries', 'code', 'is not a subject code of its generation: expected F<yy>L<level>, or a 2011 or 2013 code on an entry of that generation'), keyFacts('code', 'NEW."code"', [fact(['entry', 'NEW."id"']), fact(['generation', 'generation_code'])]))}
     END IF;
   END IF;`,
     declarations: 'generation_code text;',

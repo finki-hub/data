@@ -60,7 +60,7 @@ const remainingNotes = [
   'discord_channels.chat_channel_id: The Discord ID of the #чет channel this role opens on the FINKI Hub server.',
   'discord_channels.materials_channel_id: The Discord ID of the #материјали channel this role opens; empty when there is none.',
   'exam_sessions.file: The PDF or Excel schedule, published under its file name.',
-  'curriculum_entries.code: The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none.',
+  'curriculum_entries.code: The digit after L is the level: F18L3W055 is level 3. 2011 (ETF061Z01) and 2013 (CSEW505) codes have none.',
   "curriculum_entries.channel: Published as channel. Independent of the course's Discord channel.",
   "curriculum_entries.program_states: Programs of the entry's generation; locked until a generation is set. The fields below State edit the program itself.",
   "course_curricula.entry: Entries of the row's generation only; locked until a generation is set.",

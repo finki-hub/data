@@ -388,7 +388,7 @@ describe('domain keys', () => {
       '"course_equivalency_members" WHERE "entry" = NEW."id"',
     );
     // Nine curriculum refusals and one per key guard (key-guards.ts).
-    expect(sql.match(/ERRCODE = 'foreign_key_violation'/gu)).toHaveLength(13);
+    expect(sql.match(/ERRCODE = 'foreign_key_violation'/gu)).toHaveLength(12);
   });
 });
 

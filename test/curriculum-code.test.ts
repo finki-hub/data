@@ -35,6 +35,9 @@ const withoutLevel = [
 // 2013 codes: an entry may carry them, but they give no level.
 const codes2013 = ['CSEW505', 'CSES813', 'CSES201'] as const;
 
+// 2011 codes: the same, on a 2011 entry.
+const codes2011 = ['ETF061Z01', 'ETF091L02', 'ETF183L05'] as const;
+
 const notEntryCodes = [
   'f18L3W055',
   'F8L3',
@@ -45,17 +48,14 @@ const notEntryCodes = [
   'CSEX505',
   'cses813',
   ' CSES813',
+  'ETF061Z1',
+  'ETF061X01',
+  'etf061z01',
+  'ETF061Z01 ',
   'AIS',
 ] as const;
 
 const guardSql = curriculumGuardStatements().join('\n');
-
-// The regular expressions the guard tests a code against, as their text:
-// the level start, then the 2013 code.
-const guardPatterns = guardSql
-  .matchAll(/NEW\."code" !~ '(?<pattern>[^']+)' THEN/gu)
-  .map((match) => match.groups?.['pattern'] ?? '')
-  .toArray();
 
 describe('codeLevel', () => {
   test.each(withLevel)('reads level %j from %s', (code, level) => {
@@ -66,9 +66,12 @@ describe('codeLevel', () => {
     expect(codeLevel(code)).toBeNull();
   });
 
-  test.each(codes2013)('gives no level for the 2013 code %s', (code) => {
-    expect(codeLevel(code)).toBeNull();
-  });
+  test.each([...codes2013, ...codes2011])(
+    'gives no level for the old code %s',
+    (code) => {
+      expect(codeLevel(code)).toBeNull();
+    },
+  );
 
   test('gives no level for a missing or empty code', () => {
     expect([codeLevel(null), codeLevel(undefined), codeLevel('')]).toEqual([
@@ -80,56 +83,38 @@ describe('codeLevel', () => {
 });
 
 describe('the curriculum entry code guard', () => {
-  test('refuses on insert and on an update of the code, with the place-first message', () => {
+  test('refuses on insert and on an update of the code or the generation, with the place-first message', () => {
     expect(guardSql).toContain(
       'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code", "generation" ON "curriculum_entries"',
     );
     expect(guardSql).toContain(
-      "RAISE EXCEPTION 'curriculum_entries.code is not a subject code: expected F<yy>L<level> or a 2013 code'",
-    );
-    expect(guardSql).toContain(
-      `DETAIL = 'Key (code)=(' || COALESCE(NEW."code"::text, 'NULL') || '): ' || 'entry ' || COALESCE(NEW."id"::text, 'NULL');`,
-    );
-  });
-
-  test('refuses a 2013 code on an entry of another generation, also when the generation changes', () => {
-    expect(guardSql).toContain(
-      'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code", "generation" ON "curriculum_entries"',
+      `IF COALESCE(NEW."code", '') <> '' AND NEW."code" !~ '^F[0-9]{2}L[0-9]' THEN`,
     );
     expect(guardSql).toContain(
       'SELECT "code" INTO generation_code FROM "curriculum_generations" WHERE "id" = NEW."generation" FOR SHARE;',
     );
     expect(guardSql).toContain(
-      "IF generation_code IS DISTINCT FROM '2013' THEN",
+      `IF NOT COALESCE(NEW."code" ~ CASE generation_code WHEN '2011' THEN '^ETF[0-9]{3}[ZL][0-9]{2}$' WHEN '2013' THEN '^CSE[SW][0-9]{3}$' END, false) THEN`,
     );
     expect(guardSql).toContain(
-      "RAISE EXCEPTION 'curriculum_entries.code is a 2013 code on an entry of another generation'",
+      "RAISE EXCEPTION 'curriculum_entries.code is not a subject code of its generation: expected F<yy>L<level>, or a 2011 or 2013 code on an entry of that generation'",
+    );
+    expect(guardSql).toContain(
+      `DETAIL = 'Key (code)=(' || COALESCE(NEW."code"::text, 'NULL') || '): ' || 'entry ' || COALESCE(NEW."id"::text, 'NULL') || ', ' || 'generation ' || COALESCE(generation_code::text, 'NULL');`,
     );
   });
 
-  test.each(['2013', '2018', '2023'])(
-    'tests what isEntryCode admits on a %s entry: a code with a level, or a 2013 code on a 2013 entry',
+  test.each(['2011', '2013', '2018', '2023'])(
+    'admits on a %s entry a code with a level, or an old code of that generation only',
     (generation) => {
-      const [level = '', of2013 = ''] = guardPatterns;
-      const levelStart = new RegExp(level, 'u');
-      const code2013 = new RegExp(of2013, 'u');
-      const codes = [
-        ...withLevel.map(([code]) => code),
-        ...withoutLevel,
-        ...codes2013,
-        ...notEntryCodes,
-      ];
-      // The guard: a level start passes; otherwise a 2013 code passes on a
-      // 2013 entry, and every other code is refused.
-      const admits = (code: string): boolean =>
-        levelStart.test(code) || (code2013.test(code) && generation === '2013');
-
-      expect(guardPatterns).toEqual(['^F[0-9]{2}L[0-9]', '^CSE[SW][0-9]{3}$']);
-      expect(codes.map((code) => [code, admits(code)])).toEqual(
-        codes.map((code) => [code, isEntryCode(code, generation)]),
-      );
+      expect(
+        withLevel.every(([code]) => isEntryCode(code, generation)),
+      ).toBeTruthy();
       expect(codes2013.every((code) => isEntryCode(code, generation))).toBe(
         generation === '2013',
+      );
+      expect(codes2011.every((code) => isEntryCode(code, generation))).toBe(
+        generation === '2011',
       );
       expect(notEntryCodes.some((code) => isEntryCode(code, generation))).toBe(
         false,
@@ -145,7 +130,7 @@ describe('the curriculum entry model', () => {
     ).not.toContain('level');
     expect(findField('curriculum_entries', 'code')).toMatchObject({
       kind: 'string',
-      note: 'The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none.',
+      note: 'The digit after L is the level: F18L3W055 is level 3. 2011 (ETF061Z01) and 2013 (CSEW505) codes have none.',
       nullable: true,
     });
   });
