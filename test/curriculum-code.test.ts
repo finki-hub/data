@@ -50,11 +50,12 @@ const notEntryCodes = [
 
 const guardSql = curriculumGuardStatements().join('\n');
 
-// The regular expression the guard tests a code against, as its text.
-const guardPattern =
-  /IF COALESCE\(NEW\."code", ''\) <> '' AND NEW\."code" !~ '(?<pattern>[^']+)' THEN/u.exec(
-    guardSql,
-  )?.groups?.['pattern'] ?? '';
+// The regular expressions the guard tests a code against, as their text:
+// the level start, then the 2013 code.
+const guardPatterns = guardSql
+  .matchAll(/NEW\."code" !~ '(?<pattern>[^']+)' THEN/gu)
+  .map((match) => match.groups?.['pattern'] ?? '')
+  .toArray();
 
 describe('codeLevel', () => {
   test.each(withLevel)('reads level %j from %s', (code, level) => {
@@ -81,7 +82,7 @@ describe('codeLevel', () => {
 describe('the curriculum entry code guard', () => {
   test('refuses on insert and on an update of the code, with the place-first message', () => {
     expect(guardSql).toContain(
-      'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code" ON "curriculum_entries"',
+      'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code", "generation" ON "curriculum_entries"',
     );
     expect(guardSql).toContain(
       "RAISE EXCEPTION 'curriculum_entries.code is not a subject code: expected F<yy>L<level> or a 2013 code'",
@@ -91,22 +92,50 @@ describe('the curriculum entry code guard', () => {
     );
   });
 
-  test('tests what isEntryCode admits: a code with a level or a 2013 code passes, every other one is refused', () => {
-    const start = new RegExp(guardPattern, 'u');
-    const codes = [
-      ...withLevel.map(([code]) => code),
-      ...withoutLevel,
-      ...codes2013,
-      ...notEntryCodes,
-    ];
-
-    expect(guardPattern).toBe('^(F[0-9]{2}L[0-9]|CSE[SW][0-9]{3}$)');
-    expect(codes.map((code) => [code, start.test(code)])).toEqual(
-      codes.map((code) => [code, isEntryCode(code)]),
+  test('refuses a 2013 code on an entry of another generation, also when the generation changes', () => {
+    expect(guardSql).toContain(
+      'CREATE OR REPLACE TRIGGER "curriculum_entries_code_guard" BEFORE INSERT OR UPDATE OF "code", "generation" ON "curriculum_entries"',
     );
-    expect(codes2013.every((code) => isEntryCode(code))).toBeTruthy();
-    expect(notEntryCodes.some((code) => isEntryCode(code))).toBe(false);
+    expect(guardSql).toContain(
+      'SELECT "code" INTO generation_code FROM "curriculum_generations" WHERE "id" = NEW."generation" FOR SHARE;',
+    );
+    expect(guardSql).toContain(
+      "IF generation_code IS DISTINCT FROM '2013' THEN",
+    );
+    expect(guardSql).toContain(
+      "RAISE EXCEPTION 'curriculum_entries.code is a 2013 code on an entry of another generation'",
+    );
   });
+
+  test.each(['2013', '2018', '2023'])(
+    'tests what isEntryCode admits on a %s entry: a code with a level, or a 2013 code on a 2013 entry',
+    (generation) => {
+      const [level = '', of2013 = ''] = guardPatterns;
+      const levelStart = new RegExp(level, 'u');
+      const code2013 = new RegExp(of2013, 'u');
+      const codes = [
+        ...withLevel.map(([code]) => code),
+        ...withoutLevel,
+        ...codes2013,
+        ...notEntryCodes,
+      ];
+      // The guard: a level start passes; otherwise a 2013 code passes on a
+      // 2013 entry, and every other code is refused.
+      const admits = (code: string): boolean =>
+        levelStart.test(code) || (code2013.test(code) && generation === '2013');
+
+      expect(guardPatterns).toEqual(['^F[0-9]{2}L[0-9]', '^CSE[SW][0-9]{3}$']);
+      expect(codes.map((code) => [code, admits(code)])).toEqual(
+        codes.map((code) => [code, isEntryCode(code, generation)]),
+      );
+      expect(codes2013.every((code) => isEntryCode(code, generation))).toBe(
+        generation === '2013',
+      );
+      expect(notEntryCodes.some((code) => isEntryCode(code, generation))).toBe(
+        false,
+      );
+    },
+  );
 });
 
 describe('the curriculum entry model', () => {

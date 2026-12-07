@@ -40,6 +40,7 @@ describe('the curriculum guards', () => {
     expect(parentReads).toEqual([
       ['curriculum_entries', ' FOR SHARE'],
       ['curriculum_generations', ' FOR SHARE'],
+      ['curriculum_generations', ' FOR SHARE'],
       ['curriculum_entries', ' FOR SHARE'],
       ['study_programs', ' FOR SHARE'],
       ['curriculum_entries', ' FOR SHARE'],
