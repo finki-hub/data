@@ -208,7 +208,7 @@ export const generationCollections: readonly ModelCollection[] = [
       }),
       scalar('learning_outcomes', 'text', {
         label: 'Learning outcomes',
-        note: "The program's specific qualification descriptors, one list per descriptor type, as its accreditation states them; in the program's language.",
+        note: "The program's specific qualification descriptors as its accreditation states them, in the program's language: each descriptor type on a line ending in a colon, its items below as lines starting with '- ', types separated by a blank line.",
       }),
       m2o('curriculum_program', 'study_programs', {
         alias: {

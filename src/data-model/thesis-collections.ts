@@ -187,7 +187,7 @@ export const thesisCollections: readonly ModelCollection[] = [
   // no mentor or program.
   {
     collection: 'doctoral_dissertations',
-    displayTemplate: '{{candidate}}: {{title}}',
+    displayTemplate: '{{candidate}} ({{year}})',
     fields: [
       scalar('candidate', 'string', { label: 'Candidate', nullable: false }),
       scalar('title', 'text', {

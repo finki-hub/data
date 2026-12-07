@@ -200,7 +200,9 @@ and the curriculum rules (course counts, elective limits); the 2018 pages
 list only courses. **Learning outcomes** keeps the program's specific
 qualification descriptors from its accreditation (knowledge and
 understanding, applying it, making judgements, communication and learning
-skills), each a list, in the program's language. Edit it in Studio when the faculty adds or retires a
+skills), in the program's language, as plain text: each descriptor type
+on a line ending in a colon, its items below as lines starting with `- `,
+and a blank line between types. Edit it in Studio when the faculty adds or retires a
 program. **Active** is off for a program of a deactivated accreditation
 (all 2013 programs); it marks the row for readers of the collection and
 hides nothing: the program stays in `/items/degree_programs`.

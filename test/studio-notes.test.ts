@@ -76,7 +76,7 @@ const remainingNotes = [
   'degree_programs.ects: The credits the program awards in total.',
   'degree_programs.description: In the language the program page has it.',
   'degree_programs.rules: Course counts, elective limits and extracurricular credits, as the program page states them.',
-  "degree_programs.learning_outcomes: The program's specific qualification descriptors, one list per descriptor type, as its accreditation states them; in the program's language.",
+  "degree_programs.learning_outcomes: The program's specific qualification descriptors as its accreditation states them, in the program's language: each descriptor type on a line ending in a colon, its items below as lines starting with '- ', types separated by a blank line.",
   'degree_programs.curriculum_program: The curriculum column whose course states apply; first cycle only.',
   'degree_program_courses.code: As the program page lists it, such as DCS-Z-02.',
   'degree_program_courses.semester: Of a mandatory course; the recommended one of an elective.',
