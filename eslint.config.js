@@ -93,7 +93,7 @@ const config = [
     files: [
       'directus/extensions/directus-extension-data-operations/src/enrollment-lines.ts',
       'directus/flows/match-history-lines.cjs',
-      'test/curriculum-code.test.ts',
+      'directus/extensions/directus-extension-data-operations/src/exports/curriculum-code.ts',
     ],
     rules: {
       'no-new': 'off',

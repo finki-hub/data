@@ -37,7 +37,7 @@ export const curriculumCollections: readonly ModelCollection[] = [
       scalar('url', 'text', { label: 'Link' }),
       scalar('code', 'string', {
         label: 'Code',
-        note: 'The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none.',
+        note: 'The digit after L is the level: F18L3W055 is level 3. 2011 (ETF061Z01) and 2013 (CSEW505) codes have none.',
       }),
       scalar('semester', 'integer', { label: 'Semester' }),
       scalar('prerequisites', 'text', { label: 'Prerequisites' }),
@@ -85,7 +85,7 @@ export const curriculumCollections: readonly ModelCollection[] = [
         template: curriculumEntryTemplate,
       }),
       generationReference(),
-      scalar('credits', 'integer', { label: 'Credits' }),
+      scalar('credits', 'float', { label: 'Credits' }),
       scalar('available', 'boolean', {
         defaultValue: true,
         label: 'Available',

@@ -135,8 +135,11 @@ course. The main collections:
   (`study_programs`) and **Accreditation Subjects** (`curriculum_entries`,
   with their program states in `curriculum_entry_program_states`), and
   **Equivalencies** (`course_equivalencies`, `course_equivalency_members`):
-  the 2013, 2018 and 2023 curricula as rows. A generation, program or academic year
-  reaches `courses.json` only once its **Published** flag is set.
+  the 2011, 2013, 2018 and 2023 curricula as rows. A generation, program or academic year
+  reaches `courses.json` only once its **Published** flag is set. An
+  entry's code gives its level (`F18L3W055` is level 3); a 2011
+  (`ETF061Z01`) or 2013 (`CSEW505`) code gives none and is admitted only on
+  an entry of that generation.
 - **Staff, rooms, dean's office, students, student council and Discord
   channels**: plain lists. A course may have several Discord channels (an
   undergraduate and a master's one). **FINKI Staff** (`staff.finki`) is off

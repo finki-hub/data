@@ -279,7 +279,7 @@ describe('curriculum generations in the forms', () => {
   test('shows an entry code with the note that its L-digit is the level, and no level field', () => {
     expect(fieldNames('curriculum_entries')).not.toContain('level');
     expect(effectiveFieldMeta('curriculum_entries', 'code')['note']).toBe(
-      'The digit after L is the level: F18L3W055 is level 3. 2013 codes (CSEW505) have none.',
+      'The digit after L is the level: F18L3W055 is level 3. 2011 (ETF061Z01) and 2013 (CSEW505) codes have none.',
     );
   });
 
