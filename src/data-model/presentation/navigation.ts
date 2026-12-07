@@ -119,6 +119,7 @@ export const folders: readonly Folder[] = [
       'master_theses',
       'bachelor_thesis_staff',
       'master_thesis_staff',
+      'doctoral_dissertations',
     ],
   }),
   sidebarFolder({

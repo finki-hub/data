@@ -690,6 +690,10 @@
           "label": "Curriculum Rules",
           "note": "Course counts, elective limits and extracurricular credits, as the program page states them."
         },
+        "learning_outcomes": {
+          "label": "Learning Outcomes",
+          "note": "The program's specific qualification descriptors as its accreditation states them, in the program's language: each descriptor type on a line ending in a colon, its items below as lines starting with '- ', types separated by a blank line."
+        },
         "curriculum_program": {
           "label": "Curriculum Program",
           "note": "The curriculum column whose course states apply; first cycle only.",
@@ -768,6 +772,46 @@
       },
       "plural": "Discord Channels",
       "singular": "Discord Channel"
+    },
+    "doctoral_dissertations": {
+      "fields": {
+        "student_name": {
+          "label": "Candidate"
+        },
+        "title": {
+          "label": "Title",
+          "note": "As the defence announcement writes it; empty when none is known."
+        },
+        "title_en": {
+          "label": "English Title"
+        },
+        "program": {
+          "label": "Program",
+          "note": "The doctoral program as the faculty names it: Информатика or Компјутерски науки и инженерство."
+        },
+        "mentor": {
+          "label": "Mentor",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
+        "mentor_name": {
+          "label": "Mentor As Written",
+          "note": "As the faculty names the mentor."
+        },
+        "presented": {
+          "label": "Defended",
+          "note": "YYYY-MM-DD."
+        },
+        "year": {
+          "label": "Year",
+          "note": "The year it was defended, for grouping."
+        }
+      },
+      "plural": "Doctoral Dissertations",
+      "singular": "Doctoral Dissertation"
     },
     "exam_sessions": {
       "fields": {
@@ -1063,6 +1107,10 @@
         "consultations": {
           "label": "Consultations Page"
         },
+        "doctoral_mentor": {
+          "label": "Doctoral Mentor",
+          "note": "Accredited to mentor doctoral students, as the faculty's list of accredited mentors names them."
+        },
         "photo": {
           "label": "Photo",
           "note": "The address of the photo on the faculty's site; empty when the profile only has the faculty's default image."
@@ -1131,6 +1179,14 @@
           "related": {
             "collection": "master_thesis_staff",
             "label": "Master Thesis Staff",
+            "many": true
+          }
+        },
+        "mentored_dissertations": {
+          "label": "Mentored Dissertations",
+          "related": {
+            "collection": "doctoral_dissertations",
+            "label": "Doctoral Dissertations",
             "many": true
           }
         },

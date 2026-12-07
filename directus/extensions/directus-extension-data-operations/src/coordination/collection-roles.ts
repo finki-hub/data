@@ -160,6 +160,7 @@ const collectionRoles = [
   content('degree_program_courses'),
   content('degree_program_slots'),
   content('course_accreditation_staff'),
+  content('doctoral_dissertations'),
   {
     caseLast: true,
     collection: 'academic_years',

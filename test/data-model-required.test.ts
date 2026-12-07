@@ -36,6 +36,8 @@ describe('required columns of the published rows', () => {
       'finki',
       'title',
       'position',
+      // Not published on the list pages; off unless the mentor list names them.
+      'doctoral_mentor',
     ]);
     expect(requiredOf('rooms')).toEqual(['name', 'type', 'location']);
   });

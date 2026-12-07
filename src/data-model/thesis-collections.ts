@@ -181,6 +181,58 @@ export const thesisCollections: readonly ModelCollection[] = [
     staffAliasLabel: 'Master theses',
     thesis: 'master_theses',
   }),
+  // The doctoral dissertations defended at FCSE, kept by hand from the
+  // faculty's list of defended dissertations and its defence
+  // announcements: no system lists them, and the older announcements name
+  // no mentor or program.
+  {
+    collection: 'doctoral_dissertations',
+    displayTemplate: '{{student_name}} ({{year}})',
+    fields: [
+      scalar('student_name', 'string', { label: 'Candidate', nullable: false }),
+      scalar('title', 'text', {
+        label: 'Title',
+        note: 'As the defence announcement writes it; empty when none is known.',
+      }),
+      scalar('title_en', 'text', { label: 'English title' }),
+      scalar('program', 'string', {
+        label: 'Program',
+        note: 'The doctoral program as the faculty names it: Информатика or Компјутерски науки и инженерство.',
+      }),
+      m2o('mentor', 'staff', {
+        alias: {
+          field: 'mentored_dissertations',
+          fields: ['student_name', 'title', 'presented'],
+          label: 'Mentored dissertations',
+          template: '{{student_name}} ({{presented}})',
+        },
+        label: 'Mentor',
+        template: staffTemplate,
+      }),
+      scalar('mentor_name', 'string', {
+        label: 'Mentor as written',
+        note: 'As the faculty names the mentor.',
+      }),
+      scalar('presented', 'string', {
+        label: 'Defended',
+        note: 'YYYY-MM-DD.',
+        nullable: false,
+      }),
+      scalar('year', 'integer', {
+        label: 'Year',
+        note: 'The year it was defended, for grouping.',
+        nullable: false,
+      }),
+    ],
+    hidden: false,
+    icon: 'workspace_premium',
+    label: {
+      plural: 'Doctoral dissertations',
+      singular: 'Doctoral dissertation',
+    },
+    singleton: false,
+    sort: 47,
+  },
 ];
 
 // The keys of the thesis data, applied by the schema-constraints

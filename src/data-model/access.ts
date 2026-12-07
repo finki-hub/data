@@ -98,6 +98,7 @@ export const publicReads: readonly PublicRead[] = [
   { collection: 'degree_programs', fields: '*' },
   { collection: 'discord_channel_courses', fields: '*' },
   { collection: 'discord_channels', fields: '*' },
+  { collection: 'doctoral_dissertations', fields: '*' },
   { collection: 'exam_sessions', fields: '*' },
   { collection: 'faculty_body_members', fields: '*' },
   { collection: 'faculty_centers', fields: '*' },
