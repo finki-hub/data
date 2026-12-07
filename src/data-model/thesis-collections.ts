@@ -187,9 +187,9 @@ export const thesisCollections: readonly ModelCollection[] = [
   // no mentor or program.
   {
     collection: 'doctoral_dissertations',
-    displayTemplate: '{{candidate}} ({{year}})',
+    displayTemplate: '{{student_name}} ({{year}})',
     fields: [
-      scalar('candidate', 'string', { label: 'Candidate', nullable: false }),
+      scalar('student_name', 'string', { label: 'Candidate', nullable: false }),
       scalar('title', 'text', {
         label: 'Title',
         note: 'As the defence announcement writes it; empty when none is known.',
@@ -202,9 +202,9 @@ export const thesisCollections: readonly ModelCollection[] = [
       m2o('mentor', 'staff', {
         alias: {
           field: 'mentored_dissertations',
-          fields: ['candidate', 'title', 'defended'],
+          fields: ['student_name', 'title', 'presented'],
           label: 'Mentored dissertations',
-          template: '{{candidate}} ({{defended}})',
+          template: '{{student_name}} ({{presented}})',
         },
         label: 'Mentor',
         template: staffTemplate,
@@ -213,7 +213,7 @@ export const thesisCollections: readonly ModelCollection[] = [
         label: 'Mentor as written',
         note: 'As the faculty names the mentor.',
       }),
-      scalar('defended', 'string', {
+      scalar('presented', 'string', {
         label: 'Defended',
         note: 'YYYY-MM-DD.',
         nullable: false,

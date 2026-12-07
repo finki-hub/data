@@ -130,7 +130,7 @@ const remainingNotes = [
   'doctoral_dissertations.title: As the defence announcement writes it; empty when none is known.',
   'doctoral_dissertations.program: The doctoral program as the faculty names it: Информатика or Компјутерски науки и инженерство.',
   'doctoral_dissertations.mentor_name: As the faculty names the mentor.',
-  'doctoral_dissertations.defended: YYYY-MM-DD.',
+  'doctoral_dissertations.presented: YYYY-MM-DD.',
   'doctoral_dissertations.year: The year it was defended, for grouping.',
   "institutes.head: As the management board (Деканатска управа) page names the head of the institute; the institute's own page can disagree.",
   'institutes.imported_at: Every import replaces the structure; the host alerts when it gets old.',

@@ -775,7 +775,7 @@
     },
     "doctoral_dissertations": {
       "fields": {
-        "candidate": {
+        "student_name": {
           "label": "Candidate"
         },
         "title": {
@@ -801,7 +801,7 @@
           "label": "Mentor As Written",
           "note": "As the faculty names the mentor."
         },
-        "defended": {
+        "presented": {
           "label": "Defended",
           "note": "YYYY-MM-DD."
         },
