@@ -127,6 +127,12 @@ export const contentCollections: readonly ModelCollection[] = [
       // The staff member's Moodle profile link, published as courses.
       scalar('courses', 'string', { label: 'Moodle profile' }),
       scalar('consultations', 'text', { label: 'Consultations page' }),
+      scalar('doctoral_mentor', 'boolean', {
+        defaultValue: false,
+        label: 'Doctoral mentor',
+        note: "Accredited to mentor doctoral students, as the faculty's list of accredited mentors names them.",
+        nullable: false,
+      }),
       // Written by Data / Import faculty structure.
       ...facultyStaffFields(),
     ],

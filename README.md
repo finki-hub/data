@@ -52,7 +52,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `course_teaching`, `course_accreditation_staff`, `timetables`,
 `timetable_lessons`, `timetable_slots`, `timetable_slot_staff`, `timetable_slot_courses`, `room_aliases`, `bachelor_theses`,
 `master_theses`,
-`bachelor_thesis_staff`, `master_thesis_staff`, `rooms`, `deans_office`,
+`bachelor_thesis_staff`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions` and
@@ -197,7 +197,10 @@ program page has them, a row also keeps the awarded degree title (in
 Macedonian and English), the total ECTS, the coordinator (linked to
 **Staff**, which lists their **Coordinated Programs**), the description
 and the curriculum rules (course counts, elective limits); the 2018 pages
-list only courses. Edit it in Studio when the faculty adds or retires a
+list only courses. **Learning outcomes** keeps the program's specific
+qualification descriptors from its accreditation (knowledge and
+understanding, applying it, making judgements, communication and learning
+skills), each a list, in the program's language. Edit it in Studio when the faculty adds or retires a
 program. **Active** is off for a program of a deactivated accreditation
 (all 2013 programs); it marks the row for readers of the collection and
 hides nothing: the program stays in `/items/degree_programs`.
@@ -276,6 +279,15 @@ Import theses** on the dashboard runs it by hand. An empty or unexpected
 list is refused without writing anything, and so is a list shorter than
 the stored theses, since the faculty never deletes one; the button's
 **Accept fewer theses** lets through a run that is meant to shrink.
+
+**Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand: no
+system lists them. Each row has the candidate, the title (Macedonian and
+English, when known), the program, the defence date and the mentor, linked
+to **Staff** (whose form lists their **Mentored Dissertations**) and kept
+as written. The faculty's list of defended dissertations and its defence
+announcements are the sources; the older announcements name no mentor or
+program. A staff member on the faculty's list of accredited mentors for
+doctoral studies has **Doctoral Mentor** on.
 
 `bachelor_thesis_staff` and `master_thesis_staff` are derived in the same
 transaction: each staff member's role (mentor, a master's committee

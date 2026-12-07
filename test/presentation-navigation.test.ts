@@ -134,6 +134,7 @@ describe('navigation', () => {
         'master_theses',
         'bachelor_thesis_staff',
         'master_thesis_staff',
+        'doctoral_dissertations',
       ],
       folder_timetables_rooms: [
         'timetables',

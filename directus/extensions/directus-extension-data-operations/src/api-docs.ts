@@ -64,7 +64,7 @@ export const docsGroups: readonly DocsGroup[] = [
         'The courses of each program: mandatory or elective, semester, group and code.',
       degree_program_slots: "The elective slots of each master's program.",
       degree_programs:
-        'Study programs of all three cycles: names, duration, accreditation, language, degree title, credits and description.',
+        'Study programs of all three cycles: names, duration, accreditation, language, degree title, credits, description and learning outcomes.',
     },
     description: 'Study programs and their curricula.',
     example:
@@ -130,11 +130,13 @@ export const docsGroups: readonly DocsGroup[] = [
       bachelor_theses: "Bachelor's theses: student, title, status and dates.",
       bachelor_thesis_staff:
         "Mentors and committee members of each bachelor's thesis.",
+      doctoral_dissertations:
+        'Doctoral dissertations defended at the faculty: candidate, title, program, mentor and date.',
       master_theses: "Master's theses: student, title, status and dates.",
       master_thesis_staff:
         "Mentors and committee members of each master's thesis.",
     },
-    description: "Bachelor's and master's theses.",
+    description: "Bachelor's and master's theses, and doctoral dissertations.",
     example:
       '/items/bachelor_theses?fields=title,student_name,year,mentor.name&filter[year][_eq]=2026&limit=10',
     name: 'Theses',

@@ -206,6 +206,10 @@ export const generationCollections: readonly ModelCollection[] = [
         label: 'Curriculum rules',
         note: 'Course counts, elective limits and extracurricular credits, as the program page states them.',
       }),
+      scalar('learning_outcomes', 'text', {
+        label: 'Learning outcomes',
+        note: "The program's specific qualification descriptors, one list per descriptor type, as its accreditation states them; in the program's language.",
+      }),
       m2o('curriculum_program', 'study_programs', {
         alias: {
           field: 'degree_programs',
