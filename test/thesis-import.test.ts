@@ -140,6 +140,10 @@ describe('thesis parsing', () => {
     expect(isoDate('1.13.2026')).toBeNull();
     expect(tidy('  a  b ')).toBe('a b');
     expect(tidy(' '.repeat(3))).toBeNull();
+    expect(tidy('&#160;&#39;Апликација&quot; &amp; веб')).toBe(
+      '\'Апликација" & веб',
+    );
+    expect(tidy('&#160;')).toBeNull();
   });
 });
 
