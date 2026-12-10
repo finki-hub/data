@@ -271,19 +271,33 @@ export const parseMedia = (body: unknown): Map<number, string> => {
   );
 };
 
+const divTag = /<(?<close>\/)?div\b[^>]*>/giu;
+const emptyBio =
+  /<p\s[^>]*class="[^"]*\bstaff-empty\b[^"]*"[^>]*>[\s\S]*?<\/p>/giu;
+
 // The biography of a profile page: the paragraphs of its resume tab as
-// text, separated by blank lines; null when the tab is empty. A page
-// without the tab is not a profile page the parser knows.
+// text, separated by blank lines; null when the tab is empty or holds only
+// the site's "no data" note. A page without the tab is not a profile page
+// the parser knows.
 export const parseBio = (html: string): null | string => {
   const start = html.search(resumeTab);
   if (start === -1) {
     throw new UnrecognizedPageError('profile: no resume tab');
   }
   const after = html.indexOf('>', start) + 1;
-  const marker = html.indexOf('id="tab-', after);
-  // The next panel's opening tag starts before its id.
-  const next = marker === -1 ? -1 : html.lastIndexOf('<', marker);
-  const panel = html.slice(after, next === -1 ? html.length : next);
+  // The panel ends at the div that closes it, so a last tab stops before
+  // the page's footer.
+  let depth = 1;
+  let end = html.length;
+  divTag.lastIndex = after;
+  for (let tag = divTag.exec(html); tag !== null; tag = divTag.exec(html)) {
+    depth += tag.groups?.['close'] === undefined ? 1 : -1;
+    if (depth === 0) {
+      end = tag.index;
+      break;
+    }
+  }
+  const panel = html.slice(after, end).replaceAll(emptyBio, '');
   const paragraphs = panel
     .replaceAll(blockEnd, '\n')
     .split('\n')
