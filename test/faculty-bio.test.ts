@@ -15,6 +15,22 @@ describe('the biography of a profile', () => {
     ).toBe('Прв.\n\nВтор.');
   });
 
+  test('ends a panel whose divs do not balance at the next panel', () => {
+    expect(
+      parseBio(
+        '<div id="tab-resume" class="staff-tab-panel"><div><p>Био.</p></div><div id="tab-books" class="staff-tab-panel"><p>Книга.</p></div>',
+      ),
+    ).toBe('Био.');
+  });
+
+  test('drops the no-data note but keeps the paragraphs beside it', () => {
+    expect(
+      parseBio(
+        `<div id="tab-resume" class="staff-tab-panel"><p class="staff-empty">Нема внесени податоци.</p><p>Био.</p></div>${footer}`,
+      ),
+    ).toBe('Био.');
+  });
+
   test("is null when the tab holds only the site's no-data note", () => {
     expect(
       parseBio(

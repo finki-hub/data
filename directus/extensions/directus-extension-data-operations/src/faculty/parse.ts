@@ -286,16 +286,19 @@ export const parseBio = (html: string): null | string => {
   }
   const after = html.indexOf('>', start) + 1;
   // The panel ends at the div that closes it, so a last tab stops before
-  // the page's footer.
+  // the page's footer, and at the latest where the next panel's opening
+  // tag starts, so a panel whose divs do not balance stops there.
+  const marker = html.indexOf('id="tab-', after);
+  let end = marker === -1 ? html.length : html.lastIndexOf('<', marker);
   let depth = 1;
-  let end = html.length;
   divTag.lastIndex = after;
-  for (let tag = divTag.exec(html); tag !== null; tag = divTag.exec(html)) {
+  for (let tag = divTag.exec(html); tag !== null && tag.index < end;) {
     depth += tag.groups?.['close'] === undefined ? 1 : -1;
     if (depth === 0) {
       end = tag.index;
       break;
     }
+    tag = divTag.exec(html);
   }
   const panel = html.slice(after, end).replaceAll(emptyBio, '');
   const paragraphs = panel
