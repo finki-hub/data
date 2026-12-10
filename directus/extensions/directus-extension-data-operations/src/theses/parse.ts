@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { decodeEntities } from '../faculty/html.js';
+
 // What the import reads from the two theses APIs of theses-listing
 // (bachelors-api and masters-api.finki-hub.com), and the rows it stores.
 // Pure.
@@ -61,9 +63,13 @@ type SharedRow = {
 
 const spaces = /\s+/gu;
 
-// The text with its whitespace collapsed; empty is null.
+// The text with its HTML character references decoded (the APIs pass on
+// the theses system's "&quot;" and "&#160;") and its whitespace collapsed;
+// empty is null.
 export const tidy = (value: null | string | undefined): null | string => {
-  const result = (value ?? '').replaceAll(spaces, ' ').trim();
+  const result = decodeEntities(value ?? '')
+    .replaceAll(spaces, ' ')
+    .trim();
   return result === '' ? null : result;
 };
 
