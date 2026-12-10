@@ -15,7 +15,7 @@
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "vue": "3.5.43",
-    "vue-tsc": "^3.4.0"
+    "vue-tsc": "^3.4.1"
   },
   "license": "MIT",
   "name": "finki-hub-data-migration",
