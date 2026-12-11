@@ -25,9 +25,9 @@ import {
 // generation with a curriculum adds its availability key and a block of
 // keys, and every published program of it a state key. A new generation
 // or program needs no change here. The name and every availability key
-// are required: the consumers reject a file with a row lacking one. The professors and assistants come from the published
-// timetables, else the accreditation, else the hand-kept links
-// (course-values.ts).
+// are required: the consumers reject a file with a row lacking one. The
+// professors and assistants come from the published timetables, else the
+// accreditation, else the hand-kept links (course-values.ts).
 
 // name, code, level, semester, channel and prerequisite of a generation,
 // from the course's linked entry of that generation; the level is the one
