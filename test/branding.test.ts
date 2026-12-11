@@ -80,7 +80,7 @@ describe('Native branding', () => {
         const url = toUrl(input);
         if (url.pathname === '/settings') return Response.json({ data: {} });
         if (init?.body instanceof FormData) {
-          uploads.push(`${init.method} ${url.pathname}`);
+          uploads.push(`${init.method ?? 'GET'} ${url.pathname}`);
           return Response.json({ data: { id } });
         }
         return Response.json({ data: [{ id }] });

@@ -227,9 +227,9 @@ describe('refresh template', () => {
         revision: '{{ complete.revision }}',
       },
     });
+  });
 
-    // A failed page is described, the claim failed with that description,
-    // and the uniform failure record answered.
+  test('describe a failed page and fail the claim with that description', () => {
     expect(refreshKeyOf(refreshStep('index_ok')?.reject)).toBe('describe');
     expect(refreshStep('describe')?.options).toEqual({
       code: describeFailureScript,
@@ -252,9 +252,9 @@ describe('refresh template', () => {
         stage: 'index',
       },
     });
+  });
 
-    // Every other rejection fails the claim too: nothing is left for the
-    // stale window to release.
+  test('fail the claim on every other rejection, leaving nothing for the stale window to release', () => {
     expect(refreshKeyOf(refreshStep('index')?.reject)).toBe('run_fail');
     expect(refreshKeyOf(refreshStep('describe')?.reject)).toBe('describe_fail');
     expect(refreshKeyOf(refreshStep('complete')?.reject)).toBe('complete_fail');

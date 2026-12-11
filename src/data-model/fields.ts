@@ -34,7 +34,7 @@ export const scalar = <Key extends string>(
 // A column that must hold a value.
 export const required = <Key extends string>(
   field: Key,
-  kind: ModelScalarKind = 'string',
+  kind: ModelScalarKind,
   options: ScalarOptions = {},
 ): Keyed<ModelScalarField, Key> =>
   scalar(field, kind, { ...options, nullable: false });

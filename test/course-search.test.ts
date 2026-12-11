@@ -417,7 +417,10 @@ describe('Name search', () => {
 
   test('narrows the search to the picked ids', () => {
     expect(
-      buildSearchQuery({ exclude: [], include: ['Algorithms'] }, [4, 9]),
+      buildSearchQuery(
+        { exclude: [], include: ['Algorithms'] },
+        { ids: [4, 9] },
+      ),
     ).toStrictEqual({
       filter: {
         _and: [{ id: { _in: [4, 9] } }, courseCondition('Algorithms')],

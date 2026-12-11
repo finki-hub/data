@@ -18,9 +18,9 @@ const {
   showHeader?: boolean;
 }>();
 
-const sections = computed(() => sectionsOf(sectionsOption));
+const sectionList = computed(() => sectionsOf(sectionsOption));
 const data = useDataStatus(
-  () => sections.value,
+  () => sectionList.value,
   toRef(() => now),
 );
 </script>

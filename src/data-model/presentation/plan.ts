@@ -126,9 +126,9 @@ const planFields = (
   state: PresentationState,
   statuses: ReadonlyMap<string, GroupStatus>,
   tally: PresentationTally,
-  outdated: string[],
-): readonly FieldPresentation[] =>
-  presentationFieldPatches.filter((patch) => {
+): { fields: readonly FieldPresentation[]; outdated: string[] } => {
+  const outdated: string[] = [];
+  const fields = presentationFieldPatches.filter((patch) => {
     const live = state.fields
       .get(patch.collection)
       ?.find(({ field }) => field === patch.field);
@@ -152,6 +152,8 @@ const planFields = (
     }
     return applies;
   });
+  return { fields, outdated };
+};
 
 const planGroups = (
   statuses: ReadonlyMap<string, GroupStatus>,
@@ -219,8 +221,7 @@ export const planPresentation = (
     return place;
   });
   const statuses = groupStatuses(state);
-  const outdated: string[] = [];
-  const fields = planFields(state, statuses, tally, outdated);
+  const { fields, outdated } = planFields(state, statuses, tally);
   return {
     fields,
     folders: newFolders,
