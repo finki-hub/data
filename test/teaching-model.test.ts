@@ -19,8 +19,7 @@ import { fakeItemsDirectus } from './store-test-helpers.js';
 // its staff links, each a required course, staff member and role, at most
 // one per person, role and course.
 
-const statusNote =
-  'All professors publishes "Сите професори" as professors. Inactive publishes "(неактивиран предмет)" as professors and assistants.';
+const statusNote = 'All professors publishes "Сите професори" as professors.';
 
 const uniqueLink =
   'CREATE UNIQUE INDEX IF NOT EXISTS "teaching_assignments_course_staff_role_unique" ON "teaching_assignments" ("course", "staff", "role")';
@@ -50,14 +49,13 @@ const linked = async (
 const link = (staff: number, role: string) => ({ course: 1, role, staff });
 
 describe('the course status', () => {
-  test('is a required dropdown of three labelled values, starting Active, labelled Status with its note', () => {
+  test('is a required dropdown of two labelled values, starting Active, labelled Status with its note', () => {
     const status = findField('courses', 'status');
 
     expect(status).toMatchObject({
       choices: [
         { label: 'Active', value: 'active' },
         { label: 'All professors', value: 'all_professors' },
-        { label: 'Inactive', value: 'inactive' },
       ],
       defaultValue: 'active',
       kind: 'enum',
@@ -74,7 +72,6 @@ describe('the course status', () => {
       schema: { default_value: 'active', is_nullable: false },
     });
     expect(statusNote).toContain(`"${teachingTexts.allProfessors}"`);
-    expect(statusNote).toContain(`"${teachingTexts.inactive}"`);
   });
 
   test('leaves no typed professors text on a course', () => {

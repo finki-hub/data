@@ -213,6 +213,8 @@ describe('generation keys of the relational courses definition', () => {
       '2028-state-cd',
       '2028-state-ab',
       '2028-credits',
+      '2028-available-from',
+      '2028-available-until',
       ...reference.slice(assistants),
     ]);
   });
@@ -236,6 +238,8 @@ describe('generation keys of the relational courses definition', () => {
           'prerequisite',
           'state-ab',
           'credits',
+          'available-from',
+          'available-until',
         ].map((suffix) => `${code}-${suffix}`),
       );
     },

@@ -1,6 +1,8 @@
 import {
   assistants,
   availability,
+  availableFrom,
+  availableUntil,
   channel,
   curriculum,
   enrollmentCount,
@@ -22,9 +24,8 @@ import {
 // read. Its curriculum keys come from published rows: every published
 // generation with a curriculum adds its availability key and a block of
 // keys, and every published program of it a state key. A new generation
-// or program needs no change here. The name, the professors and every
-// availability key are required: the consumers reject a file with a row
-// lacking one. The professors and assistants come from the published
+// or program needs no change here. The name and every availability key
+// are required: the consumers reject a file with a row lacking one. The professors and assistants come from the published
 // timetables, else the accreditation, else the hand-kept links
 // (course-values.ts).
 
@@ -57,12 +58,19 @@ const states: NestedKeys = {
   value: programState,
 };
 
-// Credits and availability live on the link, not on the entry.
+// Credits live on the link, not on the entry.
 const credits: BlockField = {
   rule: 'number',
   suffix: 'credits',
   value: curriculum('credits'),
 };
+
+// The first and the last day the course can be enrolled and passed in the
+// generation, by its semester (availability.ts); they close every block.
+const window: readonly BlockField[] = [
+  { rule: 'text', suffix: 'available-from', value: availableFrom },
+  { rule: 'text', suffix: 'available-until', value: availableUntil },
+];
 
 // The 2018 block lists its credits before its states, as the committed
 // file does; every other generation (2023 today, and any new
@@ -73,6 +81,7 @@ const generationLayout: readonly BlockPart[] = [
   ...entryFields,
   states,
   credits,
+  ...window,
 ];
 
 // The curriculum entry columns and program states the blocks publish.
@@ -93,13 +102,15 @@ export const courses: ExportDefinition = {
     // The official English name (FINKI's English subject page).
     { key: 'name-en', rule: 'text', value: 'name_en' },
     { key: 'abbreviation', rule: 'text', value: 'abbreviation' },
-    // Required of every course but a master's one (see professors).
+    // Left out for a course no source names a professor of (see
+    // professors).
     { key: 'professors', rule: 'text', value: professors },
     // The published-year rule: one key per published academic year, its
     // label, newest first, valued by the course's count for that year.
     { keys: 'published_years', rule: 'number', value: enrollmentCount },
-    // One availability key per published generation, newest first, FALSE
-    // for a course without a link of that generation.
+    // One availability key per published generation, newest first: whether
+    // the course can be enrolled and passed in it on the day the file is
+    // built (availability.ts), FALSE without a link of that generation.
     {
       keys: 'published_generations',
       required: true,
@@ -117,7 +128,7 @@ export const courses: ExportDefinition = {
     {
       blocks: 'published_generations',
       layouts: {
-        byKey: { [creditsFirst]: [...entryFields, credits, states] },
+        byKey: { [creditsFirst]: [...entryFields, credits, states, ...window] },
         default: generationLayout,
       },
     },
@@ -151,7 +162,6 @@ export const courses: ExportDefinition = {
         'course',
         'generation',
         'credits',
-        'available',
         ...entryColumns.map((column) => `entry.${column}`),
       ],
       filter: publishedThrough('generation'),

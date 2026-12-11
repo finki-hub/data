@@ -9,14 +9,6 @@ import { moodleFieldPresentations } from './moodle-fields.js';
 
 export const fieldPresentations: readonly FieldPresentation[] = [
   ...curriculumFieldPresentations,
-  {
-    collection: 'course_curricula',
-    field: 'available',
-    meta: {
-      display: 'boolean',
-      display_options: { labelOff: 'Not available', labelOn: 'Available' },
-    },
-  },
   { collection: 'teaching_assignments', field: 'sort', meta: { hidden: true } },
   // Bookkeeping of the imports, never read in Studio.
   { collection: 'timetables', field: 'fingerprint', meta: { hidden: true } },

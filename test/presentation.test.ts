@@ -436,7 +436,6 @@ describe('field presentation', () => {
     expect(choicesOf('courses', 'status')).toEqual([
       { text: 'Active', value: 'active' },
       { text: 'All professors', value: 'all_professors' },
-      { text: 'Inactive', value: 'inactive' },
     ]);
     expect(effectiveFieldMeta('courses', 'status')).toMatchObject({
       display: 'labels',
@@ -656,7 +655,7 @@ describe('installPresentation on a fresh schema', () => {
 
     expect(paths).not.toContain('/fields/course_curricula/entry');
     expect(paths).not.toContain('/fields/courses/curricula');
-    expect(paths).toContain('/fields/course_curricula/available');
+    expect(paths).toContain('/fields/course_curricula/generation');
     expect(summary.outdated).toContain('course_curricula.entry');
     expect(summary.fields).toEqual({
       adopted: presentationFieldPatches.length - 2,

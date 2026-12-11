@@ -109,6 +109,10 @@ export const injecting =
 
 const jsonSuffix = /\.json$/u;
 
+// The day the expected files were worked out for: the 2018 first-year
+// winter courses are closed by then, the summer ones still open.
+export const exportDay = '2026-12-10';
+
 // Every file of the definitions, parsed back from its validated body and
 // keyed by its name without `.json`.
 export const engineAssets = async (
@@ -120,7 +124,7 @@ export const engineAssets = async (
     const sources = await readFileSources(definition, reader);
     const file = validateFile(
       definition,
-      serializeFile(definition, sources),
+      serializeFile(definition, sources, exportDay),
       fileShape(definition, sources),
     );
     files[definition.filename.replace(jsonSuffix, '')] = rowList.parse(
@@ -141,7 +145,7 @@ export const publishedFiles = async (
     const sources = await readFileSources(definition, reader);
     const { body, sha256 } = validateFile(
       definition,
-      serializeFile(definition, sources),
+      serializeFile(definition, sources, exportDay),
       fileShape(definition, sources),
     );
     files[definition.filename.replace(jsonSuffix, '')] = { body, sha256 };

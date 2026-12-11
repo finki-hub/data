@@ -39,6 +39,8 @@
   "2023-state-ssp",
   "2023-state-seis",
   "2023-credits",
+  "2023-available-from",
+  "2023-available-until",
   "2018-name",
   "2018-code",
   "2018-level",
@@ -52,5 +54,7 @@
   "2018-state-imb",
   "2018-state-ki",
   "2018-state-ke",
-  "2018-state-seis"
+  "2018-state-seis",
+  "2018-available-from",
+  "2018-available-until"
 ]

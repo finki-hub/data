@@ -178,9 +178,6 @@
         },
         "credits": {
           "label": "Credits"
-        },
-        "available": {
-          "label": "Available"
         }
       },
       "plural": "Curriculum Links",
@@ -318,7 +315,7 @@
         },
         "status": {
           "label": "Status",
-          "note": "active, all_professors (taught by all professors, listed as \"Сите професори\") or inactive (not offered, listed as \"(неактивиран предмет)\")."
+          "note": "active, or all_professors (taught by all professors, listed as \"Сите професори\"). Whether a course can still be enrolled follows from its accreditation and semester, as the courses.json availability keys."
         },
         "tags": {
           "label": "Tags"

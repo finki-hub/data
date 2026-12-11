@@ -23,7 +23,7 @@ const defaultViews: readonly TabularPreset[] = [
   ),
   defaultView(
     'course_curricula',
-    ['course', 'generation', 'entry', 'credits', 'available'],
+    ['course', 'generation', 'entry', 'credits'],
     ['course', 'generation'],
   ),
   // Newest first: a year's label and a generation's code sort as their

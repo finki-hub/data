@@ -65,7 +65,7 @@ export const curriculumCollections: readonly ModelCollection[] = [
       m2o('course', 'courses', {
         alias: {
           field: 'curricula',
-          fields: ['generation', 'entry', 'credits', 'available'],
+          fields: ['generation', 'entry', 'credits'],
           label: 'Curriculum links',
           template: '{{generation.code}}: {{entry.name}}',
         },
@@ -76,7 +76,7 @@ export const curriculumCollections: readonly ModelCollection[] = [
       m2o('entry', 'curriculum_entries', {
         alias: {
           field: 'course_links',
-          fields: ['course', 'generation', 'credits', 'available'],
+          fields: ['course', 'generation', 'credits'],
           label: 'Linked courses',
           template: '{{course.name}} ({{generation.code}})',
         },
@@ -86,11 +86,6 @@ export const curriculumCollections: readonly ModelCollection[] = [
       }),
       generationReference(),
       scalar('credits', 'float', { label: 'Credits' }),
-      scalar('available', 'boolean', {
-        defaultValue: true,
-        label: 'Available',
-        nullable: false,
-      }),
     ],
     hidden: true,
     icon: 'link',

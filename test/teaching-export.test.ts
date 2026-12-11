@@ -11,7 +11,6 @@ import {
   engineAssets,
   importedStore,
   refusalOf,
-  rowsOf,
   withValues,
 } from './relational-export-helpers.js';
 
@@ -52,8 +51,6 @@ const withStaffless = (store: FakeStore, role: string) =>
 const withStafflessProfessor = (store: FakeStore) =>
   withStaffless(store, 'professor');
 
-const unchanged = (store: FakeStore) => store;
-
 // The fixture's staff: 1 Active, 2 Inactive, 3 Minimal.
 const staffIds = { active: 1, inactive: 2, minimal: 3 } as const;
 
@@ -87,30 +84,16 @@ const withAccreditation = (store: FakeStore) =>
   ]);
 
 describe('teaching staff by status', () => {
-  test('publishes the Inactive text as both keys and the All professors text as professors, whatever the links are', async () => {
-    // A link the status replaces is not read, even without staff.
-    const inactive = withStaffless(
-      withStatus(await importedStore(), theta, 'inactive'),
-      'assistant',
-    );
+  test('publishes the All professors text as professors, whatever the links are', async () => {
+    // A professor link the status replaces is not read, even without staff.
     const allProfessors = withStafflessProfessor(
       withStatus(await importedStore(), theta, 'all_professors'),
     );
 
-    await expect(thetaRow(inactive)).resolves.toMatchObject({
-      assistants: '(неактивиран предмет)',
-      professors: '(неактивиран предмет)',
-    });
     await expect(thetaRow(allProfessors)).resolves.toMatchObject({
       assistants: staffNames.active,
       professors: 'Сите професори',
     });
-    // The links stay, unpublished.
-    expect(
-      rowsOf(inactive, 'teaching_assignments').filter(
-        (row) => row['course'] === theta,
-      ),
-    ).toHaveLength(3);
   });
 
   test('leaves the assistants key out without an assistant link', async () => {
@@ -123,29 +106,14 @@ describe('teaching staff by status', () => {
     expect(named(courseNames.beta)).not.toHaveProperty('assistants');
   });
 
-  test.each([
-    ['no professor link', unchanged],
-    ['a professor link without staff', withStafflessProfessor],
-  ])(
-    'refuses the file for an Active course with %s',
-    async (_label, change) => {
-      const store = change(
-        withoutLinks(await importedStore(), theta, 'professor'),
-      );
-
-      await expect(refusalOf(() => coursesOf(store))).resolves.toMatchObject({
-        code: 'EXPORT_UNRESOLVED',
-      });
-    },
-  );
-
-  test('refuses an Active course without a professor name and a status outside the vocabulary', async () => {
-    const missing = withoutLinks(await importedStore(), theta, 'professor');
+  test('refuses a professor link without staff and a status outside the vocabulary', async () => {
+    const staffless = withStafflessProfessor(
+      withoutLinks(await importedStore(), theta, 'professor'),
+    );
     const unknown = withStatus(await importedStore(), theta, 'retired');
 
-    await expect(refusalOf(() => coursesOf(missing))).resolves.toEqual({
+    await expect(refusalOf(() => coursesOf(staffless))).resolves.toMatchObject({
       code: 'EXPORT_UNRESOLVED',
-      message: 'Course 7: professor missing',
     });
     await expect(refusalOf(() => coursesOf(unknown))).resolves.toEqual({
       code: 'EXPORT_UNRESOLVED',
@@ -153,32 +121,29 @@ describe('teaching staff by status', () => {
     });
   });
 
-  test("leaves the professors out of a master's course without one", async () => {
-    const store = withValues(
-      withoutLinks(await importedStore(), theta, 'professor'),
-      { collection: 'courses', id: theta },
-      { degree_cycle: 'second' },
-    );
+  test.each(['first', 'second'])(
+    'leaves the professors out of a %s cycle course no source names one of',
+    async (cycle) => {
+      const store = withValues(
+        withoutLinks(await importedStore(), theta, 'professor'),
+        { collection: 'courses', id: theta },
+        { degree_cycle: cycle },
+      );
 
-    const courses = await coursesOf(store);
-    const named = courses.find(
-      (course) => course['name'] === courseNames.theta,
-    );
+      const courses = await coursesOf(store);
+      const named = courses.find(
+        (course) => course['name'] === courseNames.theta,
+      );
 
-    expect(named).toBeDefined();
-    expect(named).not.toHaveProperty('professors');
-  });
+      expect(named).toBeDefined();
+      expect(named).not.toHaveProperty('professors');
+    },
+  );
 
-  test('needs no professor link for an Inactive or All professors course', async () => {
-    const inactive = withStatus(
-      withoutLinks(await importedStore(), theta, 'professor'),
-      theta,
-      'inactive',
-    );
-
-    // Delta (Inactive), Epsilon and Zeta (All professors) have none.
+  test('needs no professor link for an All professors course', async () => {
+    // Delta has none and no status that replaces them; Epsilon and Zeta
+    // (All professors) have none.
     await expect(coursesOf(await importedStore())).resolves.toHaveLength(8);
-    await expect(coursesOf(inactive)).resolves.toHaveLength(8);
   });
 });
 
