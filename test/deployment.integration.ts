@@ -247,14 +247,11 @@ test(
   "the stored copy of Directus's default prompt matches the running Directus",
   { skip: composeService === undefined },
   async () => {
-    const { stdout } = await promisify(execFile)('docker', [
-      'compose',
-      'exec',
-      '-T',
-      composeService ?? '',
-      'cat',
-      defaultPromptPath,
-    ]);
+    const { stdout } = await promisify(execFile)(
+      'docker',
+      ['compose', 'exec', '-T', composeService ?? '', 'cat', defaultPromptPath],
+      { timeout: 60_000 },
+    );
     const running = promptLiteral
       .exec(stdout)
       ?.groups?.['prompt']?.replaceAll('\\`', '`')

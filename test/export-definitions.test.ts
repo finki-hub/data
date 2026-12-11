@@ -427,7 +427,7 @@ const requiredOf = (definition: ExportDefinition): readonly string[] =>
     if (!('required' in entry)) {
       return [];
     }
-    return ['key' in entry ? entry.key : `${entry.keys} ${entry.suffix}`];
+    return ['key' in entry ? entry.key : `${entry.keys} ${entry.suffix ?? ''}`];
   });
 
 describe('the keys a consumer requires', () => {

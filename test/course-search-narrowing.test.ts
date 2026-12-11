@@ -110,7 +110,7 @@ describe('Search narrowing', () => {
       ['B', [7]],
     ]);
 
-    expect(buildSearchQuery(criteria, undefined, yearLines).filter).toEqual({
+    expect(buildSearchQuery(criteria, { yearLines }).filter).toEqual({
       _and: [
         entryCondition([1, 2]),
         entryCondition([7]),
@@ -129,8 +129,10 @@ describe('Search narrowing', () => {
       _and: [courseCondition('A')],
     });
     expect(
-      buildSearchQuery({ ...criteria, students: true, year: '2025/2026' }, [3])
-        .filter,
+      buildSearchQuery(
+        { ...criteria, students: true, year: '2025/2026' },
+        { ids: [3] },
+      ).filter,
     ).toEqual({
       _and: [
         { id: { _in: [3] } },

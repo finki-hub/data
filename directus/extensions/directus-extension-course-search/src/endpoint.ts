@@ -129,8 +129,13 @@ type YearLines = ReadonlyMap<string, ReadonlyArray<number | string>>;
 // year.
 export const buildSearchQuery = (
   criteria: SearchCriteria,
-  ids?: ReadonlyArray<number | string>,
-  yearLines?: YearLines,
+  {
+    ids,
+    yearLines,
+  }: {
+    readonly ids?: ReadonlyArray<number | string> | undefined;
+    readonly yearLines?: undefined | YearLines;
+  } = {},
 ): CourseSearchQuery => {
   const required = (course: string): Filter => {
     if (yearLines) return entryCondition(yearLines.get(course) ?? []);
@@ -355,7 +360,11 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
     );
     return nobody || missing
       ? undefined
-      : { items, query: buildSearchQuery(criteria, ids, yearLines), yearLines };
+      : {
+          items,
+          query: buildSearchQuery(criteria, { ids, yearLines }),
+          yearLines,
+        };
   };
 
   router.post('/search', async (request, response, next) => {

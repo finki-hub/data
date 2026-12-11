@@ -51,11 +51,14 @@ const present = (value: unknown): boolean =>
 
 // A field condition the way PostgreSQL answers it: a comparison with NULL
 // is never true.
-const holds = (value: unknown, test: z.infer<typeof operators>): boolean =>
+const compares = (value: unknown, test: z.infer<typeof operators>): boolean =>
   (test._eq === undefined || (present(value) && value === test._eq)) &&
   (test._neq === undefined || (present(value) && value !== test._neq)) &&
   (test._in === undefined || test._in.includes(value)) &&
-  (test._nin === undefined || (present(value) && !test._nin.includes(value))) &&
+  (test._nin === undefined || (present(value) && !test._nin.includes(value)));
+
+const holds = (value: unknown, test: z.infer<typeof operators>): boolean =>
+  compares(value, test) &&
   (test._nnull === undefined || present(value)) &&
   (test._null === undefined || !present(value)) &&
   (test._empty === undefined || !present(value) || value === '') &&
