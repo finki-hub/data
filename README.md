@@ -130,7 +130,14 @@ course. The main collections:
   professors and assistants who taught the course in the six latest main
   timetables (three years), grouped by position, else
   its accreditation teachers as professors, else its hand-kept staff; a
-  status of All professors or Inactive replaces them as before.
+  status of All professors replaces the professors as before. Per published
+  generation, `courses.json` also publishes when the course can be enrolled
+  and passed: `<code>-available-from`, `<code>-available-until` and
+  `<code>-available`, worked out on the day the file is built. FINKI
+  activates a course when the accreditation's first generation reaches its
+  study year and deactivates it eight years later: a winter course closes
+  after the September session, a summer one after the January session
+  (2018 semester 1 until 2026-09-30, semester 2 until 2027-01-31).
 - **Accreditations** (`curriculum_generations`), **Accreditation Programs**
   (`study_programs`) and **Accreditation Subjects** (`curriculum_entries`,
   with their program states in `curriculum_entry_program_states`), and

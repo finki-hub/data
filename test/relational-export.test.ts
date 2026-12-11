@@ -170,8 +170,9 @@ describe('parity with the committed public files', () => {
       professors: staffNames.active,
     });
     expect(courseNamed(assets, courseNames.zeta)).toMatchObject({
+      // A first-semester 2018 course is closed after September 2026.
+      '2018-available': 'FALSE',
       '2018-channel': '0',
-      '2023-available': 'FALSE',
       '2023-credits': '0',
       channel: 'FALSE',
     });
@@ -596,6 +597,8 @@ const generationKeys = [
   '2028-state-cd',
   '2028-state-ab',
   '2028-credits',
+  '2028-available-from',
+  '2028-available-until',
 ];
 
 describe('curriculum generations and study programs as rows', () => {
@@ -608,13 +611,17 @@ describe('curriculum generations and study programs as rows', () => {
       );
 
     expect(states).toHaveLength(15);
-    expect(block('2023').slice(-9)).toEqual([
+    expect(block('2023').slice(-11)).toEqual([
       ...states.filter((key) => key.startsWith('2023-')),
       '2023-credits',
+      '2023-available-from',
+      '2023-available-until',
     ]);
-    expect(block('2018').slice(-8)).toEqual([
+    expect(block('2018').slice(-10)).toEqual([
       '2018-credits',
       ...states.filter((key) => key.startsWith('2018-')),
+      '2018-available-from',
+      '2018-available-until',
     ]);
   });
 
@@ -649,7 +656,8 @@ describe('curriculum generations and study programs as rows', () => {
       ...generationKeys.filter((key) => !key.includes('-state-')),
     ]);
     expect(courses.map(without2028)).toEqual(before.courses);
-    expect(linked?.['2028-available']).toBe('TRUE');
+    // Not open yet: its first summer semester starts in October 2028.
+    expect(linked?.['2028-available']).toBe('FALSE');
     expect(unlinked).toHaveLength(7);
     expect(unlinked.map((row) => row['2028-available'])).toEqual(
       unlinked.map(() => 'FALSE'),
@@ -680,7 +688,9 @@ describe('curriculum generations and study programs as rows', () => {
       ...baseline.slice(baseline.indexOf('assistants') + 1),
     ]);
     expect(course).toMatchObject({
-      '2028-available': 'TRUE',
+      '2028-available': 'FALSE',
+      '2028-available-from': '2028-10-01',
+      '2028-available-until': '2037-01-31',
       '2028-channel': '0',
       '2028-code': 'F28L1S001',
       '2028-credits': '6',
@@ -772,7 +782,7 @@ describe('the keys a consumer requires', () => {
 
     expect(
       assets.courses.flatMap(
-        missingOf(['name', 'professors', '2023-available', '2018-available']),
+        missingOf(['name', '2023-available', '2018-available']),
       ),
     ).toEqual([]);
     expect(

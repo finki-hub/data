@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ExportDefinition, Row, RowContext, SourceRead } from './types.js';
 
+import { skopjeToday } from './availability.js';
 import { exportError } from './errors.js';
 import {
   type KeyRows,
@@ -101,6 +102,7 @@ const publicRow = (
 export const serializeFile = (
   definition: ExportDefinition,
   sources: FileSources,
+  today: string = skopjeToday(),
 ): PublicRow[] => {
   const fields = resolveFields(definition, sources.keyRows);
   const groups = grouped(definition, sources.related);
@@ -114,6 +116,7 @@ export const serializeFile = (
           ]),
         ),
         row,
+        today,
       },
       id,
     }),

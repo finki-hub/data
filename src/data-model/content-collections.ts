@@ -23,7 +23,6 @@ const roleChoices = labelledChoices(assignmentRoles, {
 const statusLabels = {
   active: 'Active',
   all_professors: 'All professors',
-  inactive: 'Inactive',
 } as const;
 
 const statusChoices = labelledChoices(courseStatuses, statusLabels);
@@ -38,8 +37,8 @@ const degreeCycleChoices = labelledChoices(degreeCycles, {
   third: 'Third cycle',
 });
 
-// What the two statuses that replace names publish.
-const statusNote = `${statusLabels.all_professors} publishes "${teachingTexts.allProfessors}" as professors. ${statusLabels.inactive} publishes "${teachingTexts.inactive}" as professors and assistants.`;
+// What the status that replaces names publishes.
+const statusNote = `${statusLabels.all_professors} publishes "${teachingTexts.allProfessors}" as professors.`;
 
 export const courseTemplate = '{{name}}';
 export const staffTemplate = '{{name}}';

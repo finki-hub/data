@@ -543,13 +543,12 @@ describe('enumerations', () => {
           choices: [
             { text: 'Active', value: 'active' },
             { text: 'All professors', value: 'all_professors' },
-            { text: 'Inactive', value: 'inactive' },
           ],
         },
         required: true,
         sort: 3,
         validation: {
-          status: { _in: ['active', 'all_professors', 'inactive'] },
+          status: { _in: ['active', 'all_professors'] },
         },
       },
       schema: {

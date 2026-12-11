@@ -316,7 +316,6 @@ const englishLabels: readonly string[] = [
   'course_curricula.entry: Accreditation subject',
   'course_curricula.generation: Accreditation',
   'course_curricula.credits: Credits',
-  'course_curricula.available: Available',
   'curriculum_generations: Accreditations / Accreditation',
   'curriculum_generations.code: Code',
   'curriculum_generations.label: Name',

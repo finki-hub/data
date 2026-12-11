@@ -52,7 +52,7 @@ const declaredNotes = (): readonly string[] =>
   });
 
 const remainingNotes = [
-  'courses.status: All professors publishes "Сите професори" as professors. Inactive publishes "(неактивиран предмет)" as professors and assistants.',
+  'courses.status: All professors publishes "Сите професори" as professors.',
   'courses.pattern_mappings: A new course gets <name>- with the default year pattern. A renamed course keeps its mappings; a new Moodle name needs its own pattern.',
   'staff.finki: Off for other faculties, visiting professors and external collaborators: they stay active unless there is a reason not to.',
   'staff.email: Leave empty when the address is not known; never guess one.',

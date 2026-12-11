@@ -19,7 +19,6 @@ const first = 'Synthetic Staff One';
 const second = 'Synthetic Staff Two';
 
 const allProfessors = 'Сите професори';
-const inactive = '(неактивиран предмет)';
 
 type Row = {
   readonly assistants: null | string;
@@ -57,19 +56,6 @@ const table: readonly Row[] = [
     professors: allProfessors,
     status: 'all_professors',
   },
-  { assistants: inactive, names: [], professors: inactive, status: 'inactive' },
-  {
-    assistants: inactive,
-    names: [first],
-    professors: inactive,
-    status: 'inactive',
-  },
-  {
-    assistants: inactive,
-    names: [second, first],
-    professors: inactive,
-    status: 'inactive',
-  },
 ];
 
 // The stored values of a model enum, its default and whether it may be
@@ -87,9 +73,9 @@ const valuesOf = (collection: string, field: string) => {
 
 describe('the teaching values', () => {
   test('declare the statuses, roles, status texts and separator once', () => {
-    expect(courseStatuses).toEqual(['active', 'all_professors', 'inactive']);
+    expect(courseStatuses).toEqual(['active', 'all_professors']);
     expect(assignmentRoles).toEqual(['professor', 'assistant']);
-    expect(teachingTexts).toEqual({ allProfessors, inactive });
+    expect(teachingTexts).toEqual({ allProfessors });
     expect(labelSeparator).toBe('\n');
   });
 
@@ -108,7 +94,7 @@ describe('the teaching values', () => {
     '$status with $names.length names publishes the decided texts',
     ({ assistants, names, professors, status }) => {
       expect({
-        assistants: assistantsText(status, names),
+        assistants: assistantsText(names),
         professors: professorsText(status, names),
       }).toEqual({ assistants, professors });
     },

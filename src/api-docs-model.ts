@@ -25,7 +25,7 @@ export const docsNotes: Readonly<Record<string, string>> = {
   'bachelor_theses.imported_at': imported,
   'bachelor_thesis_staff.name': thesisStaffName,
   'courses.status':
-    'active, all_professors (taught by all professors, listed as "Сите професори") or inactive (not offered, listed as "(неактивиран предмет)").',
+    'active, or all_professors (taught by all professors, listed as "Сите професори"). Whether a course can still be enrolled follows from its accreditation and semester, as the courses.json availability keys.',
   'curriculum_entries.channel':
     'Whether the subject gets a channel on the FINKI Hub Discord server, as the courses.json channel key.',
   'institutes.imported_at': imported,

@@ -1,5 +1,12 @@
 import type { Resolver, Row, RowContext } from './types.js';
 
+import {
+  accreditationWindow,
+  isOpen,
+  skopjeToday,
+  type StudyWindow,
+  studyWindow,
+} from './availability.js';
 import { codeLevel } from './curriculum-code.js';
 import { unresolved } from './errors.js';
 import {
@@ -60,11 +67,49 @@ export const curriculum =
     return link === undefined ? null : pathValue(link, path);
   };
 
-// The course's availability of a published generation: its link's
-// `available`, or false without a link, so every course carries the key
-// of every published generation.
-export const availability = (context: RowContext, generation: Row): unknown =>
-  curriculum('available')(context, generation) ?? false;
+// The generation's accreditation year: its code (2018).
+const accreditationYear = (context: RowContext, generation: Row): number => {
+  const year = Number(generation['code']);
+  return Number.isSafeInteger(year)
+    ? year
+    : unresolved(
+        `Course ${courseId(context)}: generation ${String(generation['code'])} is not a year`,
+      );
+};
+
+// The window of the course's linked entry of a generation (availability.ts),
+// or undefined without a link or without a semester.
+const windowOf = (
+  context: RowContext,
+  generation: Row,
+): StudyWindow | undefined => {
+  const semester = idOf(curriculum('entry.semester')(context, generation));
+  return semester === null
+    ? undefined
+    : studyWindow(accreditationYear(context, generation), semester);
+};
+
+// The course's availability of a published generation on the file's day:
+// whether its linked entry's window (or, without a semester, the whole
+// accreditation's) holds that day; false without a link, so every course
+// carries the key of every published generation.
+export const availability = (context: RowContext, generation: Row): unknown => {
+  if (linkOf(context, generation) === undefined) {
+    return false;
+  }
+  const window =
+    windowOf(context, generation) ??
+    accreditationWindow(accreditationYear(context, generation));
+  return isOpen(window, context.today ?? skopjeToday());
+};
+
+// The first and the last day of the course's window in a generation;
+// null without a link or a semester.
+export const availableFrom = (context: RowContext, generation: Row): unknown =>
+  windowOf(context, generation)?.from ?? null;
+
+export const availableUntil = (context: RowContext, generation: Row): unknown =>
+  windowOf(context, generation)?.until ?? null;
 
 // The course's level of a published generation: the level its linked
 // entry's code gives (codeLevel), null without a link, without a code or
@@ -249,28 +294,23 @@ const teachersOf = (
   return role === 'professor' ? teachers.professors : teachers.assistants;
 };
 
-// professors: the text of All professors or Inactive, else the professor
-// names (teachersOf); an Active course without one is refused, except a
-// master's course (its program pages may name none), whose key is then
-// left out. The staff of a status that replaces them is not read.
+// professors: the text of All professors, else the professor names
+// (teachersOf); null for a course no source names a professor of (one
+// never taught, or a master's course its program pages name none for), so
+// the key is left out. The staff of a status that replaces them is not
+// read.
 export const professors: Resolver = (context) => {
   const status = statusOf(context);
-  const names = status === 'active' ? teachersOf(context, 'professor') : [];
-  const text = professorsText(status, names);
-  return text !== null || context.row['degree_cycle'] === 'second'
-    ? text
-    : unresolved(`Course ${courseId(context)}: professor missing`);
-};
-
-// assistants: the Inactive text, else the assistant names (teachersOf);
-// null without one, so the key is left out.
-export const assistants: Resolver = (context) => {
-  const status = statusOf(context);
-  return assistantsText(
+  return professorsText(
     status,
-    status === 'inactive' ? [] : teachersOf(context, 'assistant'),
+    status === 'active' ? teachersOf(context, 'professor') : [],
   );
 };
+
+// assistants: the assistant names (teachersOf); null without one, so the
+// key is left out.
+export const assistants: Resolver = (context) =>
+  assistantsText(teachersOf(context, 'assistant'));
 
 // The course's count of a published academic year (a key row of the
 // published-year rule): exactly one count row must exist, a missing count

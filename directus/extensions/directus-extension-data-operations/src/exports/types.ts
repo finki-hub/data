@@ -105,6 +105,9 @@ export type Row = Readonly<Record<string, unknown>>;
 export type RowContext = {
   readonly related: Readonly<Record<string, readonly Row[]>>;
   readonly row: Row;
+  // The day the file is built for, YYYY-MM-DD (today in Skopje unless
+  // given), for values that change with the date.
+  readonly today?: string;
 };
 
 // One native read: a collection, an explicit field list (relational dot
