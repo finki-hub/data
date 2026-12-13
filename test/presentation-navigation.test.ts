@@ -121,6 +121,7 @@ describe('navigation', () => {
         'institutes',
         'institute_members',
         'faculty_centers',
+        'partners',
         'student_council',
         'students',
       ],

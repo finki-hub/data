@@ -19,6 +19,7 @@ import {
   parseKadarList,
   parseLiterature,
   parseMedia,
+  parsePartners,
 } from './parse.js';
 import {
   buildPlan,
@@ -37,6 +38,7 @@ import {
   insertInstitutesSql,
   insertIssuesSql,
   insertMembersSql,
+  insertPartnersSql,
   staffRefsSql,
   syllabusLinksSql,
   updateLiteratureSql,
@@ -49,13 +51,15 @@ import {
   deanPagePath,
   defaultFacultySite,
   institutesPagePath,
+  partnersPagePath,
   syllabusPath,
 } from './vocabulary.js';
 
 // The faculty structure import: reads the dean's office, council,
-// institutes and centers pages of finki.ukim.mk and the staff profiles,
-// matches the people to staff and replaces the structure tables with the
-// result, all in one transaction after every page was read. A page whose
+// institutes, centers and partners pages of finki.ukim.mk and the staff
+// profiles, matches the people to staff and replaces the structure tables
+// (and the partners) with the result, all in one transaction after every
+// page was read. A page whose
 // structure the parsers do not recognise fails the run, which keeps the
 // previous data.
 
@@ -87,6 +91,7 @@ export type FacultyImportSummary = {
   readonly institutes: number;
   readonly issues: number;
   readonly members: number;
+  readonly partners: number;
   readonly photos: number;
   // The syllabus pages of the published curricula: how many were read, how
   // many list literature, and how many could not be read (a failure there
@@ -200,6 +205,9 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     });
   }
   const centers = parseCenters(await source.text(`${site}${centersPagePath}`));
+  const partners = parsePartners(
+    await source.text(`${site}${partnersPagePath}`),
+  );
 
   const kadar: ReturnType<typeof parseKadarList> = [];
   for (let page = 1; ; page++) {
@@ -237,7 +245,16 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   for (const entry of kadar) {
     bios.set(entry.id, parseBio(await source.text(onSite(entry.link))));
   }
-  return { bios, centers, council, dean, institutes, kadar, photos };
+  return {
+    bios,
+    centers,
+    council,
+    dean,
+    institutes,
+    kadar,
+    partners,
+    photos,
+  };
 };
 
 // The code a syllabus link names, or null for a link that is not a
@@ -370,6 +387,7 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   await run(client, insertIssuesSql, [json(plan.issues)]);
   await run(client, updateProfilesSql, [json(plan.profiles)]);
   await run(client, insertBodyMembersSql, [json(plan.bodyMembers)]);
+  await run(client, insertPartnersSql, [json(plan.partners)]);
 };
 
 export const runFacultyImport = async (
@@ -424,6 +442,7 @@ export const runFacultyImport = async (
       institutes: plan.institutes.length,
       issues: plan.issues.length,
       members: plan.members.length,
+      partners: plan.partners.length,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
       syllabi: {
         checked: syllabi.checked,

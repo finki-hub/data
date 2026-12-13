@@ -43,6 +43,7 @@ export const clearStructureSql: readonly string[] = [
   'DELETE FROM "faculty_centers"',
   'DELETE FROM "faculty_import_issues"',
   'DELETE FROM "faculty_body_members"',
+  'DELETE FROM "partners"',
 ];
 
 // Binding: the institutes as JSON ({name, page, head}).
@@ -71,6 +72,11 @@ FROM json_to_recordset(?::json) AS r("kind" text, "body" text, "name" text, "ema
 export const updateProfilesSql = `UPDATE "staff" s SET "photo" = r."photo", "bio" = r."bio"
 FROM json_to_recordset(?::json) AS r("id" integer, "photo" text, "bio" text)
 WHERE s."id" = r."id" AND (s."photo" IS DISTINCT FROM r."photo" OR s."bio" IS DISTINCT FROM r."bio")`;
+
+// Binding: the partners as JSON ({name, tier, website, sort}).
+export const insertPartnersSql = `INSERT INTO "partners" ("name", "tier", "website", "sort", "imported_at")
+SELECT r."name", r."tier", r."website", r."sort", now()
+FROM json_to_recordset(?::json) AS r("name" text, "tier" text, "website" text, "sort" integer)`;
 
 // Binding: the body members as JSON ({body, position, staff, sort}).
 export const insertBodyMembersSql = `INSERT INTO "faculty_body_members" ("body", "position", "staff", "sort")

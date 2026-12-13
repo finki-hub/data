@@ -10,7 +10,11 @@ import {
   UnrecognizedPageError,
 } from './html.js';
 import { normalizeEmail, type Person } from './match.js';
-import { defaultPhotoName } from './vocabulary.js';
+import {
+  defaultPhotoName,
+  partnerGroups,
+  type PartnerTier,
+} from './vocabulary.js';
 
 // What the import reads from the pages of finki.ukim.mk, and the rows it
 // derives. Pure: the HTML of a page in, plain values out. A page that does
@@ -54,6 +58,14 @@ export type KadarEntry = {
   readonly link: string;
   readonly media: null | number;
   readonly name: string;
+};
+
+// A partner of the partners page, in page order.
+export type Partner = {
+  readonly name: string;
+  readonly tier: PartnerTier;
+  // The site its card opens, when it opens one.
+  readonly website: null | string;
 };
 
 const instituteHead = /^Раководител на институт/iu;
@@ -223,6 +235,49 @@ export const parseCenters = (html: string): Center[] => {
     throw new UnrecognizedPageError('centers: no centers');
   }
   return centers;
+};
+
+const classSeparator = /\s+/u;
+const groupClass = /^partners-group-(?<group>[\w-]+)$/u;
+const opensSite = /window\.open\(\s*'(?<url>https?:\/\/[^']+)'/u;
+
+// The partners page: a section per tier (`partners-group-gold`), each card
+// a name and, in its onclick, the site it opens. The page repeats the cards
+// in a grid per tier further down; the sections come first and are read.
+export const parsePartners = (html: string): Partner[] => {
+  const partners: Partner[] = [];
+  for (const section of elements(html, 'section', 'partners-group')) {
+    const group = (attribute(section.open, 'class') ?? '')
+      .split(classSeparator)
+      .map((name) => groupClass.exec(name)?.groups?.['group'])
+      .find((name) => name !== undefined);
+    const tier = group === undefined ? undefined : partnerGroups[group];
+    if (tier === undefined) {
+      throw new UnrecognizedPageError(
+        `partners: unknown group ${group ?? '(none)'}`,
+      );
+    }
+    const cards = elements(section.inner, 'div', 'partner-card__inner');
+    const titles = elements(section.inner, 'h3', 'partner-card__title');
+    if (cards.length !== titles.length) {
+      throw new UnrecognizedPageError(`partners: ${group} cards without names`);
+    }
+    for (const [index, title] of titles.entries()) {
+      const name = textOf(title.inner);
+      const onclick = attribute(cards[index]?.open ?? '', 'onclick') ?? '';
+      if (name !== '') {
+        partners.push({
+          name,
+          tier,
+          website: opensSite.exec(onclick)?.groups?.['url'] ?? null,
+        });
+      }
+    }
+  }
+  if (partners.length === 0) {
+    throw new UnrecognizedPageError('partners: no partners');
+  }
+  return partners;
 };
 
 const kadarSchema = z.array(

@@ -54,7 +54,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `master_theses`,
 `bachelor_thesis_staff`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
-`discord_channels`,
+`partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions` and
 `anto_quotes`. Students are public only as council members, by name
 (their index numbers stay private); every other student, every Moodle user,
@@ -337,6 +337,16 @@ entries that link it. A page that still fails after three tries (the site
 answers bursts with 503) is left unchecked and never fails the import; one
 the last run listed stays listed until a run reads it.
 
+It also reads the partners page
+(`/za-nas/administracija-i-dokumenti/partnerstva/`) into `partners`: each
+partner company or institution with its `tier` (`supported_by`, `gold`,
+`silver`, `basic`, `startup`, `public_institution`, `ngo` or `industrial`,
+from the page's groups), the `website` its card opens (none for some) and
+`sort`, its place on the page. Every run replaces them, so a partner the
+page drops is dropped here; the logos (inline images on the page) are not
+kept. A partners page whose groups the parser does not know fails the run
+like any other page.
+
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of
 `{authors, title, publisher, year, required}`, each book once; every entry
@@ -355,8 +365,8 @@ email to the staff member and the next import links them. `deans_office` stays
 the place for terms and history (`faculty_body_members` holds the current
 state only, replaced on every run); the import only flags a current term that differs from the Dean's
 office page in the same list. `institutes`, `institute_members`,
-`faculty_centers`, `faculty_body_members` and `faculty_import_issues` are
-written only by the import (the database refuses other writes); `photo` and
+`faculty_centers`, `faculty_body_members`, `faculty_import_issues` and
+`partners` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
 columns, tables and Flows) before the image that contains the extension.

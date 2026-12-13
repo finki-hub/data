@@ -122,6 +122,7 @@ describe('studio metadata', () => {
       'institutes',
       'institute_members',
       'faculty_centers',
+      'partners',
       'faculty_import_issues',
     ]);
 

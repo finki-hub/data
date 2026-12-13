@@ -4,6 +4,7 @@ import type {
   InstituteLink,
   InstitutePage,
   KadarEntry,
+  Partner,
 } from './parse.js';
 
 import {
@@ -44,6 +45,7 @@ export type Pages = {
     readonly page: InstitutePage;
   }>;
   readonly kadar: readonly KadarEntry[];
+  readonly partners: readonly Partner[];
   // The photo address of each media id.
   readonly photos: ReadonlyMap<number, string>;
 };
@@ -72,6 +74,8 @@ export type Plan = {
     readonly institute: string;
     readonly staff: number;
   }>;
+  // The partners in page order (`sort` is the place on the page).
+  readonly partners: ReadonlyArray<Partner & { readonly sort: number }>;
   readonly profiles: ReadonlyArray<{
     readonly bio: null | string;
     readonly id: number;
@@ -331,6 +335,10 @@ export const buildPlan = (
     institutes,
     issues,
     members,
+    partners: pages.partners.map((partner, index) => ({
+      ...partner,
+      sort: index + 1,
+    })),
     profiles: profilesOf(pages, resolver),
   };
 };

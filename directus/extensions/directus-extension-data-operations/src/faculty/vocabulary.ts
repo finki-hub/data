@@ -13,6 +13,37 @@ export const councilPagePath = `${structurePath}nastavno-nauchen-sovet/`;
 export const institutesPagePath = `${structurePath}instituti-i-centri/instituti/`;
 export const centersPagePath = `${structurePath}instituti-i-centri/centri/`;
 
+// The partners page: every partner company and institution, grouped by the
+// tier of its memorandum.
+export const partnersPagePath =
+  '/za-nas/administracija-i-dokumenti/partnerstva/';
+
+// The tiers of the partners, in the page's order, each with the class
+// suffix the page gives its group (`partners-group-supported-by`).
+export const partnerTiers = [
+  'supported_by',
+  'gold',
+  'silver',
+  'basic',
+  'startup',
+  'public_institution',
+  'ngo',
+  'industrial',
+] as const;
+
+export type PartnerTier = (typeof partnerTiers)[number];
+
+export const partnerGroups: Readonly<Record<string, PartnerTier>> = {
+  basic: 'basic',
+  gold: 'gold',
+  governmental: 'public_institution',
+  'industry-collaborator': 'industrial',
+  ngo: 'ngo',
+  silver: 'silver',
+  startup: 'startup',
+  'supported-by': 'supported_by',
+};
+
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [
   'deans_office',

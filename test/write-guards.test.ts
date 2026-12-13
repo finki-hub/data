@@ -146,6 +146,7 @@ describe('write guards of the collection-role registry', () => {
         'institute_members',
         'faculty_centers',
         'faculty_import_issues',
+        'partners',
       ],
     });
     expect(openGuardSql('moodle_counted_lines')).toBe(

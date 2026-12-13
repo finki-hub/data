@@ -671,6 +671,7 @@ describe('import summaries', () => {
         institutes: 4,
         issues: 5,
         members: 6,
+        partners: 8,
         photos: 7,
         syllabi: { checked: 1, literature: 0, unchecked: 0 },
         unmatched: [unmatched],

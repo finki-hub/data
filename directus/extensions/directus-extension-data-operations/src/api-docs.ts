@@ -80,6 +80,8 @@ export const docsGroups: readonly DocsGroup[] = [
       faculty_centers: 'The faculty centers and their heads.',
       institute_members: 'The staff members of each institute.',
       institutes: 'The institutes of the faculty and their heads.',
+      partners:
+        "The faculty's partner companies and institutions, as its partners page lists them: name, tier (supported_by, gold, silver, basic, startup, public_institution, ngo, industrial), website and page order.",
       staff:
         'Staff members, visiting professors and external collaborators: title, position, office, email, profile links, photo, biography, and whether they are active and FINKI staff.',
       staff_openalex_profiles:
@@ -90,7 +92,7 @@ export const docsGroups: readonly DocsGroup[] = [
         'The students who have sat on the student council, by name only. Other students are not public.',
     },
     description:
-      'Staff, faculty management, institutes, centers and the student council.',
+      'Staff, faculty management, institutes, centers, partners and the student council.',
     example:
       '/items/staff?fields=name,title,position,email,cabinet,photo&search=Димитрова',
     name: 'People',
