@@ -253,11 +253,10 @@ export const parsePartners = (html: string): Partner[] => {
       .split(classSeparator)
       .map((name) => groupClass.exec(name)?.groups?.['group'])
       .find((name) => name !== undefined);
+    const groupName = group ?? '(none)';
     const tier = group === undefined ? undefined : partnerGroups[group];
     if (tier === undefined) {
-      throw new UnrecognizedPageError(
-        `partners: unknown group ${group ?? '(none)'}`,
-      );
+      throw new UnrecognizedPageError(`partners: unknown group ${groupName}`);
     }
     // Each card from its opening tag to the next card: its name and the
     // site its onclick opens come from the same card.
@@ -265,7 +264,9 @@ export const parsePartners = (html: string): Partner[] => {
       const open = card.slice(0, card.indexOf('>') + 1);
       const name = textOf(innerOf(card, 'h3', 'partner-card__title') ?? '');
       if (name === '') {
-        throw new UnrecognizedPageError(`partners: ${group} card without name`);
+        throw new UnrecognizedPageError(
+          `partners: ${groupName} card without name`,
+        );
       }
       const onclick = attribute(open, 'onclick') ?? '';
       partners.push({
