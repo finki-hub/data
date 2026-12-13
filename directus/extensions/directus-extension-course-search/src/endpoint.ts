@@ -29,8 +29,7 @@ import {
   studentsOnlyCondition,
   yearNames,
 } from './narrowing.js';
-
-const macedonianCollator = new Intl.Collator('mk');
+import { newestFirst } from './option-order.js';
 
 declare global {
   namespace Express {
@@ -294,9 +293,7 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
         match,
       );
       response.json({
-        data: [...courses].sort((left, right) =>
-          macedonianCollator.compare(left, right),
-        ),
+        data: newestFirst(courses),
       });
     } catch (error) {
       next(error);
