@@ -33,6 +33,15 @@ describe('the partners page', () => {
     ]);
   });
 
+  test('reads a card that has other classes too', () => {
+    const featured = partnersPage.replace(
+      'class="partner-card__inner"',
+      'class="partner-card__inner is-featured"',
+    );
+
+    expect(parsePartners(featured)).toEqual(parsePartners(partnersPage));
+  });
+
   test('reads the site of a card that quotes it with double quotes', () => {
     const quoted = partnersPage.replace(
       `window.open('https://a1.mk', '_blank')`,
@@ -58,5 +67,13 @@ describe('the partners page', () => {
     expect(() =>
       parsePartners(partnersPage.replace('>Валтек</h3>', '></h3>')),
     ).toThrow('partners: gold card without name');
+    expect(() =>
+      parsePartners(partnersPage.replaceAll('onclick=', 'data-open=')),
+    ).toThrow('partners: no card opens a site');
+    expect(() =>
+      parsePartners(
+        partnersPage.replaceAll('partner-card__inner', 'partner-tile'),
+      ),
+    ).toThrow('partners: supported-by has no cards');
   });
 });

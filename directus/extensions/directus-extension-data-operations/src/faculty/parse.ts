@@ -241,7 +241,9 @@ const classSeparator = /\s+/u;
 const groupClass = /^partners-group-(?<group>[\w-]+)$/u;
 const opensSite =
   /window\.open\(\s*(?<quote>['"])(?<url>https?:\/\/[^'"]+)\k<quote>/u;
-const cardStart = /(?=<div\s[^>]*class="partner-card__inner")/u;
+// A card's opening tag: partner-card__inner as one of its classes.
+const cardStart =
+  /(?=<div\s[^>]*class="(?:[^"]*\s)?partner-card__inner(?:\s[^"]*)?")/u;
 
 // The partners page: a section per tier (`partners-group-gold`), each card
 // a name and, in its onclick, the site it opens. The page repeats the cards
@@ -260,7 +262,11 @@ export const parsePartners = (html: string): Partner[] => {
     }
     // Each card from its opening tag to the next card: its name and the
     // site its onclick opens come from the same card.
-    for (const card of section.inner.split(cardStart).slice(1)) {
+    const cards = section.inner.split(cardStart).slice(1);
+    if (cards.length === 0) {
+      throw new UnrecognizedPageError(`partners: ${groupName} has no cards`);
+    }
+    for (const card of cards) {
       const open = card.slice(0, card.indexOf('>') + 1);
       const name = textOf(innerOf(card, 'h3', 'partner-card__title') ?? '');
       if (name === '') {
@@ -278,6 +284,11 @@ export const parsePartners = (html: string): Partner[] => {
   }
   if (partners.length === 0) {
     throw new UnrecognizedPageError('partners: no partners');
+  }
+  // Most cards open their partner's site: none at all means the links
+  // moved, and keeping the last partners beats dropping every website.
+  if (partners.every(({ website }) => website === null)) {
+    throw new UnrecognizedPageError('partners: no card opens a site');
   }
   return partners;
 };
