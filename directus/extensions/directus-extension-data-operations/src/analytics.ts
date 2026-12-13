@@ -42,6 +42,7 @@ export const countKeys = [
   'masters',
   'members',
   'memberships_removed',
+  'partners',
   'previous_rows',
   'retries',
   'rows',

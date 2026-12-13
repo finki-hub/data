@@ -18,6 +18,7 @@ export const facultyRunSummary = (summary: FacultyImportSummary) => ({
     institutes: summary.institutes,
     issues: summary.issues,
     members: summary.members,
+    partners: summary.partners,
     unmatched: summary.unmatched.length,
   } satisfies Counts,
 });

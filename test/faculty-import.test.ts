@@ -43,6 +43,7 @@ import {
   type Pages,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/plan.js';
 import {
+  clearPartnersSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -693,8 +694,9 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-4)).toBe(updateProfilesSql);
-    expect(sql.at(-3)).toBe(insertBodyMembersSql);
+    expect(sql.at(-5)).toBe(updateProfilesSql);
+    expect(sql.at(-4)).toBe(insertBodyMembersSql);
+    expect(sql.at(-3)).toBe(clearPartnersSql);
     expect(sql.at(-2)).toBe(insertPartnersSql);
     expect(sql.at(-1)).toBe(updateLiteratureSql);
 
@@ -724,6 +726,31 @@ describe('the faculty structure import', () => {
       requested.length - 1 - requested.filter((url) => url === 'pause').length,
     );
     expect(requested.filter((url) => url.includes('/kadar/'))).toHaveLength(3);
+  });
+
+  test('keeps the last partners and lists the page when the partners page changed shape', async () => {
+    const { database, transactions } = fakeDatabase();
+    const { feed } = answers({
+      [`${site}${partnersPagePath}`]: '<main>redesigned</main>',
+    });
+
+    const summary = await runFacultyImport(database, feed);
+    const [log = []] = transactions;
+    const sql = log.map((statement) => statement.sql);
+    const issues = log.find((statement) => statement.sql === insertIssuesSql);
+
+    expect(summary.partners).toBe(0);
+    expect(sql).not.toContain(clearPartnersSql);
+    expect(sql).not.toContain(insertPartnersSql);
+    expect(sql).toContain(insertInstitutesSql);
+    expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual({
+      body: 'Partners',
+      detail: 'partners: no partners',
+      email: null,
+      kind: 'partners_page',
+      name: 'Partners page',
+      profile: null,
+    });
   });
 
   test('keeps the previous data when a page changed shape: nothing is written', async () => {

@@ -29,6 +29,7 @@ import {
   type TermHolder,
 } from './plan.js';
 import {
+  clearPartnersSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -179,6 +180,26 @@ const spaced = (feed: FacultyFeed): FacultySource => {
   };
 };
 
+// The partners page, or why it could not be read: a partners page that
+// fails or changed shape keeps the last partners and is listed in Needs
+// attention, without failing the structure import.
+const readPartners = async (
+  source: FacultySource,
+  site: string,
+): Promise<Pages['partners']> => {
+  try {
+    return parsePartners(await source.text(`${site}${partnersPagePath}`));
+  } catch (error) {
+    if (
+      error instanceof UnrecognizedPageError ||
+      error instanceof FacultyImportError
+    ) {
+      return { failed: error.message };
+    }
+    throw error;
+  }
+};
+
 // Reads every page the import needs. Only addresses on the site are
 // fetched: a link of a page that leads elsewhere is a page the parsers do
 // not know.
@@ -205,9 +226,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     });
   }
   const centers = parseCenters(await source.text(`${site}${centersPagePath}`));
-  const partners = parsePartners(
-    await source.text(`${site}${partnersPagePath}`),
-  );
+  const partners = await readPartners(source, site);
 
   const kadar: ReturnType<typeof parseKadarList> = [];
   for (let page = 1; ; page++) {
@@ -387,6 +406,11 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   await run(client, insertIssuesSql, [json(plan.issues)]);
   await run(client, updateProfilesSql, [json(plan.profiles)]);
   await run(client, insertBodyMembersSql, [json(plan.bodyMembers)]);
+  if (plan.partners === null) {
+    return;
+  }
+
+  await run(client, clearPartnersSql);
   await run(client, insertPartnersSql, [json(plan.partners)]);
 };
 
@@ -442,7 +466,7 @@ export const runFacultyImport = async (
       institutes: plan.institutes.length,
       issues: plan.issues.length,
       members: plan.members.length,
-      partners: plan.partners.length,
+      partners: plan.partners?.length ?? 0,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
       syllabi: {
         checked: syllabi.checked,

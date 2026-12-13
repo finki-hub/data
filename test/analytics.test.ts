@@ -697,6 +697,7 @@ describe('import summaries', () => {
           institutes: 4,
           issues: 5,
           members: 6,
+          partners: 8,
           unmatched: 1,
         },
       },

@@ -195,6 +195,7 @@ export const facultyCollections: readonly ModelCollection[] = [
         labelledChoices(issueKinds, {
           deans_office: "Dean's office",
           missing_syllabus: 'Missing syllabus page',
+          partners_page: 'Partners page',
           unmatched_person: 'Unmatched person',
         }),
         { ...imported, label: 'Kind', nullable: false },

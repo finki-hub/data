@@ -48,6 +48,7 @@ export const partnerGroups: Readonly<Record<string, PartnerTier>> = {
 export const issueKinds = [
   'deans_office',
   'missing_syllabus',
+  'partners_page',
   'unmatched_person',
 ] as const;
 
@@ -66,6 +67,7 @@ export const bodyNames = {
   curricula: 'Curricula',
   dean: 'Management board',
   institutes: 'Institutes',
+  partners: 'Partners',
 } as const;
 
 export type BodyName = (typeof bodyNames)[keyof typeof bodyNames];

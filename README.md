@@ -344,8 +344,9 @@ partner company or institution with its `tier` (`supported_by`, `gold`,
 from the page's groups), the `website` its card opens (none for some) and
 `sort`, its place on the page. Every run replaces them, so a partner the
 page drops is dropped here; the logos (inline images on the page) are not
-kept. A partners page whose groups the parser does not know fails the run
-like any other page.
+kept. A partners page that cannot be read or whose groups the parser does
+not know does not fail the run: the partners stay as the last run left them
+and **Needs attention** lists the partners page.
 
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of

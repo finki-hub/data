@@ -33,6 +33,19 @@ describe('the partners page', () => {
     ]);
   });
 
+  test('reads the site of a card that quotes it with double quotes', () => {
+    const quoted = partnersPage.replace(
+      `window.open('https://a1.mk', '_blank')`,
+      'window.open(&quot;https://a1.mk&quot;, &quot;_blank&quot;)',
+    );
+
+    expect(parsePartners(quoted)[0]).toEqual({
+      name: 'A1',
+      tier: 'supported_by',
+      website: 'https://a1.mk',
+    });
+  });
+
   test('fails on a page whose structure it does not know', () => {
     expect(() => parsePartners('<main>no partners</main>')).toThrow(
       UnrecognizedPageError,
@@ -42,5 +55,8 @@ describe('the partners page', () => {
         partnersPage.replace('partners-group-gold', 'partners-group-platinum'),
       ),
     ).toThrow('partners: unknown group platinum');
+    expect(() =>
+      parsePartners(partnersPage.replace('>Валтек</h3>', '></h3>')),
+    ).toThrow('partners: gold card without name');
   });
 });

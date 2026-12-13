@@ -239,7 +239,9 @@ export const parseCenters = (html: string): Center[] => {
 
 const classSeparator = /\s+/u;
 const groupClass = /^partners-group-(?<group>[\w-]+)$/u;
-const opensSite = /window\.open\(\s*'(?<url>https?:\/\/[^']+)'/u;
+const opensSite =
+  /window\.open\(\s*(?<quote>['"])(?<url>https?:\/\/[^'"]+)\k<quote>/u;
+const cardStart = /(?=<div\s[^>]*class="partner-card__inner")/u;
 
 // The partners page: a section per tier (`partners-group-gold`), each card
 // a name and, in its onclick, the site it opens. The page repeats the cards
@@ -257,21 +259,20 @@ export const parsePartners = (html: string): Partner[] => {
         `partners: unknown group ${group ?? '(none)'}`,
       );
     }
-    const cards = elements(section.inner, 'div', 'partner-card__inner');
-    const titles = elements(section.inner, 'h3', 'partner-card__title');
-    if (cards.length !== titles.length) {
-      throw new UnrecognizedPageError(`partners: ${group} cards without names`);
-    }
-    for (const [index, title] of titles.entries()) {
-      const name = textOf(title.inner);
-      const onclick = attribute(cards[index]?.open ?? '', 'onclick') ?? '';
-      if (name !== '') {
-        partners.push({
-          name,
-          tier,
-          website: opensSite.exec(onclick)?.groups?.['url'] ?? null,
-        });
+    // Each card from its opening tag to the next card: its name and the
+    // site its onclick opens come from the same card.
+    for (const card of section.inner.split(cardStart).slice(1)) {
+      const open = card.slice(0, card.indexOf('>') + 1);
+      const name = textOf(innerOf(card, 'h3', 'partner-card__title') ?? '');
+      if (name === '') {
+        throw new UnrecognizedPageError(`partners: ${group} card without name`);
       }
+      const onclick = attribute(open, 'onclick') ?? '';
+      partners.push({
+        name,
+        tier,
+        website: opensSite.exec(onclick)?.groups?.['url'] ?? null,
+      });
     }
   }
   if (partners.length === 0) {

@@ -36,6 +36,7 @@ const staffPage = collectionPage('staff');
 const issueKindLabels = {
   deans_office: "Dean's office",
   missing_syllabus: 'No syllabus page',
+  partners_page: 'Partners page',
   unmatched_person: 'Unmatched',
 };
 const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
@@ -168,7 +169,9 @@ const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
         and the next import links them. A Dean's office difference is only
         flagged; Dean's Office stays as it is. A missing syllabus page is a
         curriculum entry whose syllabus link leads to a code the site does not
-        know: correct the entry's link (or its code) under Curriculum.
+        know: correct the entry's link (or its code) under Curriculum. A
+        partners page issue means the partners page could not be read or changed
+        shape: the partners stay as the last run left them.
       </p>
       <ul>
         <li

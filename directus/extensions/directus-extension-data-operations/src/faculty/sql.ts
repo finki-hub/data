@@ -43,8 +43,11 @@ export const clearStructureSql: readonly string[] = [
   'DELETE FROM "faculty_centers"',
   'DELETE FROM "faculty_import_issues"',
   'DELETE FROM "faculty_body_members"',
-  'DELETE FROM "partners"',
 ];
+
+// The partners, emptied before they are refilled, only when the partners
+// page was read.
+export const clearPartnersSql = 'DELETE FROM "partners"';
 
 // Binding: the institutes as JSON ({name, page, head}).
 export const insertInstitutesSql = `INSERT INTO "institutes" ("name", "page", "head", "imported_at")
