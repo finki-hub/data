@@ -13,6 +13,9 @@ describe('course picker order', () => {
     expect(labelYear('Microprocessor Systems Fall 2015')).toBe(2_015);
     expect(labelYear('Компјутерска графика 25-26')).toBe(2_025);
     expect(labelYear('EMT-21/22')).toBe(2_021);
+    expect(labelYear('Querying Microsoft SQL Server 2014 - 2017/2018/Z')).toBe(
+      2_017,
+    );
     expect(labelYear('ФИНКИ')).toBeNull();
     expect(labelYear('Алгоритми и податочни структури')).toBeNull();
   });
