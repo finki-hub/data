@@ -1017,6 +1017,27 @@
       "plural": "Master Thesis Staff",
       "singular": "Master Thesis Staff"
     },
+    "partners": {
+      "fields": {
+        "name": {
+          "label": "Name"
+        },
+        "tier": {
+          "label": "Tier"
+        },
+        "website": {
+          "label": "Website"
+        },
+        "sort": {
+          "label": "Page Order"
+        },
+        "imported_at": {
+          "label": "Imported"
+        }
+      },
+      "plural": "Partners",
+      "singular": "Partner"
+    },
     "room_aliases": {
       "fields": {
         "name": {

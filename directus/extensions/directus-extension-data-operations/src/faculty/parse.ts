@@ -10,7 +10,11 @@ import {
   UnrecognizedPageError,
 } from './html.js';
 import { normalizeEmail, type Person } from './match.js';
-import { defaultPhotoName } from './vocabulary.js';
+import {
+  defaultPhotoName,
+  partnerGroups,
+  type PartnerTier,
+} from './vocabulary.js';
 
 // What the import reads from the pages of finki.ukim.mk, and the rows it
 // derives. Pure: the HTML of a page in, plain values out. A page that does
@@ -54,6 +58,14 @@ export type KadarEntry = {
   readonly link: string;
   readonly media: null | number;
   readonly name: string;
+};
+
+// A partner of the partners page, in page order.
+export type Partner = {
+  readonly name: string;
+  readonly tier: PartnerTier;
+  // The site its card opens, when it opens one.
+  readonly website: null | string;
 };
 
 const instituteHead = /^Раководител на институт/iu;
@@ -223,6 +235,62 @@ export const parseCenters = (html: string): Center[] => {
     throw new UnrecognizedPageError('centers: no centers');
   }
   return centers;
+};
+
+const classSeparator = /\s+/u;
+const groupClass = /^partners-group-(?<group>[\w-]+)$/u;
+const opensSite =
+  /window\.open\(\s*(?<quote>['"])(?<url>https?:\/\/[^'"]+)\k<quote>/u;
+// A card's opening tag: partner-card__inner as one of its classes.
+const cardStart =
+  /(?=<div\s[^>]*class="(?:[^"]*\s)?partner-card__inner(?:\s[^"]*)?")/u;
+
+// The partners page: a section per tier (`partners-group-gold`), each card
+// a name and, in its onclick, the site it opens. The page repeats the cards
+// in a grid per tier further down; the sections come first and are read.
+export const parsePartners = (html: string): Partner[] => {
+  const partners: Partner[] = [];
+  for (const section of elements(html, 'section', 'partners-group')) {
+    const group = (attribute(section.open, 'class') ?? '')
+      .split(classSeparator)
+      .map((name) => groupClass.exec(name)?.groups?.['group'])
+      .find((name) => name !== undefined);
+    const groupName = group ?? '(none)';
+    const tier = group === undefined ? undefined : partnerGroups[group];
+    if (tier === undefined) {
+      throw new UnrecognizedPageError(`partners: unknown group ${groupName}`);
+    }
+    // Each card from its opening tag to the next card: its name and the
+    // site its onclick opens come from the same card.
+    const cards = section.inner.split(cardStart).slice(1);
+    if (cards.length === 0) {
+      throw new UnrecognizedPageError(`partners: ${groupName} has no cards`);
+    }
+    for (const card of cards) {
+      const open = card.slice(0, card.indexOf('>') + 1);
+      const name = textOf(innerOf(card, 'h3', 'partner-card__title') ?? '');
+      if (name === '') {
+        throw new UnrecognizedPageError(
+          `partners: ${groupName} card without name`,
+        );
+      }
+      const onclick = attribute(open, 'onclick') ?? '';
+      partners.push({
+        name,
+        tier,
+        website: opensSite.exec(onclick)?.groups?.['url'] ?? null,
+      });
+    }
+  }
+  if (partners.length === 0) {
+    throw new UnrecognizedPageError('partners: no partners');
+  }
+  // Most cards open their partner's site: none at all means the links
+  // moved, and keeping the last partners beats dropping every website.
+  if (partners.every(({ website }) => website === null)) {
+    throw new UnrecognizedPageError('partners: no card opens a site');
+  }
+  return partners;
 };
 
 const kadarSchema = z.array(

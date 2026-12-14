@@ -111,15 +111,15 @@ const thesisDerived = <const Collection extends string>(
     role: 'derived',
   }) as const;
 
-// A table of the faculty structure import, which opens all four with one
-// setting.
+// A table of the faculty structure import, which opens all of them with
+// one setting.
 const facultyDerived = <const Collection extends string>(
   collection: Collection,
 ) =>
   ({
     collection,
     guard: {
-      hint: 'Source: the structure pages of finki.ukim.mk, staff; rebuilt by: Data / Import faculty structure',
+      hint: 'Source: the structure and partners pages of finki.ukim.mk, staff; rebuilt by: Data / Import faculty structure',
       writer: 'faculty_writer',
       writtenBy: 'faculty structure import',
     },
@@ -245,6 +245,7 @@ const collectionRoles = [
   facultyDerived('institute_members'),
   facultyDerived('faculty_centers'),
   facultyDerived('faculty_import_issues'),
+  facultyDerived('partners'),
   {
     collection: 'moodle_import_rows',
     guard: {

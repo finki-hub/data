@@ -4,6 +4,7 @@ import type {
   InstituteLink,
   InstitutePage,
   KadarEntry,
+  Partner,
 } from './parse.js';
 
 import {
@@ -44,6 +45,9 @@ export type Pages = {
     readonly page: InstitutePage;
   }>;
   readonly kadar: readonly KadarEntry[];
+  // The partners, or why the partners page could not be read: then the
+  // partners stay as the last run left them.
+  readonly partners: readonly Partner[] | { readonly failed: string };
   // The photo address of each media id.
   readonly photos: ReadonlyMap<number, string>;
 };
@@ -72,6 +76,9 @@ export type Plan = {
     readonly institute: string;
     readonly staff: number;
   }>;
+  // The partners in page order (`sort` is the place on the page), or null
+  // to keep the ones the last run wrote.
+  readonly partners: null | ReadonlyArray<Partner & { readonly sort: number }>;
   readonly profiles: ReadonlyArray<{
     readonly bio: null | string;
     readonly id: number;
@@ -323,6 +330,17 @@ export const buildPlan = (
     return id === null || earlier ? [] : [{ body, position, sort, staff: id }];
   });
 
+  if ('failed' in pages.partners) {
+    issues.push({
+      body: bodyNames.partners,
+      detail: pages.partners.failed,
+      email: null,
+      kind: 'partners_page',
+      name: 'Partners page',
+      profile: null,
+    });
+  }
+
   flagTerm(pages, term, resolver);
 
   return {
@@ -331,6 +349,13 @@ export const buildPlan = (
     institutes,
     issues,
     members,
+    partners:
+      'failed' in pages.partners
+        ? null
+        : pages.partners.map((partner, index) => ({
+            ...partner,
+            sort: index + 1,
+          })),
     profiles: profilesOf(pages, resolver),
   };
 };

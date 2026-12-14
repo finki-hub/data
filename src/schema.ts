@@ -166,6 +166,7 @@ export type ModelCollectionKey =
   | 'moodle_left_uncounted'
   | 'moodle_pattern_mappings'
   | 'moodle_users'
+  | 'partners'
   | 'room_aliases'
   | 'rooms'
   | 'staff'

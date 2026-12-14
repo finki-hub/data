@@ -5,12 +5,14 @@ import {
   bodyNames,
   facultyBodies,
   issueKinds,
+  partnerTiers,
 } from '../../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
 import { staffTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
 // FINKI's internal structure: the institutes with their heads and members,
-// the centers with their heads, and the teaching and research council
+// the centers with their heads, the partner companies and institutions by
+// tier, and the teaching and research council
 // (a flag on staff, declared with staff in content-collections.ts). Data / Import faculty structure reads them from the
 // public pages of finki.ukim.mk every day and matches the people to staff
 // by their profile page, then email, then name. The photo and the biography
@@ -156,6 +158,35 @@ export const facultyCollections: readonly ModelCollection[] = [
     sort: 44,
   },
   {
+    collection: 'partners',
+    displayTemplate: '{{name}}',
+    fields: [
+      text('name', 'Name'),
+      enumField(
+        'tier',
+        labelledChoices(partnerTiers, {
+          basic: 'Partner (Basic)',
+          gold: 'Gold',
+          industrial: 'Industry collaborator',
+          ngo: 'NGO',
+          public_institution: 'Public institution',
+          silver: 'Silver',
+          startup: 'Startup',
+          supported_by: 'Supported by',
+        }),
+        { ...imported, label: 'Tier', nullable: false },
+      ),
+      text('website', 'Website'),
+      scalar('sort', 'integer', { ...imported, label: 'Page order' }),
+      importedAt(),
+    ],
+    hidden: false,
+    icon: 'handshake',
+    label: { plural: 'Partners', singular: 'Partner' },
+    singleton: false,
+    sort: 48,
+  },
+  {
     collection: 'faculty_import_issues',
     displayTemplate: '{{body}}: {{name}}',
     fields: [
@@ -164,6 +195,7 @@ export const facultyCollections: readonly ModelCollection[] = [
         labelledChoices(issueKinds, {
           deans_office: "Dean's office",
           missing_syllabus: 'Missing syllabus page',
+          partners_page: 'Partners page',
           unmatched_person: 'Unmatched person',
         }),
         { ...imported, label: 'Kind', nullable: false },

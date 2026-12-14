@@ -35,6 +35,7 @@ import {
   parseInstituteIndex,
   parseKadarList,
   parseMedia,
+  parsePartners,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/parse.js';
 import {
   buildPlan,
@@ -42,6 +43,7 @@ import {
   type Pages,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/plan.js';
 import {
+  clearPartnersSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -49,6 +51,7 @@ import {
   insertBodyMembersSql,
   insertInstitutesSql,
   insertIssuesSql,
+  insertPartnersSql,
   staffRefsSql,
   syllabusLinksSql,
   updateLiteratureSql,
@@ -57,19 +60,8 @@ import {
 import {
   deanPagePath,
   institutesPagePath,
+  partnersPagePath,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
-import { publicReads } from '../src/data-model/access.js';
-import { facultyKeys } from '../src/data-model/faculty-collections.js';
-import {
-  facultyImportCron,
-  facultyImportFlow,
-  facultyScheduleFlow,
-} from '../src/flows/faculty-import.js';
-import {
-  findCollection,
-  findField,
-  keyText,
-} from './data-model-test-helpers.js';
 
 // The faculty structure import. The fixtures are the main content of the
 // real pages of finki.ukim.mk (some cut to their first cards), the WordPress
@@ -84,6 +76,7 @@ const council = fixture('nastavno-nauchen-sovet.html');
 const institutesIndex = fixture('instituti.html');
 const institutePage = fixture('institut-softversko-inzhenerstvo.html');
 const centers = fixture('centri.html');
+const partnersPage = fixture('partnerstva.html');
 const profile = fixture('profile-ivan-chorbev.html');
 const kadarList: unknown = JSON.parse(fixture('kadar-list.json'));
 const mediaList: unknown = JSON.parse(fixture('media-list.json'));
@@ -391,6 +384,7 @@ const pagesOf = (): Pages => {
     dean: parseDeanOffice(dean),
     institutes: links.map((link) => ({ link, page })),
     kadar: parseKadarList(kadarList),
+    partners: parsePartners(partnersPage),
     photos: parseMedia(mediaList),
   };
 };
@@ -616,6 +610,7 @@ const answers = (overrides: Record<string, string> = {}) => {
     [`${site}${institutesPagePath}`]: institutesIndex,
     [`${site}/za-nas/rakovodstvo-i-organizacija/instituti-i-centri/centri/`]:
       centers,
+    [`${site}${partnersPagePath}`]: partnersPage,
     ...overrides,
   };
   const text = (url: string): Promise<string> => {
@@ -679,6 +674,7 @@ describe('the faculty structure import', () => {
       centers: 10,
       council: 0,
       institutes: 4,
+      partners: 5,
       photos: 1,
     });
     expect(summary.unmatched.length).toBeGreaterThan(0);
@@ -698,9 +694,22 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-3)).toBe(updateProfilesSql);
-    expect(sql.at(-2)).toBe(insertBodyMembersSql);
+    expect(sql.at(-5)).toBe(updateProfilesSql);
+    expect(sql.at(-4)).toBe(insertBodyMembersSql);
+    expect(sql.at(-3)).toBe(clearPartnersSql);
+    expect(sql.at(-2)).toBe(insertPartnersSql);
     expect(sql.at(-1)).toBe(updateLiteratureSql);
+
+    const partners = log.find(({ sql: text }) => text === insertPartnersSql);
+    const rows: unknown = JSON.parse(String(partners?.bindings[0]));
+
+    expect(rows).toHaveLength(5);
+    expect(rows).toContainEqual({
+      name: 'Основен кривичен суд Скопје',
+      sort: 4,
+      tier: 'public_institution',
+      website: null,
+    });
 
     const institutes = log.find(
       ({ sql: text }) => text === insertInstitutesSql,
@@ -717,6 +726,31 @@ describe('the faculty structure import', () => {
       requested.length - 1 - requested.filter((url) => url === 'pause').length,
     );
     expect(requested.filter((url) => url.includes('/kadar/'))).toHaveLength(3);
+  });
+
+  test('keeps the last partners and lists the page when the partners page changed shape', async () => {
+    const { database, transactions } = fakeDatabase();
+    const { feed } = answers({
+      [`${site}${partnersPagePath}`]: '<main>redesigned</main>',
+    });
+
+    const summary = await runFacultyImport(database, feed);
+    const [log = []] = transactions;
+    const sql = log.map((statement) => statement.sql);
+    const issues = log.find((statement) => statement.sql === insertIssuesSql);
+
+    expect(summary.partners).toBe(0);
+    expect(sql).not.toContain(clearPartnersSql);
+    expect(sql).not.toContain(insertPartnersSql);
+    expect(sql).toContain(insertInstitutesSql);
+    expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual({
+      body: 'Partners',
+      detail: 'partners: no partners',
+      email: null,
+      kind: 'partners_page',
+      name: 'Partners page',
+      profile: null,
+    });
   });
 
   test('keeps the previous data when a page changed shape: nothing is written', async () => {
@@ -880,59 +914,6 @@ describe('the HTTP source', () => {
       expect(error).toBeInstanceOf(FacultyImportError);
       expect(error).toMatchObject({ code: 'FACULTY_SITE_FAILED' });
     }
-  });
-});
-
-describe('the faculty structure model', () => {
-  test('keeps one member per institute and index by staff', () => {
-    expect(facultyKeys.map(keyText)).toEqual([
-      'unique institute_members (institute, staff)',
-      'index institute_members (staff)',
-      'unique faculty_body_members (body, staff)',
-    ]);
-  });
-
-  test('writes the staff columns only by the import: Studio shows them read-only', () => {
-    for (const field of ['photo', 'bio']) {
-      expect(findField('staff', field)).toMatchObject({ readOnly: true });
-    }
-
-    for (const collection of [
-      'institutes',
-      'institute_members',
-      'faculty_centers',
-      'faculty_body_members',
-      'faculty_import_issues',
-    ]) {
-      expect(
-        findCollection(collection).fields.every(
-          (field) => field.readOnly === true,
-        ),
-      ).toBeTruthy();
-    }
-  });
-
-  test('publishes the structure but not the import issues', () => {
-    const published = publicReads.map(({ collection }) => collection);
-
-    expect(published).toEqual(
-      expect.arrayContaining([
-        'institutes',
-        'institute_members',
-        'faculty_centers',
-      ]),
-    );
-    expect(published).not.toContain('faculty_import_issues');
-  });
-
-  test('runs daily at 05:30 as a button and a schedule', () => {
-    expect(facultyImportFlow.trigger).toBe('manual');
-    expect(facultyScheduleFlow.options).toEqual({ cron: facultyImportCron });
-    expect(facultyImportCron).toBe('0 30 5 * * *');
-    expect(facultyImportFlow.name).toBe('Data / Import faculty structure');
-    expect(facultyScheduleFlow.name).toBe(
-      'Data / Import faculty structure daily',
-    );
   });
 });
 

@@ -79,6 +79,7 @@ export const folders: readonly Folder[] = [
       'institutes',
       'institute_members',
       'faculty_centers',
+      'partners',
       'student_council',
       'students',
     ],
