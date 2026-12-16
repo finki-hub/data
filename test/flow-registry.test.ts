@@ -38,6 +38,9 @@ const installedFlowIds = [
   // The faculty structure import family: its button and its daily schedule.
   '2001',
   '2002',
+  // The exam schedule import family: its button and its daily schedule.
+  '2101',
+  '2102',
   // Retiring publication (2026-11-14) removed the publication (1404,
   // 1405) and publish (1502, 1501) families.
   // Batch 1, step 17: the rule seeding family of Task 16 (1602, 1601) is
@@ -291,7 +294,7 @@ describe('the Flow family registry', () => {
   });
 
   // Process pending is the one schedule that triggers children; the daily
-  // timetable, thesis and faculty structure imports trigger none and may run
+  // timetable, thesis, faculty structure and exam schedule imports trigger none and may run
   // before it.
   test('installs every triggered child before its parent and the schedule last', () => {
     const order = flowTemplates().map(({ id }) => id);
@@ -306,7 +309,7 @@ describe('the Flow family registry', () => {
     );
 
     expect(late).toEqual([]);
-    expect(schedules).toHaveLength(4);
+    expect(schedules).toHaveLength(5);
     expect(parents).toHaveLength(1);
     expect(flowTemplates().at(-1)).toBe(parents[0]);
     expect(flowFamilies.at(-1)?.code).toBe(flowFamilyCodes.automation);

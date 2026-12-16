@@ -810,6 +810,28 @@
       "plural": "Doctoral Dissertations",
       "singular": "Doctoral Dissertation"
     },
+    "exam_courses": {
+      "fields": {
+        "exam": {
+          "label": "Exam",
+          "related": {
+            "collection": "exams",
+            "label": "Exam",
+            "many": false
+          }
+        },
+        "course": {
+          "label": "Course",
+          "related": {
+            "collection": "courses",
+            "label": "Course",
+            "many": false
+          }
+        }
+      },
+      "plural": "Exam Courses",
+      "singular": "Exam Course"
+    },
     "exam_sessions": {
       "fields": {
         "name": {
@@ -823,10 +845,81 @@
             "label": "Directus Files",
             "many": false
           }
+        },
+        "exams": {
+          "label": "Exams",
+          "related": {
+            "collection": "exams",
+            "label": "Exams",
+            "many": true
+          }
         }
       },
       "plural": "Exam Sessions",
       "singular": "Exam Session"
+    },
+    "exams": {
+      "fields": {
+        "session": {
+          "label": "Exam Session",
+          "related": {
+            "collection": "exam_sessions",
+            "label": "Exam Session",
+            "many": false
+          }
+        },
+        "title": {
+          "label": "Title",
+          "note": "As the schedule names the exam."
+        },
+        "subject": {
+          "label": "Subject",
+          "note": "The title without its notes in parentheses; matched to courses."
+        },
+        "course": {
+          "label": "Course",
+          "note": "Empty when the subject stands for no course or for several.",
+          "related": {
+            "collection": "courses",
+            "label": "Course",
+            "many": false
+          }
+        },
+        "date": {
+          "label": "Date",
+          "note": "YYYY-MM-DD; empty for an exam by arrangement."
+        },
+        "starts": {
+          "label": "Starts"
+        },
+        "ends": {
+          "label": "Ends"
+        },
+        "rooms": {
+          "label": "Rooms",
+          "note": "As the schedule heads them, joined with commas."
+        },
+        "by_arrangement": {
+          "label": "By Arrangement",
+          "note": "Listed under \"По договор\": no day, time or room."
+        },
+        "course_match": {
+          "label": "Course Match"
+        },
+        "imported_at": {
+          "label": "Imported"
+        },
+        "courses": {
+          "label": "Courses",
+          "related": {
+            "collection": "exam_courses",
+            "label": "Exam Courses",
+            "many": true
+          }
+        }
+      },
+      "plural": "Exams",
+      "singular": "Exam"
     },
     "faculty_body_members": {
       "fields": {

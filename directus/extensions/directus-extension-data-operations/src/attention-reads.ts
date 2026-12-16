@@ -26,6 +26,10 @@ export const lookalikesFromYear = 2_018;
 // an old thesis of a former or outside committee member is not.
 export const thesisNamesYearsBack = 1;
 
+// How many days back an exam session counts as recent: a semester, so the
+// names of the coming and the last session are noticed.
+export const examSessionDays = 180;
+
 // The Latin letters that look like a Cyrillic one, and those Cyrillic
 // letters: a Moodle name typed with a Latin K or T ("Компјутерски
 // Kомпоненти", "Менаџмент на ИКT") still looks like its course. Both sides
@@ -118,8 +122,10 @@ ORDER BY l.year DESC, l.label
 LIMIT ?`;
 
 // The subjects, teachers and rooms of the recent timetables (the ones
-// courses.json reads) that match no course, staff member or room, each
-// with its first lesson or slot. Bindings: the list limit.
+// courses.json reads) that match no course, staff member or room, and the
+// exam names of the recent exam sessions (one with an exam in the last
+// examSessionDays days) that match no course, each with its first lesson,
+// slot or exam. Bindings: examSessionDays, the list limit.
 const unmatchedSql = `SELECT kind, name, collection, MIN(id) AS id, COUNT(*) OVER () AS total
 FROM (
   SELECT 'subject' AS kind, l.subject AS name, 'timetable_lessons' AS collection, l.id
@@ -133,6 +139,11 @@ FROM (
   SELECT 'room', s.classroom, 'timetable_slots', s.id
   FROM timetable_slots s JOIN timetables t ON t.id = s.timetable
   WHERE t.recent AND s.room_match = 'unmatched'
+  UNION ALL
+  SELECT 'exam', x.subject, 'exams', x.id
+  FROM exams x
+  WHERE x.course_match = 'unmatched'
+    AND x.session IN (SELECT session FROM exams GROUP BY session HAVING max(date)::date >= CURRENT_DATE - ?::integer)
 ) names
 WHERE name IS NOT NULL
 GROUP BY kind, name, collection
@@ -189,7 +200,7 @@ const gapRow = z.object({
 const unmatchedRow = z.object({
   collection: z.string(),
   id,
-  kind: z.enum(['room', 'subject', 'teacher']),
+  kind: z.enum(['exam', 'room', 'subject', 'teacher']),
   name: z.string(),
   total,
 });
@@ -229,7 +240,7 @@ export const readAttention = async (
     await sql.raw(gapSql, [lookalikesFromYear, limit]),
   ).rows;
   const unmatched = resultRows(unmatchedRow).parse(
-    await sql.raw(unmatchedSql, [limit]),
+    await sql.raw(unmatchedSql, [examSessionDays, limit]),
   ).rows;
   const faculty = resultRows(facultyRow).parse(
     await sql.raw(facultySql, [limit]),

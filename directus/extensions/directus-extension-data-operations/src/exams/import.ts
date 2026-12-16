@@ -1,0 +1,136 @@
+import { z } from 'zod';
+
+import type { SqlClient, SqlDatabase } from '../coordination/sql-port.js';
+
+import { affected, json, openGuard, run } from '../coordination/sql-run.js';
+import { type ExamRow, parseSchedule } from './parse.js';
+import {
+  clearExamCoursesSql,
+  clearExamsSql,
+  examLockSql,
+  insertExamCoursesSql,
+  insertExamsSql,
+  matchExamsSql,
+  sessionFilesSql,
+  unmatchedExamsSql,
+} from './sql.js';
+import { readXlsx } from './xlsx.js';
+
+// The exam schedule import: reads the Excel file of every exam session,
+// replaces the stored exams with the ones the files schedule and matches
+// them to courses, all in one transaction. A session with a PDF has no
+// exams; one whose Excel file cannot be read keeps its last exams and is
+// reported.
+
+// The bytes of a Directus file.
+export type ExamFileSource = (file: string) => Promise<Uint8Array>;
+
+export type ExamImportSummary = {
+  readonly exams: number;
+  // Sessions whose Excel file could not be read, with why.
+  readonly failed: readonly string[];
+  // Sessions with an Excel file that gave exams.
+  readonly sessions: number;
+  readonly unmatched: number;
+};
+
+const excelType =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const sessionRows = z.array(
+  z.object({
+    file: z.string(),
+    filename_download: z.string().nullable(),
+    name: z.string(),
+    session: z.coerce.number().int(),
+    type: z.string().nullable(),
+  }),
+);
+
+const unmatchedRow = z.object({ subjects: z.coerce.number().int() });
+
+// An Excel workbook by its type, or by its name when the type is missing.
+export const isExcel = (
+  type: null | string,
+  filename: null | string,
+): boolean =>
+  type === excelType ||
+  (type === null && (filename ?? '').toLowerCase().endsWith('.xlsx'));
+
+// Rebuilds exam_courses and the exams' course columns from the stored
+// exams, the courses and course_aliases, and answers how many subjects
+// match nothing. The caller's transaction must not have opened another
+// writer's guard.
+export const rebuildExamCourses = async (
+  client: SqlClient,
+): Promise<number> => {
+  await run(client, examLockSql);
+  await openGuard(client, 'exams');
+  await run(client, clearExamCoursesSql);
+  await run(client, insertExamCoursesSql);
+  await run(client, matchExamsSql);
+  const { rows } = await run(client, unmatchedExamsSql);
+  return unmatchedRow.parse(rows[0]).subjects;
+};
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+type SessionExams = {
+  readonly failed: readonly string[];
+  readonly failedSessions: readonly number[];
+  readonly rows: ReadonlyArray<ExamRow & { readonly session: number }>;
+  readonly sessions: number;
+};
+
+const readSessions = async (
+  sessions: z.infer<typeof sessionRows>,
+  source: ExamFileSource,
+): Promise<SessionExams> => {
+  const failed: string[] = [];
+  const failedSessions: number[] = [];
+  const rows: Array<ExamRow & { readonly session: number }> = [];
+  let read = 0;
+  for (const session of sessions) {
+    if (!isExcel(session.type, session.filename_download)) {
+      continue;
+    }
+    try {
+      const { exams } = parseSchedule(readXlsx(await source(session.file)));
+      if (exams.length === 0) {
+        throw new Error('no exams found');
+      }
+      rows.push(
+        ...exams.map((exam) => ({ ...exam, session: session.session })),
+      );
+      read += 1;
+    } catch (error) {
+      failed.push(`${session.name}: ${messageOf(error)}`);
+      failedSessions.push(session.session);
+    }
+  }
+  return { failed, failedSessions, rows, sessions: read };
+};
+
+export const runExamImport = async (
+  database: SqlDatabase,
+  source: ExamFileSource,
+): Promise<ExamImportSummary> => {
+  const stored = await run(database, sessionFilesSql);
+  const sessions = sessionRows.parse(stored.rows);
+  const read = await readSessions(sessions, source);
+  return database.transaction(async (client) => {
+    await run(client, examLockSql);
+    await openGuard(client, 'exams');
+    await run(client, clearExamCoursesSql);
+    await run(client, clearExamsSql, [json(read.failedSessions.map(String))]);
+    const exams = await affected(client, insertExamsSql, [json(read.rows)]);
+    const unmatched = await rebuildExamCourses(client);
+    return {
+      exams,
+      failed: read.failed,
+      sessions: read.sessions,
+      unmatched,
+    };
+  });
+};

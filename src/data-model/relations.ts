@@ -7,6 +7,7 @@ import type {
 } from '../schema.js';
 
 import { dataModelCollections } from './collections.js';
+import { examKeys } from './exam-collections.js';
 import { facultyKeys } from './faculty-collections.js';
 import { degreeProgramKeys } from './generation-collections.js';
 import { mappingKeys } from './mapping-collections.js';
@@ -245,6 +246,7 @@ export const compositeKeys: readonly CompositeKey[] = [
     name: 'course_enrollments_course_academic_year_unique',
   },
   ...teachingKeys,
+  ...examKeys,
   ...thesisKeys,
   ...facultyKeys,
   ...degreeProgramKeys,

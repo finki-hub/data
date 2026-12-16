@@ -99,8 +99,12 @@ export const docsGroups: readonly DocsGroup[] = [
   },
   {
     collections: {
+      exam_courses:
+        'The courses an exam is for: one, or each part of a joint exam.',
       exam_sessions:
         'Exam sessions and colloquiums of each academic year, with their schedule files.',
+      exams:
+        'The exams of the sessions with an Excel schedule: date, start, end, rooms, whether held by arrangement, and the course it matches.',
       room_aliases: 'Other spellings of room names used by the timetables.',
       rooms: 'Rooms: type, location, floor and capacity.',
       timetable_lessons:
@@ -111,7 +115,7 @@ export const docsGroups: readonly DocsGroup[] = [
         'The classes of the main timetables: day, time, teachers, groups and room.',
       timetables: 'The imported timetables of each semester.',
     },
-    description: 'Timetables, rooms and exam sessions.',
+    description: 'Timetables, rooms, exam sessions and their exams.',
     example:
       '/items/rooms?fields=name,type,location,capacity&filter[capacity][_gte]=100',
     name: 'Timetables & Rooms',

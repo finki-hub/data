@@ -14,6 +14,7 @@ const collectionPattern = /^[a-z][a-z0-9_]{0,62}$/u;
 
 export type Job =
   | 'enrollment_counts'
+  | 'exam_import'
   | 'faculty_import'
   | 'history_index'
   | 'process_pending'
@@ -34,6 +35,8 @@ export const countKeys = [
   'centers',
   'committee',
   'counted',
+  'exams',
+  'failed',
   'fetched',
   'installed',
   'institutes',
@@ -46,6 +49,7 @@ export const countKeys = [
   'previous_rows',
   'retries',
   'rows',
+  'sessions',
   'teaching',
   'timetables',
   'timetables_changed',

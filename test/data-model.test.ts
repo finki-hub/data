@@ -14,6 +14,7 @@ import {
   dataModelCollectionKeys,
   dataModelCollections,
 } from '../src/data-model/collections.js';
+import { examKeys } from '../src/data-model/exam-collections.js';
 import { facultyKeys } from '../src/data-model/faculty-collections.js';
 import {
   enumMaxLength,
@@ -93,8 +94,8 @@ const derivedCollection = (collection: string): boolean =>
 
 describe('target collections', () => {
   test('declares every collection exactly once, the imported content first', () => {
-    expect(dataModelCollectionKeys).toHaveLength(55);
-    expect(new Set(dataModelCollectionKeys).size).toBe(55);
+    expect(dataModelCollectionKeys).toHaveLength(57);
+    expect(new Set(dataModelCollectionKeys).size).toBe(57);
     expect(dataModelCollectionKeys.slice(0, 10)).toEqual([
       'courses',
       'staff',
@@ -317,6 +318,8 @@ describe('domain keys', () => {
       'unique course_enrollments (course, academic_year)',
       // The teaching keys: timetable-import.test.ts.
       ...teachingKeys.map(keyText),
+      // The exam keys: exam-import.test.ts.
+      ...examKeys.map(keyText),
       // The thesis keys: thesis-import.test.ts.
       ...thesisKeys.map(keyText),
       // The faculty structure keys: faculty-import.test.ts.
@@ -688,6 +691,10 @@ describe('relations and aliases', () => {
       'staff.slots',
       'timetable_slots.courses',
       'courses.slot_links',
+      'exam_sessions.exams',
+      'courses.exams',
+      'exams.courses',
+      'courses.exam_links',
       'bachelor_theses.committee',
       'staff.bachelor_theses',
       'master_theses.committee',
@@ -717,6 +724,8 @@ describe('relations and aliases', () => {
       'slots',
       'slot_links',
       'accreditation_staff',
+      'exams',
+      'exam_links',
     ]);
     expect(aliasesFor('moodle_users').map(({ alias }) => alias.field)).toEqual([
       'history_memberships',

@@ -1,5 +1,6 @@
 import type { DirectusRequest } from '../directus-request.js';
 
+import { examImportFlows } from './exam-import.js';
 import { facultyImportFlows } from './faculty-import.js';
 import {
   type FlowFamilyCode,
@@ -62,6 +63,11 @@ export const flowFamilies: readonly FlowFamily[] = [
     code: flowFamilyCodes.faculty,
     name: 'Faculty structure import',
     templates: facultyImportFlows,
+  },
+  {
+    code: flowFamilyCodes.exams,
+    name: 'Exam schedule import',
+    templates: examImportFlows,
   },
   {
     code: flowFamilyCodes.automation,

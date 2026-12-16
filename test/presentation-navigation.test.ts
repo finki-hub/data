@@ -145,6 +145,8 @@ describe('navigation', () => {
         'timetable_slot_courses',
         'rooms',
         'exam_sessions',
+        'exams',
+        'exam_courses',
       ],
     });
   });

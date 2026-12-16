@@ -1,0 +1,381 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+
+import type {
+  SqlBinding,
+  SqlClient,
+  SqlDatabase,
+} from '../directus/extensions/directus-extension-data-operations/src/coordination/sql-port.js';
+
+import { openGuardSql } from '../directus/extensions/directus-extension-data-operations/src/coordination/write-guards.js';
+import {
+  examCourseInputs,
+  examSources,
+  registerExamRebuild,
+} from '../directus/extensions/directus-extension-data-operations/src/exam-rebuild.js';
+import {
+  isExcel,
+  runExamImport,
+} from '../directus/extensions/directus-extension-data-operations/src/exams/import.js';
+import { parseSchedule } from '../directus/extensions/directus-extension-data-operations/src/exams/parse.js';
+import {
+  clearExamCoursesSql,
+  clearExamsSql,
+  examLockSql,
+  insertExamCoursesSql,
+  insertExamsSql,
+  matchExamsSql,
+  sessionFilesSql,
+  unmatchedExamsSql,
+} from '../directus/extensions/directus-extension-data-operations/src/exams/sql.js';
+import {
+  cellKey,
+  type CellValue,
+  type MergedRange,
+  parseReference,
+  readXlsx,
+  type Sheet,
+  XlsxError,
+} from '../directus/extensions/directus-extension-data-operations/src/exams/xlsx.js';
+import { examKeys } from '../src/data-model/exam-collections.js';
+import {
+  examImportCron,
+  examImportFlow,
+  examScheduleFlow,
+} from '../src/flows/exam-import.js';
+import { keyText } from './data-model-test-helpers.js';
+
+// The schedule of the first winter colloquiums of 2026/2027, as FINKI
+// published it: eight days and the by-arrangement list.
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed file of this repository
+const fixture = readFileSync(
+  new URL('fixtures/exams/zimski-kol-1-2026-2027.xlsx', import.meta.url),
+);
+
+const excel =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+type Statement = { readonly bindings: SqlBinding[]; readonly sql: string };
+
+// A sheet of the given cells ("B3" → value) and merged ranges ("B3:C4").
+const sheetOf = (
+  name: string,
+  values: Readonly<Record<string, CellValue>>,
+  merged: readonly string[] = [],
+): Sheet => {
+  const cells = new Map(
+    Object.entries(values).map(([reference, value]) => {
+      const { column, row } = parseReference(reference);
+      return [cellKey(row, column), value] as const;
+    }),
+  );
+  const merges = merged.map((range): MergedRange => {
+    const [from = '', to = ''] = range.split(':', 2);
+    const start = parseReference(from);
+    const end = parseReference(to);
+    return {
+      bottom: end.row,
+      left: start.column,
+      right: end.column,
+      top: start.row,
+    };
+  });
+  return { cells, merges, name };
+};
+
+// Half-hour rows from 08:00, as Excel stores times: fractions of a day.
+const times = (from: number, count: number): Record<string, number> =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `A${String(from + index)}`,
+      (8 * 60 + index * 30) / 1_440,
+    ]),
+  );
+
+const sessions = [
+  {
+    file: 'file-pdf',
+    filename_download: 'leten.pdf',
+    name: 'PDF',
+    session: 1,
+    type: 'application/pdf',
+  },
+  {
+    file: 'file-good',
+    filename_download: 'kol.xlsx',
+    name: 'Good',
+    session: 2,
+    type: excel,
+  },
+  {
+    file: 'file-broken',
+    filename_download: 'broken.xlsx',
+    name: 'Broken',
+    session: 3,
+    type: excel,
+  },
+];
+
+// A database that records every statement and lists `sessions`.
+const fakeDatabase = () => {
+  const transactions: Statement[][] = [];
+  const client = (log: Statement[]): SqlClient => ({
+    raw: (sql, bindings = []) => {
+      log.push({ bindings, sql });
+      if (sql === sessionFilesSql) {
+        return Promise.resolve({ rows: sessions });
+      }
+      if (sql === unmatchedExamsSql) {
+        return Promise.resolve({ rows: [{ subjects: '3' }] });
+      }
+      return Promise.resolve({ rowCount: 7, rows: [] });
+    },
+  });
+  const database: SqlDatabase = {
+    ...client([]),
+    transaction: async (work) => {
+      const log: Statement[] = [];
+      transactions.push(log);
+      return work(client(log));
+    },
+  };
+  return { database, transactions };
+};
+
+// Every item event the rebuild hook listens to, event by event.
+const rebuildEvents = ['create', 'update', 'delete'].flatMap((event) =>
+  [...examSources, ...examCourseInputs].map(
+    (collection) => `${collection}.items.${event}`,
+  ),
+);
+
+const source = (file: string): Promise<Uint8Array> =>
+  file === 'file-good'
+    ? Promise.resolve(fixture)
+    : Promise.resolve(new Uint8Array([1, 2, 3]));
+
+describe('the Excel reader', () => {
+  test('reads the sheets in workbook order with their cells and merges', () => {
+    const sheets = readXlsx(fixture);
+
+    expect(sheets.map(({ name }) => name)).toEqual([
+      '14.11.2026',
+      '16.11.2026',
+      '17.11.2026',
+      '18.11.2026',
+      '19.11.2026',
+      '20.11.2026',
+      '21.11.2026',
+      '28.11.2026',
+      'По договор',
+    ]);
+
+    const [first] = sheets;
+
+    expect(first?.cells.get(cellKey(1, 1))).toBe('14.11.2026 (Сабота)');
+    expect(first?.cells.get(cellKey(2, 2))).toBe('лаб. 2');
+    expect(first?.cells.get(cellKey(3, 1))).toBeCloseTo(8 / 24);
+    expect(first?.merges).toContainEqual({
+      bottom: 18,
+      left: 2,
+      right: 13,
+      top: 3,
+    });
+  });
+
+  test('refuses what is not a workbook', () => {
+    expect(() => readXlsx(new Uint8Array(40))).toThrow(XlsxError);
+    expect(() => parseReference('B')).toThrow(XlsxError);
+    expect(parseReference('AB12')).toEqual({ column: 28, row: 12 });
+  });
+});
+
+describe('the schedule parser', () => {
+  test('reads every exam of the published schedule', () => {
+    const { exams, skipped } = parseSchedule(readXlsx(fixture));
+
+    expect(skipped).toEqual([]);
+    expect(exams).toHaveLength(74);
+    expect(exams.filter(({ by_arrangement }) => by_arrangement)).toHaveLength(
+      29,
+    );
+    expect(exams[0]).toEqual({
+      by_arrangement: false,
+      date: '2026-11-14',
+      ends: '16:00',
+      rooms:
+        'лаб. 2, лаб. 3, лаб. 12, лаб. 13, лаб. 138, лаб. 215, лаб. 200a, 200ц',
+      starts: '08:00',
+      subject: 'Структурно програмирање',
+      title: 'Структурно програмирање',
+    });
+    expect(
+      exams.find(({ title }) => title.startsWith('Математика 1')),
+    ).toMatchObject({
+      date: '2026-11-17',
+      ends: '19:30',
+      starts: '16:30',
+      subject: 'Математика 1 / Калкулус',
+      title: 'Математика 1 / Калкулус (223, 224, 225, 310, АМФ МФ)',
+    });
+    expect(exams.at(-1)).toEqual({
+      by_arrangement: true,
+      date: null,
+      ends: null,
+      rooms: null,
+      starts: null,
+      subject: 'Основи на теоријата на информации',
+      title: 'Основи на теоријата на информации',
+    });
+  });
+
+  test('joins the blocks of one exam and reads merged room headings', () => {
+    const { exams } = parseSchedule([
+      sheetOf(
+        'Понеделник',
+        {
+          A1: '16.11.2026 (Понеделник)',
+          B2: 'лаб. 138',
+          C2: 'лаб. 215',
+          E2: '117',
+          ...times(3, 6),
+          B3: 'Шаблони за дизајн',
+          E3: 'Шаблони за дизајн',
+          B8: 'Физика',
+          C8: '.',
+          E4: 'з',
+          Y4: '1 година',
+        },
+        ['B3:C5', 'E3:E5', 'C2:D2'],
+      ),
+    ]);
+
+    expect(exams).toEqual([
+      {
+        by_arrangement: false,
+        date: '2026-11-16',
+        ends: '09:30',
+        rooms: 'лаб. 138, лаб. 215, 117',
+        starts: '08:00',
+        subject: 'Шаблони за дизајн',
+        title: 'Шаблони за дизајн',
+      },
+      {
+        by_arrangement: false,
+        date: '2026-11-16',
+        ends: '11:00',
+        rooms: 'лаб. 138',
+        starts: '10:30',
+        subject: 'Физика',
+        title: 'Физика',
+      },
+    ]);
+  });
+
+  test('reads written times and skips a sheet that is neither a day nor a list', () => {
+    const { exams, skipped } = parseSchedule([
+      sheetOf('Легенда', { A1: 'Боите', B2: '1 година' }),
+      sheetOf('5.2.2027', {
+        B1: 'Б1',
+        A2: '09:00',
+        A3: '09:30:00',
+        B2: 'Бази на податоци',
+      }),
+      sheetOf('7.2.2027', { B1: 'Б1', B2: 'Без времиња' }),
+    ]);
+
+    expect(skipped).toEqual(['Легенда', '7.2.2027']);
+    expect(exams).toEqual([
+      {
+        by_arrangement: false,
+        date: '2027-02-05',
+        ends: '09:30',
+        rooms: 'Б1',
+        starts: '09:00',
+        subject: 'Бази на податоци',
+        title: 'Бази на податоци',
+      },
+    ]);
+  });
+});
+
+describe('the exam schedule import', () => {
+  test('reads the Excel sessions, keeps a broken one and rebuilds the matches', async () => {
+    const { database, transactions } = fakeDatabase();
+    const summary = await runExamImport(database, source);
+
+    expect(summary).toEqual({
+      exams: 7,
+      failed: ['Broken: not a zip archive'],
+      sessions: 1,
+      unmatched: 3,
+    });
+
+    const [log = []] = transactions;
+
+    expect(log.map(({ sql }) => sql)).toEqual([
+      examLockSql,
+      openGuardSql('exams'),
+      clearExamCoursesSql,
+      clearExamsSql,
+      insertExamsSql,
+      examLockSql,
+      openGuardSql('exams'),
+      clearExamCoursesSql,
+      insertExamCoursesSql,
+      matchExamsSql,
+      unmatchedExamsSql,
+    ]);
+    expect(log[3]?.bindings).toEqual(['["3"]']);
+
+    const rows = z
+      .array(z.object({ session: z.number(), subject: z.string() }))
+      .parse(JSON.parse(z.string().parse(log[4]?.bindings[0])));
+
+    expect(rows).toHaveLength(74);
+    expect(new Set(rows.map(({ session }) => session))).toEqual(new Set([2]));
+  });
+
+  test('takes a workbook by its type, or by its name without one', () => {
+    expect(isExcel(excel, 'x.pdf')).toBeTruthy();
+    expect(isExcel(null, 'Распоред.XLSX')).toBeTruthy();
+    expect(isExcel('application/pdf', 'x.xlsx')).toBe(false);
+    expect(isExcel(null, null)).toBe(false);
+  });
+
+  test('imports again after a session or file changes, rematches after a course edit', () => {
+    const events: string[] = [];
+
+    registerExamRebuild(
+      (event) => {
+        events.push(event);
+      },
+      {
+        database: fakeDatabase().database,
+        files: source,
+        log: { error: vi.fn<() => void>() },
+      },
+    );
+
+    expect(events).toEqual([...rebuildEvents, 'files.update']);
+  });
+});
+
+describe('the exam import Flows and keys', () => {
+  test('runs the import from the dashboard and every day', () => {
+    expect(examImportFlow.name).toBe('Data / Import exam schedules');
+    expect(examImportFlow.trigger).toBe('manual');
+    expect(examScheduleFlow.trigger).toBe('schedule');
+    expect(examScheduleFlow.options).toMatchObject({ cron: examImportCron });
+  });
+
+  test('keys the exams and their courses', () => {
+    expect(examKeys.map(keyText)).toEqual([
+      'index exams (session)',
+      'index exams (course)',
+      'unique exam_courses (exam, course)',
+      'index exam_courses (course)',
+    ]);
+  });
+});

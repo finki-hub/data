@@ -432,6 +432,8 @@ describe('field presentation', () => {
       'accreditation_staff',
       'slots',
       'slot_links',
+      'exams',
+      'exam_links',
     ]);
     expect(choicesOf('courses', 'status')).toEqual([
       { text: 'Active', value: 'active' },
