@@ -248,26 +248,43 @@ const flagTerm = (
 };
 
 // The photo and biography of every profile that stands for a staff
-// member; the first profile of a member wins.
+// member; the first profile of a member wins. FINKI sets one featured
+// image on several unrelated profiles, and nothing says whose it is, so a
+// media id shared by more than one member is no photo for any of them.
 const profilesOf = (
   { bios, kadar, photos }: Pages,
   { learned, match }: Resolver,
 ): Plan['profiles'] => {
-  const profiles = new Map<number, Plan['profiles'][number]>();
+  const profiles = new Map<
+    number,
+    { entry: Pages['kadar'][number]; id: number }
+  >();
+  const owners = new Map<number, Set<number>>();
   for (const entry of kadar) {
     const link = normalizeProfile(entry.link);
     const id =
       (link === null ? undefined : learned.get(link)) ??
       match({ email: null, name: entry.name, profile: entry.link })?.staff;
-    if (id !== undefined && !profiles.has(id)) {
-      profiles.set(id, {
-        bio: bios.get(entry.id) ?? null,
-        id,
-        photo: entry.media === null ? null : (photos.get(entry.media) ?? null),
-      });
+    if (id === undefined || profiles.has(id)) {
+      continue;
+    }
+
+    profiles.set(id, { entry, id });
+    if (entry.media !== null) {
+      owners.set(entry.media, (owners.get(entry.media) ?? new Set()).add(id));
     }
   }
-  return profiles.values().toArray();
+  return profiles
+    .values()
+    .map(({ entry, id }) => ({
+      bio: bios.get(entry.id) ?? null,
+      id,
+      photo:
+        entry.media === null || (owners.get(entry.media)?.size ?? 0) > 1
+          ? null
+          : (photos.get(entry.media) ?? null),
+    }))
+    .toArray();
 };
 
 export const buildPlan = (

@@ -539,6 +539,24 @@ describe('the faculty structure plan', () => {
     expect(defaulted).toEqual({ bio: null, id: 7, photo: null });
   });
 
+  test('drops a photo that several staff members share', () => {
+    const kadar = [
+      { name: 'Славе Темков', slug: 'slave-temkov' },
+      { name: 'Иван Чорбев', slug: 'd-r-ivan-chorbev' },
+    ].map(({ name, slug }, index) => ({
+      id: index + 1,
+      link: `https://finki.ukim.mk/kadar/${slug}/`,
+      media: 21_657,
+      name,
+    }));
+
+    expect(
+      buildPlan({ ...pagesOf(), kadar }, staff, []).profiles.map(
+        ({ photo }) => photo,
+      ),
+    ).toEqual([null, null]);
+  });
+
   test('lets a profile link matched on one page match the staff member for the profile list', () => {
     const entry = {
       id: 1,
