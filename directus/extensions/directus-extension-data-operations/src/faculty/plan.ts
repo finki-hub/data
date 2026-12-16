@@ -259,19 +259,22 @@ const profilesOf = (
     number,
     { entry: Pages['kadar'][number]; id: number }
   >();
-  const owners = new Map<number, Set<number>>();
+  // Unmatched profiles count as owners too, keyed by their own page.
+  const owners = new Map<number, Set<string>>();
   for (const entry of kadar) {
     const link = normalizeProfile(entry.link);
     const id =
       (link === null ? undefined : learned.get(link)) ??
       match({ email: null, name: entry.name, profile: entry.link })?.staff;
-    if (id === undefined || profiles.has(id)) {
-      continue;
-    }
-
-    profiles.set(id, { entry, id });
     if (entry.media !== null) {
-      owners.set(entry.media, (owners.get(entry.media) ?? new Set()).add(id));
+      const owner = id === undefined ? `page:${entry.id}` : `staff:${id}`;
+      owners.set(
+        entry.media,
+        (owners.get(entry.media) ?? new Set()).add(owner),
+      );
+    }
+    if (id !== undefined && !profiles.has(id)) {
+      profiles.set(id, { entry, id });
     }
   }
   return profiles
