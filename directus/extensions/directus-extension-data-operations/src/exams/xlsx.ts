@@ -183,12 +183,15 @@ const valuePattern = /<v>(?<value>[\s\S]*?)<\/v>/u;
 const mergePattern = /<mergeCell\s+ref="(?<from>[A-Z]+\d+):(?<to>[A-Z]+\d+)"/gu;
 
 // A cell's text: its shared, inline or written string, or its number as
-// written.
+// written. An error ("#N/A") is no text.
 const cellText = (
   type: string | undefined,
   body: string,
   strings: readonly string[],
 ): string | undefined => {
+  if (type === 'e') {
+    return undefined;
+  }
   if (type === 'inlineStr') {
     return stringText(body);
   }

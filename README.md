@@ -319,10 +319,11 @@ with the date), the rooms across the row above the first time, a half-hour
 per row down column A and every exam as a block over its rooms and times;
 a sheet named "По договор" lists the exams held by arrangement. A session
 with a PDF schedule has no exams, and a sheet that is neither a day nor that
-list is skipped. Saving an exam session runs the import too, so an
-uploaded schedule shows up at once; **Data / Import exam schedules** on the
-dashboard runs it by hand. A session whose Excel file cannot be read keeps
-its last exams and the import answers why.
+list is skipped. Saving an exam session, or replacing its file, runs the
+import too, so an uploaded schedule shows up at once; **Data / Import exam
+schedules** on the dashboard runs it by hand. A session whose Excel file
+cannot be read keeps its last exams while the others are imported, and the
+run fails naming it.
 
 Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),

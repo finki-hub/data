@@ -15,6 +15,12 @@ FROM "exam_sessions" e
 JOIN "directus_files" f ON f."id" = e."file"
 ORDER BY e."id"`;
 
+// Binding: the keys of updated files, as JSON. A row when an exam session
+// links one of them.
+export const examFileUsedSql = `SELECT 1 FROM "exam_sessions"
+WHERE "file"::text IN (SELECT json_array_elements_text(?::json))
+LIMIT 1`;
+
 export const clearExamCoursesSql = 'DELETE FROM "exam_courses"';
 
 // Binding: the sessions whose file could not be read, as JSON: their

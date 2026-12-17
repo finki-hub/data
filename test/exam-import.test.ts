@@ -10,8 +10,13 @@ import type {
 
 import { openGuardSql } from '../directus/extensions/directus-extension-data-operations/src/coordination/write-guards.js';
 import {
+  checkedExamImport,
+  examRunSummary,
+} from '../directus/extensions/directus-extension-data-operations/src/exam-import.js';
+import {
   examCourseInputs,
   examSources,
+  linksExamFile,
   registerExamRebuild,
 } from '../directus/extensions/directus-extension-data-operations/src/exam-rebuild.js';
 import {
@@ -22,6 +27,7 @@ import { parseSchedule } from '../directus/extensions/directus-extension-data-op
 import {
   clearExamCoursesSql,
   clearExamsSql,
+  examFileUsedSql,
   examLockSql,
   insertExamCoursesSql,
   insertExamsSql,
@@ -155,7 +161,60 @@ const source = (file: string): Promise<Uint8Array> =>
     ? Promise.resolve(fixture)
     : Promise.resolve(new Uint8Array([1, 2, 3]));
 
+// A stored (uncompressed) zip archive of the given parts.
+const zipOf = (parts: Readonly<Record<string, string>>): Buffer => {
+  const locals: Buffer[] = [];
+  const directory: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(parts)) {
+    const nameBytes = Buffer.from(name);
+    const data = Buffer.from(text);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04_03_4b_50, 0);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02_01_4b_50, 0);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(nameBytes.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(local, nameBytes, data);
+    directory.push(entry, nameBytes);
+    offset += local.length + nameBytes.length + data.length;
+  }
+  const central = Buffer.concat(directory);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06_05_4b_50, 0);
+  end.writeUInt16LE(directory.length / 2, 8);
+  end.writeUInt16LE(directory.length / 2, 10);
+  end.writeUInt32LE(central.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, central, end]);
+};
+
 describe('the Excel reader', () => {
+  test('leaves out the cells that show an error', () => {
+    const [sheet] = readXlsx(
+      zipOf({
+        'xl/_rels/workbook.xml.rels':
+          '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        'xl/workbook.xml':
+          '<workbook><sheets><sheet name="5.2.2027" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        'xl/worksheets/sheet1.xml':
+          '<worksheet><sheetData><row r="1"><c r="A1" t="e"><v>#N/A</v></c><c r="B1" t="inlineStr"><is><t>Б1</t></is></c><c r="C1"><v>0.375</v></c></row></sheetData></worksheet>',
+      }),
+    );
+
+    expect(sheet?.cells).toEqual(
+      new Map<string, CellValue>([
+        [cellKey(1, 2), 'Б1'],
+        [cellKey(1, 3), 0.375],
+      ]),
+    );
+  });
+
   test('reads the sheets in workbook order with their cells and merges', () => {
     const sheets = readXlsx(fixture);
 
@@ -359,6 +418,48 @@ describe('the exam schedule import', () => {
     );
 
     expect(events).toEqual([...rebuildEvents, 'files.update']);
+  });
+
+  test('imports again only after the file of an exam session changes', async () => {
+    const statements: Statement[] = [];
+    const database: SqlDatabase = {
+      raw: (sql, bindings = []) => {
+        statements.push({ bindings, sql });
+        const linked =
+          sql === examFileUsedSql && bindings[0] === '["file-good"]';
+        return Promise.resolve({ rows: linked ? [{}] : [] });
+      },
+      transaction: () => Promise.reject(new Error('no transaction expected')),
+    };
+
+    await expect(linksExamFile(database, ['file-good'])).resolves.toBeTruthy();
+    await expect(linksExamFile(database, ['avatar'])).resolves.toBe(false);
+    await expect(linksExamFile(database, [])).resolves.toBe(false);
+    expect(statements.map(({ bindings }) => bindings)).toEqual([
+      ['["file-good"]'],
+      ['["avatar"]'],
+    ]);
+  });
+});
+
+describe('the exam import operation', () => {
+  const summary = { exams: 7, failed: [], sessions: 1, unmatched: 3 };
+
+  test('passes a run that read every session', () => {
+    expect(checkedExamImport(summary)).toBe(summary);
+    expect(examRunSummary(summary).outcome).toBe('success');
+  });
+
+  test('fails a run with a session it could not read, naming it', () => {
+    const broken = { ...summary, failed: ['Broken: not a zip archive'] };
+
+    expect(() => checkedExamImport(broken)).toThrow(
+      'Could not read the exam schedule of Broken: not a zip archive',
+    );
+    expect(examRunSummary(broken)).toEqual({
+      counts: { exams: 7, failed: 1, sessions: 1, unmatched: 3 },
+      outcome: 'failed',
+    });
   });
 });
 
