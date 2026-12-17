@@ -55,7 +55,8 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `bachelor_thesis_staff`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
-`discord_channel_courses`, `student_council`, `exam_sessions` and
+`discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
+`exam_courses` and
 `anto_quotes`. Students are public only as council members, by name
 (their index numbers stay private); every other student, every Moodle user,
 the operations bookkeeping and `faculty_import_issues` stay private. The theses name their students, as the
@@ -154,7 +155,8 @@ course. The main collections:
   collaborators: only FINKI staff are marked inactive when they leave.
 - **Exam sessions and Anto quotes** (`exam_sessions`, `anto_quotes`): what
   the bots publish beside the course data. A session's schedule is
-  uploaded on its form; the file lands in the R2 storage location.
+  uploaded on its form; the file lands in the R2 storage location. An
+  Excel schedule is also read into **Exams** (below).
 - **Moodle users** (`moodle_users`): the scraper's snapshot, replaced as a
   whole (below).
 - **Derived** (`moodle_course_entries`, `moodle_history_memberships`,
@@ -306,6 +308,30 @@ exactly as the timetables' teachers are, so **Staff Names**
 member or an alias rebuilds them. The import answers the names still
 unmatched, most frequent first. All four tables are written only by the
 import and its rebuild.
+
+## Exam schedules
+
+**Data / Import exam schedules daily** (05:15) reads the Excel file of every
+exam session into `exams`: one row per exam with its date, start and end,
+the rooms as the schedule heads them, and whether it is held by
+arrangement. FINKI's schedules put one day on each sheet (named or headed
+with the date), the rooms across the row above the first time, a half-hour
+per row down column A and every exam as a block over its rooms and times;
+a sheet named "По договор" lists the exams held by arrangement. A session
+with a PDF schedule has no exams, and a sheet that is neither a day nor that
+list is skipped. Saving an exam session, or replacing its file, runs the
+import too, so an uploaded schedule shows up at once; **Data / Import exam
+schedules** on the dashboard runs it by hand. A session whose Excel file
+cannot be read keeps its last exams while the others are imported, and the
+run fails naming it.
+
+Each exam's name is matched to courses as the timetables' subjects are (by
+name, English name, curriculum entry name, and through **Course Names**),
+its notes in parentheses left out; a joint exam "A / B" is linked to each
+part in `exam_courses`, and `exams.course` is set when there is exactly
+one. An edit of a course or an alias rebuilds the matches, and the names of
+the recent sessions that match nothing are listed in **Needs attention**.
+Both tables are written only by the import and its rebuild.
 
 ## Faculty structure
 

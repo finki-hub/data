@@ -1,0 +1,298 @@
+import {
+  cellKey,
+  type CellValue,
+  type MergedRange,
+  type Sheet,
+} from './xlsx.js';
+
+// Reads FINKI's exam schedule workbooks: one sheet per day, named or
+// headed with its date ("14.11.2026 (Сабота)"), the rooms across the row
+// above the first time, a half-hour per row down column A, and every exam
+// a block over its rooms and times, merged or a single cell. A sheet
+// named "По договор" lists the exams held by arrangement, one per cell.
+
+export type ExamRow = {
+  readonly by_arrangement: boolean;
+  // YYYY-MM-DD; null for an exam by arrangement.
+  readonly date: null | string;
+  // HH:MM; null for an exam by arrangement.
+  readonly ends: null | string;
+  // The rooms as the schedule heads them, joined with ", ".
+  readonly rooms: null | string;
+  readonly starts: null | string;
+  // The title without its parenthesised notes: what the courses are
+  // matched by.
+  readonly subject: string;
+  // The block's text with its whitespace collapsed.
+  readonly title: string;
+};
+
+export type ParsedSchedule = {
+  readonly exams: readonly ExamRow[];
+  // Sheets that are neither a day nor the by-arrangement list.
+  readonly skipped: readonly string[];
+};
+
+const whitespace = /(?<!\s)\s+/gu;
+const notes = /(?<!\s)\s*\([^()]*\)/gu;
+const letters = /\p{Letter}.*\p{Letter}/u;
+const datePattern = /(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{4})/u;
+const clockPattern = /^(?<hours>\d{1,2}):(?<minutes>\d{2})(?::\d{2})?$/u;
+const arrangementPattern = /договор/iu;
+
+const clean = (value: CellValue): string =>
+  String(value).replaceAll(whitespace, ' ').trim();
+
+// A text names an exam when it holds at least two letters: the schedule
+// fills unused cells with "." and stray marks.
+const namesExam = (text: string): boolean => letters.test(text);
+
+const pad = (value: number): string => String(value).padStart(2, '0');
+
+// A time cell as minutes after midnight: Excel's fraction of a day (with
+// or without a date before it) or a written "08:00".
+const minutesOf = (value: CellValue | undefined): null | number => {
+  if (typeof value === 'number') {
+    const fraction = value - Math.floor(value);
+    return value >= 0 && fraction > 0 ? Math.round(fraction * 1_440) : null;
+  }
+  if (typeof value === 'string') {
+    const groups = clockPattern.exec(value.trim())?.groups;
+    if (groups !== undefined) {
+      return Number(groups['hours']) * 60 + Number(groups['minutes']);
+    }
+  }
+  return null;
+};
+
+const clock = (minutes: number): string =>
+  `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+// The day a sheet schedules, from its name or else its first cell.
+const dayOf = (sheet: Sheet): null | string => {
+  const groups = (
+    datePattern.exec(sheet.name) ??
+    datePattern.exec(String(sheet.cells.get(cellKey(1, 1)) ?? ''))
+  )?.groups;
+  if (groups === undefined) {
+    return null;
+  }
+  const day = Number(groups['day']);
+  const month = Number(groups['month']);
+  const year = Number(groups['year']);
+  return month < 1 || month > 12 || day < 1 || day > 31
+    ? null
+    : `${String(year)}-${pad(month)}-${pad(day)}`;
+};
+
+const rowsOf = (sheet: Sheet): number[] =>
+  new Set(
+    sheet.cells.keys().map((key) => Number(key.slice(0, key.indexOf(':')))),
+  )
+    .values()
+    .toArray();
+
+// The merged range a cell is in, if any.
+const rangeAt = (
+  merges: readonly MergedRange[],
+  row: number,
+  column: number,
+): MergedRange | undefined =>
+  merges.find(
+    (range) =>
+      row >= range.top &&
+      row <= range.bottom &&
+      column >= range.left &&
+      column <= range.right,
+  );
+
+type Grid = {
+  readonly header: number;
+  // The room heading each column, a merged heading over all its columns.
+  readonly rooms: ReadonlyMap<number, string>;
+  readonly step: number;
+  readonly times: ReadonlyMap<number, number>;
+};
+
+const gridOf = (sheet: Sheet): Grid | null => {
+  const times = new Map(
+    rowsOf(sheet).flatMap((row) => {
+      const minutes = minutesOf(sheet.cells.get(cellKey(row, 1)));
+      return minutes === null ? [] : [[row, minutes] as const];
+    }),
+  );
+  const rows = times
+    .keys()
+    .toArray()
+    .toSorted((left, right) => left - right);
+  const [first, second] = rows;
+  if (first === undefined || second === undefined) {
+    return null;
+  }
+  const steps = rows
+    .slice(1)
+    .map(
+      (row, index) =>
+        (times.get(row) ?? 0) - (times.get(rows[index] ?? 0) ?? 0),
+    )
+    .filter((gap) => gap > 0);
+  const step = steps.length === 0 ? 30 : Math.min(...steps);
+  const header = first - 1;
+  const rooms = new Map<number, string>();
+  for (const [key, value] of sheet.cells) {
+    const [row, column] = key.split(':').map(Number);
+    if (row !== header || column === undefined || column < 2) {
+      continue;
+    }
+    const range = rangeAt(sheet.merges, row, column);
+    const label = clean(value);
+    if (label === '') {
+      continue;
+    }
+    for (
+      let spanned = range?.left ?? column;
+      spanned <= (range?.right ?? column);
+      spanned += 1
+    ) {
+      rooms.set(spanned, label);
+    }
+  }
+  return rooms.size === 0 ? null : { header, rooms, step, times };
+};
+
+type Block = {
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+  readonly text: string;
+  readonly top: number;
+};
+
+// Every block of the grid: each merged range and each lone cell whose top
+// row is a time and that names an exam.
+const blocksOf = (sheet: Sheet, grid: Grid): Block[] => {
+  const merged = sheet.merges.flatMap((range) => {
+    const value = sheet.cells.get(cellKey(range.top, range.left));
+    return value === undefined ? [] : [{ ...range, text: clean(value) }];
+  });
+  const lone = sheet.cells
+    .entries()
+    .flatMap(([key, value]) => {
+      const [row = 0, column = 0] = key.split(':').map(Number);
+      return rangeAt(sheet.merges, row, column) === undefined
+        ? [
+            {
+              bottom: row,
+              left: column,
+              right: column,
+              text: clean(value),
+              top: row,
+            },
+          ]
+        : [];
+    })
+    .toArray();
+  return [...merged, ...lone].filter(
+    (block) =>
+      block.left >= 2 && grid.times.has(block.top) && namesExam(block.text),
+  );
+};
+
+const examOf = (block: Block, grid: Grid, date: string): ExamRow | null => {
+  const rooms: string[] = [];
+  for (let column = block.left; column <= block.right; column += 1) {
+    const room = grid.rooms.get(column);
+    if (room !== undefined && !rooms.includes(room)) {
+      rooms.push(room);
+    }
+  }
+  const starts = grid.times.get(block.top);
+  if (rooms.length === 0 || starts === undefined) {
+    return null;
+  }
+  const ends =
+    grid.times.get(block.bottom + 1) ??
+    (grid.times.get(block.bottom) ?? starts) + grid.step;
+  return {
+    by_arrangement: false,
+    date,
+    ends: clock(ends),
+    rooms: rooms.join(', '),
+    starts: clock(starts),
+    subject: block.text.replaceAll(notes, '').trim(),
+    title: block.text,
+  };
+};
+
+// One exam per title and time of a day: blocks of the same exam in rooms
+// apart are joined, their rooms in order.
+const joined = (exams: readonly ExamRow[]): ExamRow[] => {
+  const byKey = new Map<string, ExamRow>();
+  for (const exam of exams) {
+    const key = [exam.date, exam.starts, exam.ends, exam.title].join('|');
+    const known = byKey.get(key);
+    if (known === undefined) {
+      byKey.set(key, exam);
+      continue;
+    }
+    const rooms = (known.rooms ?? '').split(', ');
+    const added = (exam.rooms ?? '').split(', ');
+    for (const room of added) {
+      if (!rooms.includes(room)) {
+        rooms.push(room);
+      }
+    }
+    byKey.set(key, { ...known, rooms: rooms.join(', ') });
+  }
+  return byKey.values().toArray();
+};
+
+const byTime = (left: ExamRow, right: ExamRow): number =>
+  (left.starts ?? '').localeCompare(right.starts ?? '') ||
+  left.title.localeCompare(right.title);
+
+const daySheet = (sheet: Sheet, date: string): ExamRow[] | null => {
+  const grid = gridOf(sheet);
+  if (grid === null) {
+    return null;
+  }
+  const exams = blocksOf(sheet, grid).flatMap((block) => {
+    const exam = examOf(block, grid, date);
+    return exam === null ? [] : [exam];
+  });
+  return joined(exams).toSorted(byTime);
+};
+
+const arrangementSheet = (sheet: Sheet): ExamRow[] => {
+  const titles = new Set(sheet.cells.values().map(clean).filter(namesExam))
+    .values()
+    .toArray();
+  return titles.map((title) => ({
+    by_arrangement: true,
+    date: null,
+    ends: null,
+    rooms: null,
+    starts: null,
+    subject: title.replaceAll(notes, '').trim(),
+    title,
+  }));
+};
+
+export const parseSchedule = (sheets: readonly Sheet[]): ParsedSchedule => {
+  const exams: ExamRow[] = [];
+  const skipped: string[] = [];
+  for (const sheet of sheets) {
+    if (arrangementPattern.test(sheet.name)) {
+      exams.push(...arrangementSheet(sheet));
+      continue;
+    }
+    const date = dayOf(sheet);
+    const rows = date === null ? null : daySheet(sheet, date);
+    if (rows === null) {
+      skipped.push(sheet.name);
+      continue;
+    }
+    exams.push(...rows);
+  }
+  return { exams, skipped };
+};

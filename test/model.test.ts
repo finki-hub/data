@@ -114,6 +114,8 @@ describe('studio metadata', () => {
       'timetable_slots',
       'timetable_slot_staff',
       'timetable_slot_courses',
+      'exams',
+      'exam_courses',
       'bachelor_theses',
       'bachelor_thesis_staff',
       'master_theses',

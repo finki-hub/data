@@ -126,6 +126,18 @@ const facultyDerived = <const Collection extends string>(
     role: 'derived',
   }) as const;
 
+// A table of the exam schedule import, which opens both with one setting.
+const examDerived = <const Collection extends string>(collection: Collection) =>
+  ({
+    collection,
+    guard: {
+      hint: 'Source: the Excel files of exam_sessions, courses, course_aliases; rebuilt by: Data / Import exam schedules',
+      writer: 'exam_writer',
+      writtenBy: 'exam schedule import',
+    },
+    role: 'derived',
+  }) as const;
+
 // Sources in the order their triggers are installed, then the others.
 const collectionRoles = [
   // Every course is counted in every academic year.
@@ -246,6 +258,10 @@ const collectionRoles = [
   facultyDerived('faculty_centers'),
   facultyDerived('faculty_import_issues'),
   facultyDerived('partners'),
+  // The exam schedule import writes both; an edit of an exam session, a
+  // course or an alias runs it again (exam-rebuild.ts).
+  examDerived('exams'),
+  examDerived('exam_courses'),
   {
     collection: 'moodle_import_rows',
     guard: {

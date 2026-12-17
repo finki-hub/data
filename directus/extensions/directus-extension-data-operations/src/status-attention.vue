@@ -13,7 +13,7 @@ import {
 
 // What is not linked up yet: Moodle courses named like a course that
 // nothing counts (and older ones that would fill a year their course counts
-// nobody in), timetable and recent thesis names that match nothing, faculty
+// nobody in), timetable, exam and recent thesis names that match nothing, faculty
 // structure people that match no staff member, daily imports that stopped,
 // and failed calculations. Each list links to its rows and to where the fix
 // goes.
@@ -39,7 +39,12 @@ const issueKindLabels = {
   partners_page: 'Partners page',
   unmatched_person: 'Unmatched',
 };
-const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
+const kindLabels = {
+  exam: 'Exam',
+  room: 'Room',
+  subject: 'Subject',
+  teacher: 'Teacher',
+};
 </script>
 
 <template>
@@ -91,10 +96,12 @@ const kindLabels = { room: 'Room', subject: 'Subject', teacher: 'Teacher' };
       class="group"
       data-check="unmatched"
     >
-      <h4>Unmatched timetable names ({{ attention.unmatched.count }})</h4>
+      <h4>
+        Unmatched timetable and exam names ({{ attention.unmatched.count }})
+      </h4>
       <p class="note">
-        They are left out of Timetable Teaching and courses.json. Add the name
-        under
+        They are left out of Timetable Teaching and courses.json, and an exam so
+        named has no course. Add the name under
         <router-link :to="fixes.subject.link">{{
           fixes.subject.label
         }}</router-link>,

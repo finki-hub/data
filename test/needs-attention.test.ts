@@ -6,6 +6,7 @@ import type { StatusView } from '../directus/extensions/directus-extension-data-
 
 import {
   attentionListLimit,
+  examSessionDays,
   foldSql,
   homoglyphsCyrillic,
   homoglyphsLatin,
@@ -175,7 +176,7 @@ describe('Needs attention', () => {
     expect(calls.map(({ bindings }) => bindings)).toEqual([
       [lookalikesFromYear, attentionListLimit],
       [lookalikesFromYear, attentionListLimit],
-      [attentionListLimit],
+      [examSessionDays, attentionListLimit],
       [attentionListLimit],
       [thesisNamesYearsBack, attentionListLimit],
       [staleAfterHours, staleAfterHours, staleAfterHours],

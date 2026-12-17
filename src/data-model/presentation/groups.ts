@@ -33,6 +33,8 @@ export const fieldGroups: readonly FieldGroup[] = [
       'accreditation_staff',
       'slots',
       'slot_links',
+      'exams',
+      'exam_links',
     ],
     sort: 3,
     start: 'open',

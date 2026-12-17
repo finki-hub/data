@@ -89,7 +89,7 @@ const attentionView = z.object({
     count,
     items: z.array(
       z.object({
-        kind: z.enum(['room', 'subject', 'teacher']),
+        kind: z.enum(['exam', 'room', 'subject', 'teacher']),
         link: text,
         name: text,
       }),
