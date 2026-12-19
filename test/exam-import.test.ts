@@ -332,6 +332,35 @@ describe('the schedule parser', () => {
     ]);
   });
 
+  test('leaves out reservations and headings, and the dots a name begins with', () => {
+    const { exams } = parseSchedule([
+      sheetOf('16.11.2026', {
+        B1: '117',
+        C1: '138',
+        D1: '215',
+        E1: 'Б1',
+        ...times(2, 2),
+        B2: 'Резервирано',
+        C2: 'МФ - зафaтено АМФ МФ',
+        D2: 'Уписи',
+        E2: '.Безжични и мобилни системи',
+        B3: 'Гости Израел',
+        C3: 'нема колоквиум',
+      }),
+      sheetOf('По договор', {
+        A1: 'По договор',
+        A2: '1 година',
+        A3: 'Веројатност и статистика',
+        A4: '29.11.2023 (среда) 12:00-14:00 во Лаб 215',
+      }),
+    ]);
+
+    expect(exams.map(({ subject, title }) => [title, subject])).toEqual([
+      ['.Безжични и мобилни системи', 'Безжични и мобилни системи'],
+      ['Веројатност и статистика', 'Веројатност и статистика'],
+    ]);
+  });
+
   test('reads written times and skips a sheet that is neither a day nor a list', () => {
     const { exams, skipped } = parseSchedule([
       sheetOf('Легенда', { A1: 'Боите', B2: '1 година' }),

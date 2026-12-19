@@ -39,13 +39,35 @@ const letters = /\p{Letter}.*\p{Letter}/u;
 const datePattern = /(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{4})/u;
 const clockPattern = /^(?<hours>\d{1,2}):(?<minutes>\d{2})(?::\d{2})?$/u;
 const arrangementPattern = /договор/iu;
+const leadingDots = /^[\s.]+/u;
+
+// What the schedules write in the grid or the list that is no exam: a
+// reserved or taken room ("зафатено", at times with a Latin "a"), the
+// enrolment days, guests, "no colloquium", the year headings and the
+// heading of the by-arrangement list, and a dated note.
+const notExams = [
+  /резервиран/iu,
+  /заф[аa]тен/iu,
+  /^(?:припрема\s)?уписи$/iu,
+  /^нема\sколоквиум$/iu,
+  /^гости(?:\s|$)/iu,
+  /^\d\sгодина$/iu,
+  /^по\sдоговор$/iu,
+  /^\d{1,2}\.\d{1,2}\.\d{4}/u,
+];
 
 const clean = (value: CellValue): string =>
   String(value).replaceAll(whitespace, ' ').trim();
 
-// A text names an exam when it holds at least two letters: the schedule
-// fills unused cells with "." and stray marks.
-const namesExam = (text: string): boolean => letters.test(text);
+// A text names an exam when it holds at least two letters (the schedule
+// fills unused cells with "." and stray marks) and is not a reservation
+// or a heading.
+const namesExam = (text: string): boolean =>
+  letters.test(text) && notExams.every((pattern) => !pattern.test(text));
+
+// The title without its parenthesised notes and the dots some begin with.
+const subjectOf = (title: string): string =>
+  title.replaceAll(notes, '').replace(leadingDots, '').trim();
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -219,7 +241,7 @@ const examOf = (block: Block, grid: Grid, date: string): ExamRow | null => {
     ends: clock(ends),
     rooms: rooms.join(', '),
     starts: clock(starts),
-    subject: block.text.replaceAll(notes, '').trim(),
+    subject: subjectOf(block.text),
     title: block.text,
   };
 };
@@ -273,7 +295,7 @@ const arrangementSheet = (sheet: Sheet): ExamRow[] => {
     ends: null,
     rooms: null,
     starts: null,
-    subject: title.replaceAll(notes, '').trim(),
+    subject: subjectOf(title),
     title,
   }));
 };
