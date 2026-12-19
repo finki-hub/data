@@ -13,6 +13,14 @@
     "vue": "3.5.43",
     "zod": "^4.6.7"
   },
+  "overrides": {
+    "@directus/extensions-sdk": {
+      "vite": "^8.1.7"
+    },
+    "css-what": "^8.1.0",
+    "minimatch@<11.0.8": "^11.0.8",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  },
   "directus:extension": {
     "type": "bundle",
     "path": { "app": "dist/app.js", "api": "dist/api.js" },
