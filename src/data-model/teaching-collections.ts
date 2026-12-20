@@ -1,4 +1,3 @@
-import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
 import { assignmentRoles } from '../../directus/extensions/directus-extension-data-operations/src/exports/teaching-values.js';
@@ -6,6 +5,7 @@ import {
   matchStates,
   timetableTerms,
 } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
+import { type CompositeKey, linkKeys } from '../schema-relations.js';
 import { courseTemplate, staffTemplate } from './content-collections.js';
 import { academicYearTemplate } from './curriculum-collections.js';
 import { enumField, labelledChoices, m2o, required, scalar } from './fields.js';
@@ -532,30 +532,8 @@ export const teachingKeys: readonly CompositeKey[] = [
     kind: 'index',
     name: `timetable_slots_${column}_index`,
   })),
-  {
-    collection: 'timetable_slot_staff',
-    columns: ['slot', 'staff'],
-    kind: 'unique',
-    name: 'timetable_slot_staff_slot_staff_unique',
-  },
-  {
-    collection: 'timetable_slot_staff',
-    columns: ['staff'],
-    kind: 'index',
-    name: 'timetable_slot_staff_staff_index',
-  },
-  {
-    collection: 'timetable_slot_courses',
-    columns: ['slot', 'course'],
-    kind: 'unique',
-    name: 'timetable_slot_courses_slot_course_unique',
-  },
-  {
-    collection: 'timetable_slot_courses',
-    columns: ['course'],
-    kind: 'index',
-    name: 'timetable_slot_courses_course_index',
-  },
+  ...linkKeys('timetable_slot_staff', 'slot', 'staff'),
+  ...linkKeys('timetable_slot_courses', 'slot', 'course'),
   // A name maps to a course once; a row without a course ignores it.
   {
     collection: 'course_aliases',

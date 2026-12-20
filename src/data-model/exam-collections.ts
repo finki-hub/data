@@ -1,7 +1,7 @@
-import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
 import { matchStates } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
+import { type CompositeKey, linkKeys } from '../schema-relations.js';
 import { courseTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, required, scalar } from './fields.js';
 
@@ -191,28 +191,6 @@ export const examKeys: readonly CompositeKey[] = [
     kind: 'index',
     name: `exams_${column}_index`,
   })),
-  {
-    collection: 'exam_courses',
-    columns: ['exam', 'course'],
-    kind: 'unique',
-    name: 'exam_courses_exam_course_unique',
-  },
-  {
-    collection: 'exam_courses',
-    columns: ['course'],
-    kind: 'index',
-    name: 'exam_courses_course_index',
-  },
-  {
-    collection: 'exam_rooms',
-    columns: ['exam', 'room'],
-    kind: 'unique',
-    name: 'exam_rooms_exam_room_unique',
-  },
-  {
-    collection: 'exam_rooms',
-    columns: ['room'],
-    kind: 'index',
-    name: 'exam_rooms_room_index',
-  },
+  ...linkKeys('exam_courses', 'exam', 'course'),
+  ...linkKeys('exam_rooms', 'exam', 'room'),
 ];
