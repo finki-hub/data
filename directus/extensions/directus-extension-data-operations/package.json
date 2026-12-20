@@ -35,6 +35,7 @@
       { "type": "operation", "name": "finki-hub-faculty-import", "source": { "app": "src/faculty-import-app.ts", "api": "src/faculty-import.ts" } },
       { "type": "endpoint", "name": "finki-hub-data-status", "source": "src/status-endpoint.ts" },
       { "type": "endpoint", "name": "catalog", "source": "src/catalog-endpoint.ts" },
+      { "type": "endpoint", "name": "exam-sessions", "source": "src/exam-sessions-endpoint.ts" },
       { "type": "endpoint", "name": "docs", "source": "src/docs-endpoint.ts" },
       { "type": "panel", "name": "finki-hub-run-operation", "source": "src/panel.ts" },
       { "type": "panel", "name": "finki-hub-data-status-panel", "source": "src/status-panel.ts" }

@@ -251,7 +251,8 @@ export const botContentCollections: readonly ModelCollection[] = [
     displayTemplate: '{{name}}',
     fields: [
       // The name consumers list, for example "2025/2026 Јуни"; the file
-      // is public at /assets/<file id>/<file name>.
+      // is public at /assets/<file id>/<file name>, and the session's stable
+      // link /exam-sessions/<slug> redirects to it (exams/links.ts).
       required('name', 'string', { label: 'Name', unique: true }),
       m2o('file', 'directus_files', {
         label: 'Schedule file',
