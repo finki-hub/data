@@ -198,11 +198,13 @@ const description = `Read-only public data of FINKI Hub: courses, accreditations
 
 **REST.** \`GET /items/<collection>\` lists a collection and \`GET /items/<collection>/<id>\` reads one item. The standard Directus query parameters apply: \`fields\` (including related fields, such as \`fields=name,staff.name\`), \`filter\`, \`search\`, \`sort\`, \`limit\` (100 by default, \`-1\` for all), \`offset\`, \`page\` and \`deep\`, for example \`/items/courses?fields=name,abbreviation&filter[status][_eq]=active&limit=10\`. A relation is returned as the related item's id unless its fields are asked for. Each group below has an example.
 
-**GraphQL.** \`POST /graphql\`, with the schema at [/server/specs/graphql](/server/specs/graphql).
+**GraphQL.** \`POST /graphql\` reads the same public collections and fields as REST, several at once and with their relations, for example \`{ courses(limit: 5) { name abbreviation } }\`. Its schema is at [/server/specs/graphql](/server/specs/graphql); see the GraphQL group.
 
 **Catalog.** \`/catalog/courses.json\` is every course as one ready-made file.
 
-**Exam schedules.** Each exam session's schedule file has a stable link, \`/exam-sessions/<slug>\`, that redirects to the current file; \`/exam-sessions\` lists them. The files themselves are public at \`/assets/<file id>/<file name>\`. See the Exam schedules group.
+**Exam schedules.** Each exam session's schedule file has a stable link, \`/exam-sessions/<slug>\`, that redirects to the current file; \`/exam-sessions\` lists them. The files themselves are public at \`/assets/<file id>\`, and \`/files\` lists them. See the Exam schedules group.
+
+**Health.** \`GET /server/ping\` answers \`pong\` while the server is up.
 
 This reference describes the anonymous API. The full generated specification is at [/server/specs/oas](/server/specs/oas).`;
 
@@ -421,37 +423,66 @@ const sessionSlugParameter = {
   schema: { type: 'string' },
 };
 
+const fileIdParameter = {
+  description: 'The file id (UUID), as `exam_sessions.file` gives it.',
+  example: 'fbfb0e4e-92e0-4820-8bbe-75c08f73556c',
+  in: 'path',
+  name: 'id',
+  required: true,
+  schema: { format: 'uuid', type: 'string' },
+};
+
+const fileSchema = {
+  properties: {
+    filename_download: {
+      description: 'The file name.',
+      example: 'jun_2025_2026.xlsx',
+      type: 'string',
+    },
+    filesize: {
+      description: 'The size in bytes, as a string.',
+      example: '111511',
+      type: 'string',
+    },
+    id: { description: 'The file id.', format: 'uuid', type: 'string' },
+    type: {
+      description: 'The MIME type.',
+      example: 'application/pdf',
+      type: 'string',
+    },
+  },
+  type: 'object',
+};
+
+const binary = { schema: { format: 'binary', type: 'string' } };
+
 // The exam schedules beyond /items: the list of sessions with their stable
-// links, the links themselves, and the public files they redirect to.
+// links, the links themselves, the public files they redirect to and those
+// files' details.
 export const schedulePaths: Readonly<Record<string, PathItem>> = {
-  '/assets/{id}/{filename}': {
+  '/assets/{id}': {
     get: {
       description:
-        "Downloads a schedule file. Only the files of the exam sessions are public; any other file answers 403. A session's file id is `file` in `exam_sessions`, and the file name part may be any name: Directus ignores it. Prefer the session's stable link, which keeps working when the file is replaced.",
+        "Serves a schedule file. Only the files of the exam sessions are public; any other file answers 403. A session's file id is `file` in `exam_sessions`. A file name may follow the id, `/assets/<id>/<file name>`, for a readable URL: any name works, Directus ignores it. Prefer the session's stable link, which keeps working when the file is replaced.",
       operationId: 'schedule_file',
       parameters: [
+        fileIdParameter,
         {
-          description: 'The file id (UUID), as `exam_sessions.file` gives it.',
-          in: 'path',
-          name: 'id',
-          required: true,
-          schema: { format: 'uuid', type: 'string' },
-        },
-        {
-          description: 'The file name; only for readable URLs.',
-          example: 'jun_2025_2026.xlsx',
-          in: 'path',
-          name: 'filename',
-          required: true,
-          schema: { type: 'string' },
+          allowEmptyValue: true,
+          description:
+            'Present (`?download`) to have browsers save the file rather than open it.',
+          in: 'query',
+          name: 'download',
+          required: false,
+          schema: { type: 'boolean' },
         },
       ],
       responses: {
         '200': {
           content: {
-            'application/pdf': { schema: { format: 'binary', type: 'string' } },
+            'application/pdf': binary,
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-              { schema: { format: 'binary', type: 'string' } },
+              binary,
           },
           description: 'The schedule file.',
         },
@@ -532,6 +563,103 @@ export const schedulePaths: Readonly<Record<string, PathItem>> = {
       tags: [scheduleTag],
     },
   },
+  '/files': {
+    get: {
+      description:
+        'The details of every public file, which are the exam schedule files: id, name, type and size. The REST query parameters apply, such as `filter`, `sort` and `limit` (100 by default, `-1` for all).',
+      operationId: 'schedule_files',
+      responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: {
+                properties: { data: { items: fileSchema, type: 'array' } },
+                type: 'object',
+              },
+            },
+          },
+          description: 'The files.',
+        },
+      },
+      summary: 'List schedule files',
+      tags: [scheduleTag],
+    },
+  },
+  '/files/{id}': {
+    get: {
+      description: 'The details of one schedule file.',
+      operationId: 'schedule_file_details',
+      parameters: [fileIdParameter],
+      responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: { properties: { data: fileSchema }, type: 'object' },
+            },
+          },
+          description: 'The file.',
+        },
+        '403': { description: 'Not a public schedule file.' },
+      },
+      summary: 'Get one schedule file',
+      tags: [scheduleTag],
+    },
+  },
+};
+
+export const graphqlTag = 'GraphQL';
+
+const graphqlTagDescription =
+  'One query can read several public collections with their relations. A collection is a query field of the same name, with the arguments `filter`, `sort`, `limit`, `offset`, `page` and `search`; `<collection>_by_id(id: …)` reads one item and `<collection>_aggregated` counts. Only the public collections and fields are in the schema; asking for any other answers a validation error. The full schema, in SDL, is at [/server/specs/graphql](/server/specs/graphql).';
+
+// GraphQL beside REST: the same public reads in one request.
+export const graphqlPaths: Readonly<Record<string, PathItem>> = {
+  '/graphql': {
+    post: {
+      description:
+        'Runs a GraphQL query over the public collections. A short query can also be sent as `GET /graphql?query=…`.',
+      operationId: 'graphql',
+      requestBody: {
+        content: {
+          'application/json': {
+            example: {
+              query:
+                '{ exam_sessions(limit: 2) { name file { id filename_download } } courses(limit: 1) { name } }',
+            },
+            schema: {
+              properties: {
+                operationName: { type: 'string' },
+                query: { type: 'string' },
+                variables: { type: 'object' },
+              },
+              required: ['query'],
+              type: 'object',
+            },
+          },
+        },
+        required: true,
+      },
+      responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: {
+                properties: {
+                  data: { type: 'object' },
+                  errors: { items: { type: 'object' }, type: 'array' },
+                },
+                type: 'object',
+              },
+            },
+          },
+          description:
+            'The result under `data`, or what went wrong under `errors`.',
+        },
+      },
+      summary: 'Run a GraphQL query',
+      tags: [graphqlTag],
+    },
+  },
 };
 
 const tagDescription = (group: DocsGroup) =>
@@ -540,7 +668,7 @@ const tagDescription = (group: DocsGroup) =>
 // The anonymous OpenAPI document as the docs show it: only reading the
 // public collections, named and described as in Studio and grouped by
 // subject, the /catalog files with their shapes, the exam schedules,
-// and the schema fixes
+// GraphQL, and the schema fixes
 // OpenAPI 3.0 validators ask for (a type beside nullable; every operation
 // open to anonymous callers).
 export const curateSpec = (
@@ -603,6 +731,7 @@ export const curateSpec = (
       ...paths,
       ...catalogPaths(options.catalogFilenames, options.catalogSchemas),
       ...schedulePaths,
+      ...graphqlPaths,
     },
     security: [{}],
     servers: [{ url: options.publicUrl }],
@@ -613,6 +742,7 @@ export const curateSpec = (
       })),
       { description: 'Ready-made JSON exports.', name: catalogTag },
       { description: scheduleTagDescription, name: scheduleTag },
+      { description: graphqlTagDescription, name: graphqlTag },
     ],
   };
 };
