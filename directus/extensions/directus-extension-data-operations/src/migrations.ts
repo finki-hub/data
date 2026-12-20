@@ -95,6 +95,8 @@ export const schemaConstraints: Migration = {
     'CREATE INDEX IF NOT EXISTS "exams_course_index" ON "exams" ("course")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "exam_courses_exam_course_unique" ON "exam_courses" ("exam", "course")',
     'CREATE INDEX IF NOT EXISTS "exam_courses_course_index" ON "exam_courses" ("course")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "exam_rooms_exam_room_unique" ON "exam_rooms" ("exam", "room")',
+    'CREATE INDEX IF NOT EXISTS "exam_rooms_room_index" ON "exam_rooms" ("room")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "course_aliases_name_course_unique" ON "course_aliases" ("name", "course") NULLS NOT DISTINCT',
     'CREATE UNIQUE INDEX IF NOT EXISTS "course_accreditation_staff_course_staff_generation_unique" ON "course_accreditation_staff" ("course", "staff", "generation")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "bachelor_thesis_staff_thesis_staff_role_unique" ON "bachelor_thesis_staff" ("thesis", "staff", "role")',

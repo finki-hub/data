@@ -14,7 +14,7 @@ import {
   examRunSummary,
 } from '../directus/extensions/directus-extension-data-operations/src/exam-import.js';
 import {
-  examCourseInputs,
+  examMatchInputs,
   examSources,
   linksExamFile,
   registerExamRebuild,
@@ -26,10 +26,12 @@ import {
 import { parseSchedule } from '../directus/extensions/directus-extension-data-operations/src/exams/parse.js';
 import {
   clearExamCoursesSql,
+  clearExamRoomsSql,
   clearExamsSql,
   examFileUsedSql,
   examLockSql,
   insertExamCoursesSql,
+  insertExamRoomsSql,
   insertExamsSql,
   matchExamsSql,
   sessionFilesSql,
@@ -151,7 +153,7 @@ const fakeDatabase = () => {
 
 // Every item event the rebuild hook listens to, event by event.
 const rebuildEvents = ['create', 'update', 'delete'].flatMap((event) =>
-  [...examSources, ...examCourseInputs].map(
+  [...examSources, ...examMatchInputs].map(
     (collection) => `${collection}.items.${event}`,
   ),
 );
@@ -406,20 +408,23 @@ describe('the exam schedule import', () => {
       examLockSql,
       openGuardSql('exams'),
       clearExamCoursesSql,
+      clearExamRoomsSql,
       clearExamsSql,
       insertExamsSql,
       examLockSql,
       openGuardSql('exams'),
       clearExamCoursesSql,
+      clearExamRoomsSql,
       insertExamCoursesSql,
+      insertExamRoomsSql,
       matchExamsSql,
       unmatchedExamsSql,
     ]);
-    expect(log[3]?.bindings).toEqual(['["3"]']);
+    expect(log[4]?.bindings).toEqual(['["3"]']);
 
     const rows = z
       .array(z.object({ session: z.number(), subject: z.string() }))
-      .parse(JSON.parse(z.string().parse(log[4]?.bindings[0])));
+      .parse(JSON.parse(z.string().parse(log[5]?.bindings[0])));
 
     expect(rows).toHaveLength(74);
     expect(new Set(rows.map(({ session }) => session))).toEqual(new Set([2]));
@@ -432,7 +437,7 @@ describe('the exam schedule import', () => {
     expect(isExcel(null, null)).toBe(false);
   });
 
-  test('imports again after a session or file changes, rematches after a course edit', () => {
+  test('imports again after a session or file changes, rematches after a course or room edit', () => {
     const events: string[] = [];
 
     registerExamRebuild(
@@ -500,12 +505,14 @@ describe('the exam import Flows and keys', () => {
     expect(examScheduleFlow.options).toMatchObject({ cron: examImportCron });
   });
 
-  test('keys the exams and their courses', () => {
+  test('keys the exams, their courses and their rooms', () => {
     expect(examKeys.map(keyText)).toEqual([
       'index exams (session)',
       'index exams (course)',
       'unique exam_courses (exam, course)',
       'index exam_courses (course)',
+      'unique exam_rooms (exam, room)',
+      'index exam_rooms (room)',
     ]);
   });
 });

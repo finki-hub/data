@@ -5,6 +5,9 @@ import { academicTitles, professorPositions } from './vocabulary.js';
 // the timetable writer (timetables, timetable_lessons and course_teaching
 // share it).
 
+// The room type of the laboratories, which schedules also name "лаб. <name>".
+const laboratory = 'Лабораторија';
+
 const literals = (values: readonly string[]): string =>
   values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
 
@@ -229,17 +232,23 @@ export const unmatchedSql = `SELECT
     WHERE s."room_match" = 'unmatched')::integer AS "rooms"
 FROM "timetable_lessons" l JOIN "timetables" t ON t."id" = l."timetable" AND t."main"`;
 
-// The room every distinct classroom of the slots stands for: by the
-// room's name and location either way round ("315 ТМФ", "ТМФ 315"), then
-// by its name alone; a name that matches two rooms at its best rank
-// matches neither. A room alias decides its name outright, one without a
-// room ignores it (such as online).
-const roomResolvedSql = `room_names AS (
+// The room every distinct name of `classrooms` (a query of one "classroom"
+// column and its "key") stands for: by the room's name and location
+// either way round ("315 ТМФ", "ТМФ 315"), then by its name alone, then a
+// laboratory by its name after "лаб" or "лаб." ("лаб. 138"); a name that
+// matches two rooms at its best rank matches neither. A room alias decides
+// its name outright, one without a room ignores it (such as online). Ends
+// with classroom_rooms ("classroom", "room").
+export const roomResolvedSql = (classrooms: string): string => `room_names AS (
   SELECT ${key(`r."name" || ' ' || r."location"`)} AS "key", r."id" AS "room", 0 AS "rank" FROM "rooms" r
   UNION ALL
   SELECT ${key(`r."location" || ' ' || r."name"`)}, r."id", 0 FROM "rooms" r
   UNION ALL
   SELECT ${key('r."name"')}, r."id", 1 FROM "rooms" r
+  UNION ALL
+  SELECT ${key(`p."prefix" || r."name"`)}, r."id", 2
+  FROM "rooms" r CROSS JOIN (VALUES ('лаб '), ('лаб. ')) AS p("prefix")
+  WHERE r."type" = '${laboratory}'
 ),
 room_keys AS (
   SELECT n."key", min(n."room") AS "room"
@@ -248,7 +257,7 @@ room_keys AS (
   GROUP BY n."key" HAVING count(DISTINCT n."room") = 1
 ),
 classrooms AS (
-  SELECT DISTINCT "classroom", ${key('"classroom"')} AS "key" FROM "timetable_slots" WHERE "classroom" IS NOT NULL
+  ${classrooms}
 ),
 aliased_rooms AS (
   SELECT c."classroom", a."room" FROM classrooms c JOIN "room_aliases" a ON ${key('a."name"')} = c."key"
@@ -259,6 +268,10 @@ classroom_rooms AS (
   SELECT c."classroom", k."room" FROM classrooms c JOIN room_keys k ON k."key" = c."key"
   WHERE NOT EXISTS (SELECT 1 FROM aliased_rooms a WHERE a."classroom" = c."classroom")
 )`;
+
+const slotRoomsSql = roomResolvedSql(
+  `SELECT DISTINCT "classroom", ${key('"classroom"')} AS "key" FROM "timetable_slots" WHERE "classroom" IS NOT NULL`,
+);
 
 // Every name of a slot's teachers (joined with ", ", as the import writes
 // them), with its slot.
@@ -294,7 +307,7 @@ JOIN subject_courses c ON c."subject" = s."subject" AND c."course" IS NOT NULL`;
 // and how its classroom matched; only changed rows are written. A slot
 // without a classroom is ignored.
 export const matchSlotsSql = `WITH ${courseResolvedSql('timetable_slots')},
-${roomResolvedSql},
+${slotRoomsSql},
 matches AS (
   SELECT s."id",
     (SELECT min(c."course") FROM subject_courses c WHERE c."subject" = s."subject" AND c."course" IS NOT NULL

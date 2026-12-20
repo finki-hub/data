@@ -131,7 +131,7 @@ const examDerived = <const Collection extends string>(collection: Collection) =>
   ({
     collection,
     guard: {
-      hint: 'Source: the Excel files of exam_sessions, courses, course_aliases; rebuilt by: Data / Import exam schedules',
+      hint: 'Source: the Excel files of exam_sessions, courses, course_aliases, rooms, room_aliases; rebuilt by: Data / Import exam schedules',
       writer: 'exam_writer',
       writtenBy: 'exam schedule import',
     },
@@ -262,6 +262,7 @@ const collectionRoles = [
   // course or an alias runs it again (exam-rebuild.ts).
   examDerived('exams'),
   examDerived('exam_courses'),
+  examDerived('exam_rooms'),
   {
     collection: 'moodle_import_rows',
     guard: {

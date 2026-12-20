@@ -57,7 +57,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
-`exam_courses` and
+`exam_courses`, `exam_rooms` and
 `anto_quotes`. Students are public only as council members, by name
 (their index numbers stay private); every other student, every Moodle user,
 the operations bookkeeping and `faculty_import_issues` stay private. The theses name their students, as the
@@ -262,7 +262,8 @@ The import also keeps every class of a main timetable in
 `timetable_slots`: its day, times, teachers, timetable classes and
 classroom as written, with the course its subject stands for and the room
 its classroom does. A classroom matches a room by name and location
-either way round ("315 ТМФ", "ТМФ 315"), then by its name alone;
+either way round ("315 ТМФ", "ТМФ 315"), then by its name alone, then
+a laboratory by its name after "лаб." ("лаб. 138");
 **Room Names** (`room_aliases`) map any other spelling ("Б 2.1")
 or ignore it without a room ("online"). An edit of a room or a room alias
 rebuilds them too, and **Room Match** Unmatched lists what still needs an
@@ -337,9 +338,13 @@ Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),
 its notes in parentheses left out; a joint exam "A / B" is linked to each
 part in `exam_courses`, and `exams.course` is set when there is exactly
-one. An edit of a course or an alias rebuilds the matches, and the names of
-the recent sessions that match nothing are listed in **Needs attention**.
-Both tables are written only by the import and its rebuild.
+one. Each exam's rooms are matched to `rooms` as the timetables' classrooms
+are (by name and location, by name, and through **Room Names**), and a
+laboratory also by its name after "лаб." ("лаб. 138"); `exam_rooms` links
+every room a name stands for, with the name. An edit of a course, a room or
+an alias rebuilds the matches, and the names of the recent sessions that
+match no course are listed in **Needs attention**. These tables are written
+only by the import and its rebuild.
 
 ## Faculty structure
 

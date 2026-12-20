@@ -102,6 +102,7 @@ export const publicReads: readonly PublicRead[] = [
   { collection: 'discord_channels', fields: '*' },
   { collection: 'doctoral_dissertations', fields: '*' },
   { collection: 'exam_courses', fields: '*' },
+  { collection: 'exam_rooms', fields: '*' },
   { collection: 'exam_sessions', fields: '*' },
   { collection: 'exams', fields: '*' },
   { collection: 'faculty_body_members', fields: '*' },
