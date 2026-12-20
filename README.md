@@ -515,7 +515,11 @@ once when it is resolved:
   member or Staff Name;
 - new Moodle courses that are not counted although their name starts with a
   course's name, English name or alias (a Moodle pattern that misses a new
-  spelling, an English group or a Latin letter typed for a Cyrillic one).
+  spelling, an English group or a Latin letter typed for a Cyrillic one);
+- a FINKI Hub container (chat API, web, database, embedding worker, MCP
+  server, Discord bot) not running, or not healthy where it has a check;
+- the bachelors or masters API serving a list read over a day ago;
+- a chat-bot question still without an answer after 15 minutes.
 
 `directus-alert@.service` posts when a unit it is the `OnFailure` of fails
 (the Moodle sync and the watch itself). The webhook URL is read from
@@ -529,6 +533,44 @@ install -m 755 deploy/alerts.py /root/directus/alerts.py
 install -m 644 deploy/directus-watch.service deploy/directus-watch.timer \
   deploy/directus-alert@.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now directus-watch.timer
+```
+
+### Read-only SQL views
+
+`deploy/ask_views.py` keeps the `ask` schema of the database in step with the
+Public policy: for every collection anonymous callers can read,
+`ask.<collection>` shows the same columns and rows (the policy's row filters
+are translated to SQL, and a filter it cannot translate fails the run instead
+of showing more), plus a few views made for questions, built only from those
+(`current_teaching`, `current_schedule`, `program_courses`, `theses`,
+`thesis_committee`, `course_names` and others). The MCP server's `query_data`
+tool reads them as `ask_reader`, a login that can read `ask` and nothing
+else, read-only with a 5-second statement timeout.
+
+A view keeps Postgres from dropping a column it reads, so an event trigger
+drops `ask` before any `ALTER TABLE` or `DROP TABLE`, and Studio's field
+edits go through. `directus-ask-views.timer` runs `ask_views.py sync` every
+minute, which rebuilds `ask` when it is missing or when the policy, the
+tables, the `ask_reader` login or the script changed; a failed run posts through
+`directus-alert@.service`. `ask_views.py sql` prints the SQL without running
+it. To install or update it on the host:
+
+```sh
+install -m 755 deploy/ask_views.py /root/directus/ask_views.py
+install -m 644 deploy/directus-ask-views.service deploy/directus-ask-views.timer \
+  /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now directus-ask-views.timer
+```
+
+The login is created once, with a password that goes only to the MCP
+server's environment (`ASK_DATABASE_URL`):
+
+```sql
+create role ask_reader login password '...' connection limit 5;
+alter role ask_reader set default_transaction_read_only = on;
+alter role ask_reader set statement_timeout = '5s';
+alter role ask_reader set idle_in_transaction_session_timeout = '10s';
+alter role ask_reader set search_path = ask;
 ```
 
 ### Backups

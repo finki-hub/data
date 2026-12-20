@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Mirror what the Directus Public policy can read as SQL views.
+
+  ask_views.py sql     print the SQL that builds the `ask` schema
+  ask_views.py sync    rebuild `ask` when the policy, the tables, the login
+                       or this script changed, or when `ask` is missing
+
+For every collection the Public policy can read, `ask.<collection>` shows the
+same columns and rows anonymous API callers see. The convenience views at the
+end are built only from those views, so they can show nothing that is not
+public. The read-only `ask_reader` login (see the README) can read `ask` and
+nothing else; the MCP server's query_data tool uses it.
+
+A view keeps Postgres from dropping a column it reads, so an event trigger
+drops `ask` before any ALTER TABLE or DROP TABLE, and the next sync, every
+minute, builds it again.
+"""
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+
+PUBLIC_POLICY = r"""
+select pm.collection, coalesce(pm.fields, ''), coalesce(pm.permissions::text, '{}')
+from directus_permissions pm
+join directus_access a on a.policy = pm.policy
+where a.role is null and a."user" is null and pm.action = 'read'
+order by pm.collection
+"""
+COLUMNS = r"""
+select table_name, column_name from information_schema.columns
+where table_schema = 'public' order by table_name, ordinal_position
+"""
+RELATIONS = r"""
+select many_collection, many_field, one_collection, coalesce(one_field, '')
+from directus_relations
+"""
+# System relations Directus does not list in directus_relations.
+SYSTEM_RELATIONS = [("directus_files", "folder", "directus_folders", "")]
+
+# Built only from the mirrored views; one that needs a column the policy
+# does not expose fails the sync instead of exposing it.
+CONVENIENCE = r"""
+create view ask.current_timetable as
+select id, title, term, date_from from ask.timetables
+where main order by date_from desc limit 1;
+
+create view ask.staff_directory as
+select s.id, s.name, s.title, s.position, s.active, s.email, s.cabinet,
+  i.name as institute, s.doctoral_mentor
+from ask.staff s
+left join ask.institute_members im on im.staff = s.id
+left join ask.institutes i on i.id = im.institute;
+
+create view ask.current_teaching as
+select c.id as course_id, c.name as course, s.id as staff_id, s.name as staff,
+  t.role, t.periods
+from ask.course_teaching t
+join ask.courses c on c.id = t.course
+join ask.staff s on s.id = t.staff
+where t.timetable = (select id from ask.current_timetable);
+
+create view ask.current_schedule as
+select sl.id as slot_id, sl.day,
+  (array['понеделник','вторник','среда','четврток','петок','сабота','недела'])[sl.day] as day_name,
+  sl.starts, sl.ends, sl.periods, sl.subject, sl.course as course_id,
+  case sl.kind when 'п' then 'предавања' when 'ав' then 'вежби'
+    when 'п+ав' then 'предавања и вежби' end as kind,
+  sl.groups, sl.classroom as room, sl.room as room_id,
+  (select string_agg(st.name, ', ' order by st.name)
+     from ask.timetable_slot_staff ss join ask.staff st on st.id = ss.staff
+     where ss.slot = sl.id) as staff
+from ask.timetable_slots sl
+where sl.timetable = (select id from ask.current_timetable);
+
+create view ask.current_schedule_staff as
+select ss.slot as slot_id, st.id as staff_id, st.name as staff
+from ask.timetable_slot_staff ss
+join ask.staff st on st.id = ss.staff
+join ask.timetable_slots sl on sl.id = ss.slot
+where sl.timetable = (select id from ask.current_timetable);
+
+create view ask.room_directory as
+select r.id, r.name, r.type, r.location, r.floor, r.capacity,
+  (select string_agg(a.name, ', ') from ask.room_aliases a where a.room = r.id) as aliases
+from ask.rooms r;
+
+create view ask.program_courses as
+select p.code as program_code, p.name as program, p.cycle, p.accreditation,
+  p.active as program_active, c.id as course_id, c.name as course, d.semester,
+  d.kind, d.credits, d.group_name
+from ask.degree_program_courses d
+join ask.degree_programs p on p.id = d.program
+join ask.courses c on c.id = d.course
+union all
+select dp.code, dp.name, 'first', g.code, dp.active, c.id, c.name,
+  coalesce(substring(st.state from 'сем\. (\d)')::int, e.semester),
+  case when st.state like 'задолжителен%' then 'mandatory' else 'elective' end,
+  cc.credits, null
+from ask.curriculum_entry_program_states st
+join ask.curriculum_entries e on e.id = st.entry
+join ask.curriculum_generations g on g.id = e.generation
+join ask.study_programs sp on sp.id = st.program
+join ask.degree_programs dp
+  on dp.code = upper(sp.code) || right(g.code, 2) and dp.cycle = 'first'
+join ask.course_curricula cc on cc.entry = e.id
+join ask.courses c on c.id = cc.course
+where st.state <> 'нема';
+
+create view ask.course_names as
+select c.id as course_id, c.name as course, m.label as former_name,
+  g.code as accreditation
+from ask.course_equivalencies e
+join ask.course_equivalency_members m on m.equivalency = e.id
+join ask.courses c on c.id = e.course
+left join ask.curriculum_generations g on g.id = m.generation;
+
+create view ask.theses as
+select 'bachelor' as kind, id, year, title, status, submitted as date
+from ask.bachelor_theses
+union all
+select 'master', id, year, title, status, presented from ask.master_theses;
+
+create view ask.thesis_committee as
+select 'bachelor' as kind, b.thesis, b.role, b.staff as staff_id,
+  coalesce(s.name, b.name) as staff
+from ask.bachelor_thesis_staff b left join ask.staff s on s.id = b.staff
+union all
+select 'master', m.thesis, m.role, m.staff, coalesce(s.name, m.name)
+from ask.master_thesis_staff m left join ask.staff s on s.id = m.staff;
+
+create view ask.exam_schedule as
+select es.name as session, e.course as course_id,
+  coalesce(c.name, e.subject) as course, e.date, e.starts, e.ends, e.rooms
+from ask.exams e
+join ask.exam_sessions es on es.id = e.session
+left join ask.courses c on c.id = e.course;
+"""
+# Drops `ask` before a change to a table it may read, so the change goes
+# through; the next sync builds `ask` again.
+EVENT_TRIGGER = r"""
+create or replace function public.ask_views_drop() returns event_trigger
+language plpgsql as $$
+begin
+  set local client_min_messages = warning;
+  drop schema if exists ask cascade;
+end $$;
+drop event trigger if exists ask_views_drop;
+create event trigger ask_views_drop on ddl_command_start
+  when tag in ('ALTER TABLE', 'DROP TABLE') execute function public.ask_views_drop();
+"""
+OPERATORS = {"_eq": "=", "_neq": "<>"}
+
+
+def psql(sql: str) -> str:
+    return subprocess.run(
+        ["docker", "exec", "-i", "directus-db-1", "psql", "-U", "directus", "-d",
+         "directus", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-AtF", "\t"],
+        input=sql, capture_output=True, text=True, check=True, timeout=120,
+    ).stdout.strip()
+
+
+def rows(sql: str) -> list[list[str]]:
+    out = psql(sql)
+    return [line.split("\t") for line in out.splitlines()] if out else []
+
+
+def ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def literal(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return str(value)
+    if isinstance(value, str) and not value.startswith("$"):
+        return "'" + value.replace("'", "''") + "'"
+    raise ValueError(f"unsupported filter value {value!r}")
+
+
+class Model:
+    def __init__(self, columns: list[list[str]], relations: list[list[str]]) -> None:
+        self.columns: dict[str, list[str]] = {}
+        for table, column in columns:
+            self.columns.setdefault(table, []).append(column)
+        self.m2o = {(many, field): one for many, field, one, _ in relations}
+        self.o2m = {(one, alias): (many, field)
+                    for many, field, one, alias in relations if alias}
+
+    def condition(self, collection: str, alias: str, rule: dict, depth: int = 0) -> str:
+        """A Directus permission filter as SQL; anything unknown is refused."""
+        parts = []
+        for key, value in rule.items():
+            if key in ("_and", "_or"):
+                joined = f" {key[1:]} ".join(
+                    self.condition(collection, alias, sub, depth) for sub in value
+                )
+                parts.append(f"({joined})")
+            elif isinstance(value, dict) and value and all(k.startswith("_") for k in value):
+                if (collection, key) in self.o2m and "_some" in value:
+                    many, field = self.o2m[(collection, key)]
+                    inner = f"m{depth}"
+                    parts.append(
+                        f"exists (select 1 from public.{ident(many)} {inner} "
+                        f"where {inner}.{ident(field)} = {alias}.id and "
+                        f"{self.condition(many, inner, value['_some'], depth + 1)})"
+                    )
+                else:
+                    parts.append(self.operators(f"{alias}.{ident(key)}", value))
+            elif isinstance(value, dict) and (collection, key) in self.m2o:
+                one = self.m2o[(collection, key)]
+                inner = f"r{depth}"
+                parts.append(
+                    f"{alias}.{ident(key)} in (select {inner}.id from public.{ident(one)} "
+                    f"{inner} where {self.condition(one, inner, value, depth + 1)})"
+                )
+            else:
+                raise ValueError(f"unsupported filter {key!r} on {collection}")
+        return " and ".join(parts) if parts else "true"
+
+    @staticmethod
+    def operators(column: str, ops: dict) -> str:
+        parts = []
+        for op, value in ops.items():
+            if op in OPERATORS:
+                parts.append(f"{column} {OPERATORS[op]} {literal(value)}")
+            elif op in ("_in", "_nin") and isinstance(value, list) and value:
+                negate = "not " if op == "_nin" else ""
+                parts.append(f"{column} {negate}in ({', '.join(map(literal, value))})")
+            elif op == "_null" and value is True:
+                parts.append(f"{column} is null")
+            elif op == "_nnull" and value is True:
+                parts.append(f"{column} is not null")
+            else:
+                raise ValueError(f"unsupported operator {op!r}")
+        return " and ".join(parts)
+
+
+def build() -> tuple[str, str]:
+    """The SQL that builds `ask`, and the fingerprint of what it was built from."""
+    policy = rows(PUBLIC_POLICY)
+    columns = rows(COLUMNS)
+    relations = rows(RELATIONS) + [list(r) for r in SYSTEM_RELATIONS]
+    model = Model(columns, relations)
+    views = []
+    seen = set()
+    for collection, fields, permissions in policy:
+        # Two read permissions on one collection would need their fields and
+        # filters combined as Directus does; refuse rather than guess.
+        if collection in seen:
+            raise ValueError(f"more than one public read permission on {collection}")
+        seen.add(collection)
+        available = model.columns.get(collection)
+        if not available:
+            raise ValueError(f"no table for public collection {collection}")
+        wanted = set(fields.split(","))
+        shown = [c for c in available if "*" in wanted or c in wanted]
+        if not shown:
+            continue  # no readable field (null fields read nothing)
+        rule = json.loads(permissions) or {}
+        where = model.condition(collection, "t", rule) if rule else "true"
+        options = " with (security_barrier)" if rule else ""
+        views.append(
+            f"create view ask.{ident(collection)}{options} as select "
+            + ", ".join(f"t.{ident(c)}" for c in shown)
+            + f" from public.{ident(collection)} t where {where};"
+        )
+    script = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
+    # The grants need the login, so creating it later must rebuild too.
+    reader = psql("select count(*) from pg_roles where rolname = 'ask_reader'")
+    fingerprint = hashlib.sha256(
+        json.dumps([policy, columns, relations, script, reader]).encode()
+    ).hexdigest()[:16]
+    sql = "\n".join([
+        "begin;",
+        "set local lock_timeout = '10s';",
+        "drop schema if exists ask cascade;",
+        "create schema ask;",
+        *views,
+        CONVENIENCE,
+        "do $$ begin if exists (select 1 from pg_roles where rolname = 'ask_reader') then",
+        "  grant usage on schema ask to ask_reader;",
+        "  grant select on all tables in schema ask to ask_reader;",
+        "end if; end $$;",
+        f"comment on schema ask is '{fingerprint}';",
+        EVENT_TRIGGER,
+        "commit;",
+    ])
+    return sql, fingerprint
+
+
+def sync() -> None:
+    sql, fingerprint = build()
+    current = psql(
+        "select coalesce(obj_description(oid, 'pg_namespace'), '') "
+        "from pg_namespace where nspname = 'ask'"
+    )
+    if current == fingerprint:
+        return
+    psql(sql)
+    print(f"ask views built ({fingerprint})")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["sql"]:
+        print(build()[0])
+    elif sys.argv[1:] == ["sync"]:
+        sync()
+    else:
+        raise SystemExit(__doc__)
