@@ -5,6 +5,7 @@ import type { ExamRow } from '../directus/extensions/directus-extension-data-ope
 
 import {
   discoverSchedules,
+  sameExams,
   type ScheduleFeed,
   type ScheduleStore,
   type StoredSession,
@@ -210,6 +211,25 @@ describe('the sessions a schedule is for', () => {
     expect(sessionsOf('Нов распоред за јануарска сесија', []).problem).toBe(
       'no academic year',
     );
+  });
+
+  test('takes two schedules as the same whatever the order of the exams or of their rooms', () => {
+    const at = (rooms: string, date: string): ExamRow => ({
+      ...exam(date),
+      rooms,
+    });
+
+    expect(
+      sameExams(
+        [at('117, лаб. 138', '2026-11-14'), at('Б1', '2026-11-15')],
+        [at('Б1', '2026-11-15'), at('лаб. 138,117', '2026-11-14')],
+      ),
+    ).toBeTruthy();
+    expect(
+      sameExams([at('117, лаб. 138', '2026-11-14')], [at('117', '2026-11-14')]),
+    ).toBe(false);
+    expect(sameExams([exam(null)], [exam(null)])).toBeTruthy();
+    expect(sameExams([exam(null)], null)).toBe(false);
   });
 
   test('compares session names without case or spacing', () => {
