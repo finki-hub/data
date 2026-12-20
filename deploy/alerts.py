@@ -20,11 +20,18 @@
     - the faculty structure import not succeeding for over a day
     - names on this year's and last year's theses that match no staff
       member or Staff Name (each posted once, when it first appears)
+    - a FINKI Hub container (chat API, web, database, embedding worker, MCP
+      server, Discord bot) not running, or not healthy where it has a check
+    - the bachelors or masters API serving a list read over a day ago (the
+      FINKI site behind it has been down that long)
+    - a chat-bot conversation whose last message is still the user's after
+      15 minutes (an answer that never arrived), each posted once
 
 The webhook URL is read from /root/directus/alerts.env (DISCORD_WEBHOOK_URL)
 and never printed. The last seen state lives in /var/lib/directus-alerts, so
 each problem is posted once when it starts and once when it is resolved.
 """
+import datetime
 import json
 import pathlib
 import subprocess
@@ -245,6 +252,137 @@ def check_thesis_names(state: dict) -> list[str]:
     ]
 
 
+STACK = (
+    "finki-hub-chat-bot-api-1",
+    "finki-hub-chat-bot-web-1",
+    "finki-hub-chat-bot-db-1",
+    "finki-hub-chat-bot-embedding-worker-1",
+    "finki-hub-mcp-local-mcp-1",
+    "finki-hub-discord-bot-bot-1",
+)
+THESIS_APIS = {
+    "bachelors": "https://bachelors-api.finki-hub.com/diplomas",
+    "masters": "https://masters-api.finki-hub.com/masters",
+}
+THESIS_STALE_SECONDS = 24 * 3600
+
+
+def container_state(name: str) -> str:
+    """running, healthy or unhealthy (when it has a check), or what it is instead."""
+    result = subprocess.run(
+        ["docker", "inspect", "-f",
+         "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", name],
+        capture_output=True, text=True, timeout=30,
+    )
+    status, _, health = result.stdout.strip().partition(" ")
+    if status != "running":
+        return status or "missing"
+    return health or "running"
+
+
+def check_stack(state: dict) -> list[str]:
+    """Each FINKI Hub container, posted when it goes down and when it is back.
+    A container that is starting is left for the next check, and one must be
+    down on two checks in a row, so a Watchtower redeploy is not posted."""
+    messages = []
+    known = state.setdefault("stack", {})
+    misses = state.setdefault("stack_misses", {})
+    for name in STACK:
+        current = container_state(name)
+        if current == "starting":
+            continue
+        ok = current in ("running", "healthy")
+        misses[name] = 0 if ok else misses.get(name, 0) + 1
+        if not ok and misses[name] < 2:
+            continue
+        if ok != known.get(name, True):
+            messages.append(
+                f"✅ {name} is {current} again" if ok
+                else f"🔴 **{name} is {current}**"
+            )
+        known[name] = ok
+    return messages
+
+
+# Conversations whose last message is the user's, asked between 15 minutes
+# and two days ago: an answer that never arrived. Only ids are posted.
+UNANSWERED = r"""
+select left(conversation_id::text, 8), coalesce(metadata->>'interface', '?'),
+  to_char(created_at, 'YYYY-MM-DD HH24:MI')
+from (
+  select distinct on (conversation_id) conversation_id, role, metadata, created_at
+  from chat_message order by conversation_id, created_at desc, id desc
+) last
+where role = 'user'
+  and created_at between now() - interval '2 days' and now() - interval '15 minutes'
+order by created_at
+"""
+
+
+def bot_sql(query: str) -> str:
+    return subprocess.run(
+        ["docker", "exec", "finki-hub-chat-bot-db-1", "sh", "-c",
+         'psql -U "$POSTGRES_USER" -d bot -AtF "\t" -c "$0"', query],
+        capture_output=True, text=True, check=True, timeout=60,
+    ).stdout.strip()
+
+
+def check_unanswered(state: dict) -> list[str]:
+    """Chat-bot questions left without an answer, each posted once. The
+    first check records the ones already there silently."""
+    rows = bot_sql(UNANSWERED)
+    current = rows.splitlines() if rows else []
+    baseline = "unanswered" not in state
+    known = set(state.get("unanswered", []))
+    state["unanswered"] = current
+    new = [line for line in current if line not in known]
+    if baseline or not new:
+        return []
+    shown = ", ".join(
+        f"`{cid}` ({iface}, {at} UTC)"
+        for cid, iface, at in (line.split("\t", 2) for line in new[:10])
+    )
+    return [
+        f"⚠️ **Chat-bot questions without an answer**: {shown}. Check the API "
+        "logs around that time while they still exist."
+    ]
+
+
+def thesis_age(url: str) -> int | None:
+    """Seconds since the list behind `url` was read from FINKI, or None when
+    the API does not answer."""
+    try:
+        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "finki-hub-alerts"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            updated = response.headers.get("X-Data-Updated-At")
+    except Exception:
+        return None
+    if not updated:
+        return None
+    read = datetime.datetime.fromisoformat(updated.replace("Z", "+00:00"))
+    return int((datetime.datetime.now(datetime.UTC) - read).total_seconds())
+
+
+def check_thesis_apis(state: dict) -> list[str]:
+    """A thesis API whose list is over a day old, posted when it starts and
+    when it ends. An API that does not answer is left to Uptime Kuma."""
+    messages = []
+    known = state.setdefault("thesis_api_stale", {})
+    for name, url in THESIS_APIS.items():
+        age = thesis_age(url)
+        if age is None:
+            continue
+        stale = age > THESIS_STALE_SECONDS
+        if stale != known.get(name, False):
+            messages.append(
+                f"⚠️ **The {name} API still serves the list read {age // 3600} hours ago**: "
+                "the FINKI site behind it is down or changed."
+                if stale else f"✅ The {name} API serves a fresh list again"
+            )
+        known[name] = stale
+    return messages
+
+
 def check_stale(state: dict, *, key: str, table: str, column: str,
                 limit: int, what: str, flow: str) -> list[str]:
     """An import whose last success (the newest `column` of `table`) is older
@@ -311,6 +449,9 @@ def watch() -> None:
                      column="imported_at", limit=FACULTY_STALE_SECONDS,
                      what="faculty structure", flow="Import faculty structure"),
         *check_moodle(state),
+        *check_stack(state),
+        *check_thesis_apis(state),
+        *check_unanswered(state),
     ]
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state))

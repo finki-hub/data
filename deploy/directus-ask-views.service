@@ -1,0 +1,9 @@
+[Unit]
+OnFailure=directus-alert@%n.service
+Description=Rebuild the read-only ask views of the FINKI Hub Directus database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /root/directus/ask_views.py sync
