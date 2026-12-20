@@ -59,6 +59,9 @@ export const sessionSlug = (name: string): string =>
 
 export type SessionLink = {
   readonly asset: string;
+  // The schedule file's name, such as jun_2025_2026.xlsx: its extension
+  // tells a consumer whether it is a PDF or a spreadsheet.
+  readonly filename: string;
   readonly name: string;
   readonly slug: string;
 };
@@ -92,6 +95,7 @@ export const sessionLinks = (
     }
     links.set(slug, {
       asset: `/assets/${row.file.id}/${encodeURIComponent(row.file.filename_download)}`,
+      filename: row.file.filename_download,
       name: row.name,
       slug,
     });
