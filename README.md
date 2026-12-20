@@ -28,7 +28,8 @@ output and not committed.
 
 The data is public and read-only for anonymous callers, with CORS open.
 Of the uploaded files, only the exam schedules (the `Exam sessions` folder)
-are public, at `/assets/<file id>/<file name>`.
+are public, at `/assets/<file id>/<file name>`. Each session also has a
+stable link, `/exam-sessions/<slug>`, that redirects to its current file.
 **[data.finki-hub.com/docs](https://data.finki-hub.com/docs)** is the
 interactive API reference: every public collection described and grouped by
 subject, the query parameters, and the `/catalog` files, built from the
@@ -78,6 +79,10 @@ last good file keeps being served.
 
 Everything else is read from `/items`. Exam schedules, the files of the
 `Exam sessions` folder, are public at `/assets/<file id>/<file name>`.
+`/exam-sessions` lists every session with its stable link,
+`/exam-sessions/<slug>`, the session's name in Latin letters (for example
+`2025-2026-juni`). The link redirects to the session's current file, so it
+keeps working when the file is replaced; renaming the session changes it.
 
 ### MCP
 

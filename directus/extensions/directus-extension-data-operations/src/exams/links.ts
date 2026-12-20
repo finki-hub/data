@@ -74,7 +74,9 @@ export type SessionRow = {
 
 // Every session with a public file, by slug. Rows are taken in id order:
 // two names with the same slug keep the first row's slug, and a later one
-// gets its id appended, so adding a session never moves an existing link.
+// gets its id appended (again, while that is taken too), so adding a
+// session never moves an existing link. Renaming a session changes its
+// slug, and so its link.
 export const sessionLinks = (
   rows: readonly SessionRow[],
 ): ReadonlyMap<string, SessionLink> => {
@@ -84,11 +86,10 @@ export const sessionLinks = (
     if (row.file === null) {
       continue;
     }
-    const base = sessionSlug(row.name);
-    const slug =
-      base === '' || links.has(base)
-        ? [base, String(row.id)].filter(Boolean).join('-')
-        : base;
+    let slug = sessionSlug(row.name) || String(row.id);
+    while (links.has(slug)) {
+      slug = `${slug}-${String(row.id)}`;
+    }
     links.set(slug, {
       asset: `/assets/${row.file.id}/${encodeURIComponent(row.file.filename_download)}`,
       name: row.name,

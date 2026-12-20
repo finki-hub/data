@@ -64,7 +64,7 @@ export default defineEndpoint({
     router.get('/:slug', async (request, response, next) => {
       try {
         const links = await readLinks();
-        const link = links.get(request.params.slug);
+        const link = links.get(request.params.slug.toLowerCase());
         if (link === undefined) {
           response
             .status(404)
