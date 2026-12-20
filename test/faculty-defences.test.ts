@@ -78,6 +78,24 @@ describe('the doctoral defences page', () => {
     });
   });
 
+  test('keeps a name that begins like a title, and reads an encoded opening quote', () => {
+    expect(
+      parseDefences(
+        announcement(
+          'На 5.3.2027 кандидатот Иван Иванов ќе го брани трудот &bdquo;Наслов&ldquo; под менторство на проф. д-р Доце Петров.',
+        ),
+      ).defences[0],
+    ).toMatchObject({ mentors: ['Доце Петров'], title: 'Наслов' });
+  });
+
+  test('ends the tab at its own closing tag, before the next tab', () => {
+    expect(
+      parseDefences(
+        '<section class="page-tabs__panel" id="tabs-1-panel-javni-odbrani-na-doktorski-disertacii"><p>&nbsp;</p></section><section class="page-tabs__panel" id="tabs-1-panel-dokumenti"><p>Документи</p></section><footer>ФИНКИ</footer>',
+      ),
+    ).toEqual({ defences: [], unreadable: [] });
+  });
+
   test('reads a tab without announcements as no defences', () => {
     expect(
       parseDefences(

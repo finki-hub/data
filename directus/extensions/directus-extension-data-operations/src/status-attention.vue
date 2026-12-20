@@ -180,8 +180,9 @@ const kindLabels = {
         know: correct the entry's link (or its code) under Curriculum. A
         partners page issue means the partners page could not be read or changed
         shape: the partners stay as the last run left them. A defences page
-        issue means an announcement of a doctoral defence could not be read: add
-        that defence to Doctoral Dissertations by hand.
+        issue means the defences tab or one of its announcements could not be
+        read: no defence is added from it, so add one it names to Doctoral
+        Dissertations by hand once the defence has taken place.
       </p>
       <ul>
         <li

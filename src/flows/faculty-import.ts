@@ -16,6 +16,7 @@ export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
     'bios',
     'centers',
     'council',
+    'defences',
     'institutes',
     'issues',
     'members',

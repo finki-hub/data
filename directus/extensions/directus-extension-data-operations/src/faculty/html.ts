@@ -18,6 +18,7 @@ export class UnrecognizedPageError extends Error {
 const named: Readonly<Record<string, string>> = {
   amp: '&',
   apos: "'",
+  bdquo: '„',
   gt: '>',
   hellip: '...',
   laquo: '«',

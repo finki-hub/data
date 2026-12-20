@@ -325,10 +325,11 @@ const titleOpen = '„';
 const titleClose = /[“”"]/gu;
 const mentorStart = /под (?:ко)?менторство на /u;
 const mentorEnd = ' Скопје,';
-const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)\.? ?)+/iu;
+// A title ends at its stop or a space: "Доце" is a name, not доц.
+const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)(?:\. ?| ))+/iu;
 // The longest name doctoral_dissertations keeps (varchar(255)).
 const longestName = 255;
-const panelClass = 'class="page-tabs__panel';
+const sectionTag = /<(?<close>\/)?section\b[^>]*>/giu;
 const mentorSeparator = / и |, ?/u;
 const trailingStop = /\.$/u;
 
@@ -406,6 +407,19 @@ const defenceOf = (text: string): Defence | null => {
   };
 };
 
+// The tab's HTML from its opening tag to its own closing tag: the tabs
+// hold sections of their own, so the first closing tag need not be its end.
+const tabOf = (html: string, start: number): string => {
+  let depth = 1;
+  for (const tag of html.slice(start).matchAll(sectionTag)) {
+    depth += tag.groups?.['close'] === undefined ? 1 : -1;
+    if (depth === 0) {
+      return html.slice(start, start + tag.index);
+    }
+  }
+  throw new UnrecognizedPageError('defences: the defences tab does not end');
+};
+
 // The doctoral studies page's tab of public defences: one announcement
 // (СООПШТЕНИЕ) per defence, written as prose: on the date, the candidate
 // defends the quoted title under the mentor. No announcement is a page
@@ -420,18 +434,13 @@ export const parseDefences = (html: string): DefencesPage => {
   if (panel === undefined) {
     throw new UnrecognizedPageError('defences: no defences tab');
   }
-  // The tab up to the next one: the tabs hold sections of their own, so
-  // the tab's first closing tag need not be its end.
-  const start = html.indexOf(panel.open) + panel.open.length;
-  const next = html.indexOf(panelClass, start);
-  const tab = textOf(html.slice(start, next === -1 ? html.length : next));
+  const tab = textOf(tabOf(html, html.indexOf(panel.open) + panel.open.length));
   const [before = '', ...announcements] = tab.split(announcementHeading);
   const defences: Defence[] = [];
-  // Text and no announcement is a tab written in a way not known here.
+  // Text before the first announcement is one written in a way not known
+  // here.
   const unreadable: string[] =
-    announcements.length === 0 && before.trim() !== ''
-      ? [before.trim().slice(0, 120)]
-      : [];
+    before.trim() === '' ? [] : [before.trim().slice(0, 120)];
   for (const announcement of announcements) {
     const text = announcement.trim();
     const defence = defenceOf(text);
