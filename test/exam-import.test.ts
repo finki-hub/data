@@ -472,7 +472,14 @@ describe('the exam schedule import', () => {
 });
 
 describe('the exam import operation', () => {
-  const summary = { exams: 7, failed: [], sessions: 1, unmatched: 3 };
+  const summary = {
+    added: ['2026/2027 Јануари'],
+    exams: 7,
+    failed: [],
+    replaced: [],
+    sessions: 1,
+    unmatched: 3,
+  };
 
   test('passes a run that read every session', () => {
     expect(checkedExamImport(summary)).toBe(summary);
@@ -486,7 +493,14 @@ describe('the exam import operation', () => {
       'Could not read the exam schedule of Broken: not a zip archive',
     );
     expect(examRunSummary(broken)).toEqual({
-      counts: { exams: 7, failed: 1, sessions: 1, unmatched: 3 },
+      counts: {
+        added: 1,
+        exams: 7,
+        failed: 1,
+        replaced: 0,
+        sessions: 1,
+        unmatched: 3,
+      },
       outcome: 'failed',
     });
   });

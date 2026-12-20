@@ -21,6 +21,9 @@ export type Sheet = {
   readonly name: string;
 };
 
+const largestEntry = 64 * 1_024 * 1_024;
+const largestWorkbook = 128 * 1_024 * 1_024;
+
 export class XlsxError extends Error {
   public override readonly name = 'XlsxError';
 }
@@ -65,7 +68,9 @@ const entryContent = (
     return data;
   }
   if (entry.method === 8) {
-    return inflateRawSync(data);
+    // A schedule's sheet is well under 64 MB inflated; a larger entry is
+    // refused rather than read into memory.
+    return inflateRawSync(data, { maxOutputLength: largestEntry });
   }
   throw new XlsxError(`zip entry ${entry.name}: unsupported compression`);
 };
@@ -174,7 +179,13 @@ export const parseReference = (
   for (const letter of letters) {
     column = column * 26 + (letter.codePointAt(0) ?? 64) - 64;
   }
-  return { column, row: Number(groups['row']) };
+  const row = Number(groups['row']);
+  // Excel's own limits: a reference past them is no workbook's, and its
+  // ranges would take the parser that long to walk.
+  if (column > 16_384 || row > 1_048_576) {
+    throw new XlsxError(`cell reference ${reference} is out of range`);
+  }
+  return { column, row };
 };
 
 const cellPattern =
@@ -262,8 +273,20 @@ const partOf = (target: string): string =>
 // The sheets of an .xlsx file in workbook order.
 export const readXlsx = (content: Uint8Array): Sheet[] => {
   const entries = zipEntries(Buffer.from(content));
-  const text = (name: string): string | undefined =>
-    entries.get(name)?.().toString('utf8');
+  // The parts read, inflated, stay within a budget: a small archive of many
+  // large parts is refused rather than read into memory.
+  let inflated = 0;
+  const text = (name: string): string | undefined => {
+    const part = entries.get(name)?.();
+    if (part === undefined) {
+      return undefined;
+    }
+    inflated += part.byteLength;
+    if (inflated > largestWorkbook) {
+      throw new XlsxError('the workbook is larger than 128 MB inflated');
+    }
+    return part.toString('utf8');
+  };
   const workbook = text('xl/workbook.xml');
   const relationships = text('xl/_rels/workbook.xml.rels');
   if (workbook === undefined || relationships === undefined) {
@@ -287,7 +310,12 @@ export const readXlsx = (content: Uint8Array): Sheet[] => {
       const name = unescapeXml(attributes.get('name') ?? '');
       const part = targets.get(attributes.get('r:id') ?? '');
       const xml = part === undefined ? undefined : text(part);
-      return xml === undefined ? [] : [sheetOf(name, xml, strings)];
+      // A sheet the workbook lists but does not hold is a broken file, not
+      // one sheet fewer.
+      if (xml === undefined) {
+        throw new XlsxError(`sheet ${name} is missing`);
+      }
+      return [sheetOf(name, xml, strings)];
     })
     .toArray();
 };
