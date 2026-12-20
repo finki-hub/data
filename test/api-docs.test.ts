@@ -9,6 +9,8 @@ import {
   docsGroups,
   docsPage,
   fieldDescription,
+  graphqlPaths,
+  graphqlTag,
   inferSchema,
   scalarScript,
   schedulePaths,
@@ -90,6 +92,10 @@ describe('the public API reference', () => {
     );
   });
 
+  test('documents GraphQL under its own group', () => {
+    expect(graphqlPaths['/graphql']?.['post']?.['tags']).toEqual([graphqlTag]);
+  });
+
   test('keeps only reading the public collections, named as in Studio, and adds the /catalog files', () => {
     const raw = {
       components: {
@@ -142,9 +148,12 @@ describe('the public API reference', () => {
       '/items/courses',
       '/items/courses/{id}',
       '/catalog/courses.json',
-      '/assets/{id}/{filename}',
+      '/assets/{id}',
       '/exam-sessions',
       '/exam-sessions/{slug}',
+      '/files',
+      '/files/{id}',
+      '/graphql',
     ]);
     expect(spec.paths?.['/items/courses']).toEqual({
       get: {
