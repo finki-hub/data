@@ -17,8 +17,9 @@
 -- timetable_slot_staff, timetable_slot_courses, bachelor_theses,
 -- bachelor_thesis_staff, master_theses, master_thesis_staff, institutes,
 -- faculty_body_members, institute_members, faculty_centers,
--- faculty_import_issues, partners, exams, exam_courses, moodle_import_rows,
--- data_operations, data_operation_matches, directus_*) carry no trigger.
+-- faculty_import_issues, partners, exams, exam_courses, exam_rooms,
+-- moodle_import_rows, data_operations, data_operation_matches, directus_*)
+-- carry no trigger.
 --
 -- Invalidation is per table and marks whole domains: an UPDATE that moves
 -- a mapping to another course or year, and any DELETE, marks the domain,

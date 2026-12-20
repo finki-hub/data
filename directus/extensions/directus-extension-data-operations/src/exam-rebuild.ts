@@ -19,15 +19,17 @@ import {
 } from './teaching-rebuild.js';
 
 // An exam session written through Directus, or the file of one replaced
-// in place, imports the schedules again after the write committed; a course, an
-// alias or a curriculum entry rebuilds only the exams' course matches.
+// in place, imports the schedules again after the write committed; a course, a
+// room, an alias or a curriculum entry rebuilds only the exams' matches.
 export const examSources = ['exam_sessions'] as const;
 
-export const examCourseInputs = [
+export const examMatchInputs = [
   'course_aliases',
   'courses',
   'curriculum_entries',
   'course_curricula',
+  'rooms',
+  'room_aliases',
 ] as const;
 
 // The keys of a files.update event: one or many file ids.
@@ -71,7 +73,7 @@ export const registerExamRebuild = (
   const rematch = rebuildScheduler(
     () => database.transaction(rebuildExamCourses),
     log,
-    'Exam course',
+    'Exam match',
   );
   for (const event of teachingEvents) {
     for (const collection of examSources) {
@@ -79,7 +81,7 @@ export const registerExamRebuild = (
         void importAgain();
       });
     }
-    for (const collection of examCourseInputs) {
+    for (const collection of examMatchInputs) {
       action(`${collection}.items.${event}`, () => {
         void rematch();
       });

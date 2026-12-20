@@ -832,6 +832,32 @@
       "plural": "Exam Courses",
       "singular": "Exam Course"
     },
+    "exam_rooms": {
+      "fields": {
+        "exam": {
+          "label": "Exam",
+          "related": {
+            "collection": "exams",
+            "label": "Exam",
+            "many": false
+          }
+        },
+        "room": {
+          "label": "Room",
+          "related": {
+            "collection": "rooms",
+            "label": "Room",
+            "many": false
+          }
+        },
+        "name": {
+          "label": "Name",
+          "note": "As the schedule heads the room."
+        }
+      },
+      "plural": "Exam Rooms",
+      "singular": "Exam Room"
+    },
     "exam_sessions": {
       "fields": {
         "name": {
@@ -897,7 +923,7 @@
         },
         "rooms": {
           "label": "Rooms",
-          "note": "As the schedule heads them, joined with commas."
+          "note": "As the schedule heads them, joined with commas; matched to rooms in exam_rooms."
         },
         "by_arrangement": {
           "label": "By Arrangement",
@@ -914,6 +940,14 @@
           "related": {
             "collection": "exam_courses",
             "label": "Exam Courses",
+            "many": true
+          }
+        },
+        "room_links": {
+          "label": "Room Links",
+          "related": {
+            "collection": "exam_rooms",
+            "label": "Exam Rooms",
             "many": true
           }
         }
@@ -1177,6 +1211,14 @@
           "related": {
             "collection": "timetable_slots",
             "label": "Timetable Slots",
+            "many": true
+          }
+        },
+        "exams": {
+          "label": "Exams",
+          "related": {
+            "collection": "exam_rooms",
+            "label": "Exam Rooms",
             "many": true
           }
         }

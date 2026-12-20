@@ -6,9 +6,11 @@ import { affected, json, openGuard, run } from '../coordination/sql-run.js';
 import { type ExamRow, parseSchedule } from './parse.js';
 import {
   clearExamCoursesSql,
+  clearExamRoomsSql,
   clearExamsSql,
   examLockSql,
   insertExamCoursesSql,
+  insertExamRoomsSql,
   insertExamsSql,
   matchExamsSql,
   sessionFilesSql,
@@ -57,8 +59,9 @@ export const isExcel = (
   type === excelType ||
   (type === null && (filename ?? '').toLowerCase().endsWith('.xlsx'));
 
-// Rebuilds exam_courses and the exams' course columns from the stored
-// exams, the courses and course_aliases, and answers how many subjects
+// Rebuilds exam_courses, exam_rooms and the exams' course columns from
+// the stored exams, the courses, course_aliases, rooms and room_aliases,
+// and answers how many subjects
 // match nothing. The caller's transaction must not have opened another
 // writer's guard.
 export const rebuildExamCourses = async (
@@ -67,7 +70,9 @@ export const rebuildExamCourses = async (
   await run(client, examLockSql);
   await openGuard(client, 'exams');
   await run(client, clearExamCoursesSql);
+  await run(client, clearExamRoomsSql);
   await run(client, insertExamCoursesSql);
+  await run(client, insertExamRoomsSql);
   await run(client, matchExamsSql);
   const { rows } = await run(client, unmatchedExamsSql);
   return unmatchedRow.parse(rows[0]).subjects;
@@ -123,6 +128,7 @@ export const runExamImport = async (
     await run(client, examLockSql);
     await openGuard(client, 'exams');
     await run(client, clearExamCoursesSql);
+    await run(client, clearExamRoomsSql);
     await run(client, clearExamsSql, [json(read.failedSessions.map(String))]);
     const exams = await affected(client, insertExamsSql, [json(read.rows)]);
     const unmatched = await rebuildExamCourses(client);

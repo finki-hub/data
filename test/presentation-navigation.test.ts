@@ -147,6 +147,7 @@ describe('navigation', () => {
         'exam_sessions',
         'exams',
         'exam_courses',
+        'exam_rooms',
       ],
     });
   });

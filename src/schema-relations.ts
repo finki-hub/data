@@ -28,3 +28,24 @@ export type CompositeKey = {
   readonly name: string;
   readonly nullsNotDistinct?: true;
 };
+
+// The keys of a link table: each pair once, and an index on the side
+// read from the other end ("the slots of a staff member").
+export const linkKeys = (
+  collection: ModelCollectionKey,
+  owner: string,
+  target: string,
+): readonly CompositeKey[] => [
+  {
+    collection,
+    columns: [owner, target],
+    kind: 'unique',
+    name: `${collection}_${owner}_${target}_unique`,
+  },
+  {
+    collection,
+    columns: [target],
+    kind: 'index',
+    name: `${collection}_${target}_index`,
+  },
+];

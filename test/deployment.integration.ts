@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 
@@ -78,6 +80,15 @@ const created = z.object({ id: z.union([z.number(), z.string()]) });
 
 const schedule = Buffer.from('synthetic schedule\n', 'utf8');
 
+// A real Excel schedule: its first exam is held in, among others,
+// "лаб. 138" and "200ц".
+// Read from the repository root, where the integration tests run.
+const excelSchedule = readFileSync(
+  'test/fixtures/exams/zimski-kol-1-2026-2027.xlsx',
+);
+const excelType =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 before(async () => {
   await post('/items/rooms', {
     capacity: 0,
@@ -115,6 +126,31 @@ before(async () => {
     { file: file.id, name: '2099/2100 Јуни' },
     { file: file.id, name: '2099/2100 Септември' },
   ]);
+  const [laboratory, room200] = z.array(created).parse(
+    await post('/items/rooms', [
+      { capacity: 0, location: 'ТМФ', name: '138', type: 'Лабораторија' },
+      { capacity: 0, location: 'ТМФ', name: '200в', type: 'Лабораторија' },
+    ]),
+  );
+  assert.ok(laboratory);
+  assert.ok(room200);
+  await post('/items/room_aliases', { name: '200ц', room: room200.id });
+  const excelForm = new FormData();
+  excelForm.append('title', 'Synthetic Excel session');
+  excelForm.append('folder', String(folder.id));
+  excelForm.append(
+    'file',
+    new Blob([excelSchedule], { type: excelType }),
+    'synthetic_session.xlsx',
+  );
+  const excelFile = created.parse(
+    await data('/files', { body: excelForm, method: 'POST' }),
+  );
+  // Saving the session imports its exams once the write committed.
+  await post('/items/exam_sessions', {
+    file: excelFile.id,
+    name: '2099/2100 Зимски - Прв Колоквиум',
+  });
   const [member] = z.array(created).parse(
     await post('/items/students', [
       {
@@ -150,6 +186,7 @@ test('anonymous callers read the public collections', async () => {
     'staff',
     'anto_quotes',
     'exam_sessions',
+    'exam_rooms',
   ]) {
     const { status } = await anonymous(`/items/${collection}?limit=1`);
     assert.equal(status, 200, collection);
@@ -260,6 +297,26 @@ test('each exam session has a stable link to its schedule', async () => {
   );
   const unknown = await call('/exam-sessions/no-such-session', {}, false);
   assert.equal(unknown.status, 404);
+});
+
+const examRooms = z.array(
+  z.object({ name: z.string(), room: z.object({ name: z.string() }) }),
+);
+
+test('an imported exam links the rooms its names stand for', async () => {
+  const path =
+    '/items/exam_rooms?fields=name,room.name&sort=name&filter[exam][subject][_eq]=Структурно програмирање';
+  let rows = examRooms.parse(await data(path));
+  for (let tries = 0; rows.length === 0 && tries < 60; tries += 1) {
+    await sleep(500);
+    rows = examRooms.parse(await data(path));
+  }
+  // "лаб. 138" is laboratory 138 and "200ц" its alias; the schedule's
+  // other rooms are not in this database.
+  assert.deepEqual(rows, [
+    { name: '200ц', room: { name: '200в' } },
+    { name: 'лаб. 138', room: { name: '138' } },
+  ]);
 });
 
 const settingsPrompt = z.object({

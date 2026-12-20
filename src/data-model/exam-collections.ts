@@ -1,7 +1,7 @@
-import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
 import { matchStates } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
+import { type CompositeKey, linkKeys } from '../schema-relations.js';
 import { courseTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, required, scalar } from './fields.js';
 
@@ -72,7 +72,7 @@ export const examCollections: readonly ModelCollection[] = [
       scalar('rooms', 'text', {
         ...imported,
         label: 'Rooms',
-        note: 'As the schedule heads them, joined with commas.',
+        note: 'As the schedule heads them, joined with commas; matched to rooms in exam_rooms.',
       }),
       required('by_arrangement', 'boolean', {
         ...imported,
@@ -134,6 +134,53 @@ export const examCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 6,
   },
+  // Every room an exam is held in that stands for a room: its rooms are
+  // matched like the timetables' classrooms, through room_aliases too,
+  // and "лаб. 138" also as laboratory 138. A name that stands for no room
+  // (such as online) has no row.
+  {
+    collection: 'exam_rooms',
+    displayTemplate: '{{room.name}}: {{exam.subject}}',
+    fields: [
+      m2o('exam', 'exams', {
+        ...imported,
+        alias: {
+          field: 'room_links',
+          fields: ['room', 'name'],
+          label: 'Room links',
+          readOnly: true,
+          template: '{{room.name}} ({{room.location}})',
+        },
+        label: 'Exam',
+        nullable: false,
+        template: examTemplate,
+      }),
+      m2o('room', 'rooms', {
+        ...imported,
+        alias: {
+          field: 'exams',
+          fields: ['exam'],
+          label: 'Exams',
+          readOnly: true,
+          template:
+            '{{exam.session.name}}: {{exam.date}} {{exam.starts}} {{exam.subject}}',
+        },
+        label: 'Room',
+        nullable: false,
+        template: '{{name}} ({{location}})',
+      }),
+      required('name', 'string', {
+        ...imported,
+        label: 'Name',
+        note: 'As the schedule heads the room.',
+      }),
+    ],
+    hidden: false,
+    icon: 'meeting_room',
+    label: { plural: 'Exam rooms', singular: 'Exam room' },
+    singleton: false,
+    sort: 6,
+  },
 ];
 
 // The keys of the exam data, applied by the schema-constraints migration.
@@ -144,16 +191,6 @@ export const examKeys: readonly CompositeKey[] = [
     kind: 'index',
     name: `exams_${column}_index`,
   })),
-  {
-    collection: 'exam_courses',
-    columns: ['exam', 'course'],
-    kind: 'unique',
-    name: 'exam_courses_exam_course_unique',
-  },
-  {
-    collection: 'exam_courses',
-    columns: ['course'],
-    kind: 'index',
-    name: 'exam_courses_course_index',
-  },
+  ...linkKeys('exam_courses', 'exam', 'course'),
+  ...linkKeys('exam_rooms', 'exam', 'room'),
 ];

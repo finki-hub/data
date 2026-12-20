@@ -101,6 +101,8 @@ export const docsGroups: readonly DocsGroup[] = [
     collections: {
       exam_courses:
         'The courses an exam is for: one, or each part of a joint exam.',
+      exam_rooms:
+        'The rooms an exam is held in, each with the name the schedule gives it.',
       exam_sessions:
         'Exam sessions and colloquiums of each academic year, with their schedule files.',
       exams:

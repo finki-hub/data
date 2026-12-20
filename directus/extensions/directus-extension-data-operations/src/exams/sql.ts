@@ -1,8 +1,8 @@
-import { courseResolvedSql } from '../teaching/sql.js';
+import { courseResolvedSql, key, roomResolvedSql } from '../teaching/sql.js';
 
 // The statements of the exam schedule import and of the course match
 // rebuild. Every one runs inside a transaction that opened the guard of
-// the exam writer (exams and exam_courses share it).
+// the exam writer (exams, exam_courses and exam_rooms share it).
 
 // The lock of the import and the rebuild, held to the end of the
 // transaction: two runs never clear and refill the exams at once.
@@ -23,6 +23,8 @@ LIMIT 1`;
 
 export const clearExamCoursesSql = 'DELETE FROM "exam_courses"';
 
+export const clearExamRoomsSql = 'DELETE FROM "exam_rooms"';
+
 // Binding: the sessions whose file could not be read, as JSON: their
 // exams stay as the last good file gave them.
 export const clearExamsSql = `DELETE FROM "exams"
@@ -42,6 +44,25 @@ INSERT INTO "exam_courses" ("exam", "course")
 SELECT DISTINCT x."id", c."course"
 FROM "exams" x
 JOIN subject_courses c ON c."subject" = x."subject" AND c."course" IS NOT NULL`;
+
+// Every room name of an exam (joined with ", ", as the import writes
+// them), with its exam and place in the list.
+const examRoomNamesSql = `SELECT x."id" AS "exam", btrim(n."name") AS "name", n."position"
+FROM "exams" x CROSS JOIN LATERAL unnest(string_to_array(x."rooms", ',')) WITH ORDINALITY AS n("name", "position")
+WHERE btrim(n."name") <> ''`;
+
+// Every room an exam is held in: each of its room names that stands for a
+// room, matched as the timetables' classrooms are. Two names for one room
+// keep the first.
+export const insertExamRoomsSql = `WITH exam_room_names AS (
+  ${examRoomNamesSql}
+),
+${roomResolvedSql(`SELECT DISTINCT "name" AS "classroom", ${key('"name"')} AS "key" FROM exam_room_names`)}
+INSERT INTO "exam_rooms" ("exam", "room", "name")
+SELECT DISTINCT ON (n."exam", r."room") n."exam", r."room", n."name"
+FROM exam_room_names n
+JOIN classroom_rooms r ON r."classroom" = n."name" AND r."room" IS NOT NULL
+ORDER BY n."exam", r."room", n."position"`;
 
 // Every exam's course (when its subject stands for exactly one) and how
 // its subject matched; only changed rows are written.
