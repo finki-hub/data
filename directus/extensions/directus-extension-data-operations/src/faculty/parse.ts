@@ -46,6 +46,20 @@ export type DeanOffice = {
   }>;
 };
 
+// A public defence of a doctoral dissertation the defences page announces.
+export type Defence = {
+  // The candidate's name, without the м-р the page writes before it.
+  readonly candidate: string;
+  // The day of the defence, YYYY-MM-DD.
+  readonly date: string;
+  // The mentors as the page names them, without their titles, or null
+  // when the announcement names none.
+  readonly mentor: null | string;
+  // The title as the announcement quotes it, which can be shorter than the
+  // dissertation's own.
+  readonly title: string;
+};
+
 export type InstituteLink = { readonly name: string; readonly page: string };
 
 export type InstitutePage = {
@@ -291,6 +305,91 @@ export const parsePartners = (html: string): Partner[] => {
     throw new UnrecognizedPageError('partners: no card opens a site');
   }
   return partners;
+};
+
+const announcementHeading = /С\s*О\s*О\s*П\s*Ш\s*Т\s*Е\s*Н\s*И\s*Е/u;
+// The announcement's text is collapsed by textOf: one space between words.
+const defenceDate =
+  /(?<!\p{Letter})На (?<day>\d{1,2})\. ?(?<month>\d{1,2})\. ?(?<year>\d{4})/u;
+const candidateStart = /кандидат(?:от|ката)? (?:м-р\.? )?/u;
+const candidateEnd = / ќе (?:го|ја) брани/u;
+const defenceTitle = /„(?<title>[^„“”"]+)[“”"]/u;
+const mentorStart = /под (?:ко)?менторство на /u;
+const mentorEnd = ' Скопје,';
+const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)\.? ?)+/u;
+const mentorSeparator = / и |, ?/u;
+const trailingStop = /\.$/u;
+
+const padded = (value: string): string => value.padStart(2, '0');
+
+// The text after the first match of a pattern up to the first match of an
+// end after it, or null when either is missing.
+const between = (
+  text: string,
+  start: RegExp,
+  end: RegExp | string,
+): null | string => {
+  const found = start.exec(text);
+  if (found === null) {
+    return null;
+  }
+  const rest = text.slice(found.index + found[0].length);
+  const stop = typeof end === 'string' ? rest.indexOf(end) : rest.search(end);
+  return stop === -1 ? null : rest.slice(0, stop).trim();
+};
+
+// The mentors of an announcement without their titles: "проф. д-р Миле
+// Јованов" is Миле Јованов, two mentors "А и Б".
+const mentorsOf = (text: string): null | string => {
+  const names = text
+    .replace(trailingStop, '')
+    .split(mentorSeparator)
+    .map((name) => name.replace(leadingTitles, '').trim())
+    .filter((name) => name !== '');
+  return names.length === 0 ? null : names.join(', ');
+};
+
+const defenceOf = (text: string): Defence => {
+  const date = defenceDate.exec(text)?.groups;
+  const candidate = between(text, candidateStart, candidateEnd);
+  const title = defenceTitle.exec(text)?.groups?.['title']?.trim();
+  if (
+    date === undefined ||
+    candidate === null ||
+    candidate === '' ||
+    title === undefined
+  ) {
+    throw new UnrecognizedPageError(
+      `defences: an announcement without a date, candidate or title: ${text.slice(0, 120)}`,
+    );
+  }
+  const { day = '', month = '', year = '' } = date;
+  const mentor = between(`${text}${mentorEnd}`, mentorStart, mentorEnd);
+  return {
+    candidate,
+    date: `${year}-${padded(month)}-${padded(day)}`,
+    mentor: mentor === null ? null : mentorsOf(mentor),
+    title,
+  };
+};
+
+// The doctoral studies page's tab of public defences: one announcement
+// (СООПШТЕНИЕ) per defence, written as prose: on the date, the candidate
+// defends the quoted title under the mentor. No announcement is a page
+// without upcoming defences.
+export const parseDefences = (html: string): Defence[] => {
+  const panel = elements(html, 'section', 'page-tabs__panel').find(({ open }) =>
+    (attribute(open, 'id') ?? '').endsWith(
+      '-panel-javni-odbrani-na-doktorski-disertacii',
+    ),
+  );
+  if (panel === undefined) {
+    throw new UnrecognizedPageError('defences: no defences tab');
+  }
+  return textOf(panel.inner)
+    .split(announcementHeading)
+    .slice(1)
+    .map((text) => defenceOf(text.trim()));
 };
 
 const kadarSchema = z.array(

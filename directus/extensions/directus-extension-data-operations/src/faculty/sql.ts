@@ -81,6 +81,19 @@ export const insertPartnersSql = `INSERT INTO "partners" ("name", "tier", "websi
 SELECT r."name", r."tier", r."website", r."sort", now()
 FROM json_to_recordset(?::json) AS r("name" text, "tier" text, "website" text, "sort" integer)`;
 
+// Binding: the defences as JSON ({candidate, title, mentor, mentor_name,
+// date}). Adds each defence whose day has passed (in Skopje) and whose
+// candidate the table does not have yet; the rows stay editable by hand
+// and are never changed or removed here.
+export const insertDefencesSql = `INSERT INTO "doctoral_dissertations" ("student_name", "title", "mentor", "mentor_name", "presented", "year")
+SELECT r."candidate", r."title", r."mentor", r."mentor_name", r."date", left(r."date", 4)::integer
+FROM json_to_recordset(?::json) AS r("candidate" text, "title" text, "mentor" integer, "mentor_name" text, "date" text)
+WHERE r."date" <= to_char(now() AT TIME ZONE 'Europe/Skopje', 'YYYY-MM-DD')
+  AND NOT EXISTS (
+    SELECT 1 FROM "doctoral_dissertations" d
+    WHERE lower(regexp_replace(trim(d."student_name"), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(trim(r."candidate"), '[[:space:]]+', ' ', 'g'))
+  )`;
+
 // Binding: the body members as JSON ({body, position, staff, sort}).
 export const insertBodyMembersSql = `INSERT INTO "faculty_body_members" ("body", "position", "staff", "sort")
 SELECT r."body", r."position", r."staff", r."sort"

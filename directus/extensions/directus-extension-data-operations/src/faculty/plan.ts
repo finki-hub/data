@@ -1,6 +1,7 @@
 import type {
   Center,
   DeanOffice,
+  Defence,
   InstituteLink,
   InstitutePage,
   KadarEntry,
@@ -40,6 +41,8 @@ export type Pages = {
   readonly centers: readonly Center[];
   readonly council: readonly Person[];
   readonly dean: DeanOffice;
+  // The announced defences, or why the defences page could not be read.
+  readonly defences: readonly Defence[] | { readonly failed: string };
   readonly institutes: ReadonlyArray<{
     readonly link: InstituteLink;
     readonly page: InstitutePage;
@@ -65,6 +68,15 @@ export type Plan = {
     readonly head: null | number;
     readonly name: string;
     readonly page: null | string;
+  }>;
+  // The announced defences with the staff member of their mentor (when one
+  // mentor matches), or null when the page could not be read.
+  readonly defences: null | ReadonlyArray<{
+    readonly candidate: string;
+    readonly date: string;
+    readonly mentor: null | number;
+    readonly mentor_name: null | string;
+    readonly title: string;
   }>;
   readonly institutes: ReadonlyArray<{
     readonly head: null | number;
@@ -361,11 +373,37 @@ export const buildPlan = (
     });
   }
 
+  if ('failed' in pages.defences) {
+    issues.push({
+      body: bodyNames.defences,
+      detail: pages.defences.failed,
+      email: null,
+      kind: 'defences_page',
+      name: 'Doctoral defences page',
+      profile: null,
+    });
+  }
+  const mentorOf = matcherOf(staff);
+
   flagTerm(pages, term, resolver);
 
   return {
     bodyMembers,
     centers,
+    defences:
+      'failed' in pages.defences
+        ? null
+        : pages.defences.map(({ candidate, date, mentor, title }) => ({
+            candidate,
+            date,
+            mentor:
+              mentor === null
+                ? null
+                : (mentorOf({ email: null, name: mentor, profile: null })
+                    ?.staff ?? null),
+            mentor_name: mentor,
+            title,
+          })),
     institutes,
     issues,
     members,

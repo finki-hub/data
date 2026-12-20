@@ -18,6 +18,11 @@ export const centersPagePath = `${structurePath}instituti-i-centri/centri/`;
 export const partnersPagePath =
   '/za-nas/administracija-i-dokumenti/partnerstva/';
 
+// The doctoral studies page's tab of announced public defences of doctoral
+// dissertations.
+export const defencesPagePath =
+  '/studii-2/vidovi-studii/doktorski-studii/javni-odbrani-na-doktorski-disertacii/';
+
 // The tiers of the partners, in the page's order, each with the class
 // suffix the page gives its group (`partners-group-supported-by`).
 export const partnerTiers = [
@@ -47,6 +52,7 @@ export const partnerGroups: Readonly<Record<string, PartnerTier>> = {
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [
   'deans_office',
+  'defences_page',
   'missing_syllabus',
   'partners_page',
   'unmatched_person',
@@ -66,6 +72,7 @@ export const bodyNames = {
   council: 'Teaching and research council',
   curricula: 'Curricula',
   dean: 'Management board',
+  defences: 'Doctoral defences',
   institutes: 'Institutes',
   partners: 'Partners',
 } as const;
