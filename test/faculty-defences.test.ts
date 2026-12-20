@@ -88,6 +88,16 @@ describe('the doctoral defences page', () => {
     ).toMatchObject({ mentors: ['Доце Петров'], title: 'Наслов' });
   });
 
+  test('reads the title after the candidate and the mentor up to a dateline without its comma', () => {
+    expect(
+      parseDefences(
+        announcement(
+          'На 5.3.2027 во Универзитетот „Св. Кирил и Методиј“ кандидатот Иван Иванов ќе го брани трудот „Наслов“ под менторство на ред. проф. д-р Марјан Гушев. Скопје 20.02.2027 година',
+        ),
+      ).defences[0],
+    ).toMatchObject({ mentors: ['Марјан Гушев'], title: 'Наслов' });
+  });
+
   test('ends the tab at its own closing tag, before the next tab', () => {
     expect(
       parseDefences(
@@ -225,7 +235,7 @@ describe('the defences of the faculty structure plan', () => {
     expect(plan.issues).toContainEqual(
       expect.objectContaining({
         detail:
-          'defences: an announcement without a date, candidate or title: Одбраната е одложена.',
+          'defences: an announcement that could not be read: Одбраната е одложена.',
         kind: 'defences_page',
       }),
     );

@@ -378,8 +378,7 @@ export const buildPlan = (
     'failed' in pages.defences
       ? [pages.defences.failed]
       : pages.defences.unreadable.map(
-          (text) =>
-            `defences: an announcement without a date, candidate or title: ${text}`,
+          (text) => `defences: an announcement that could not be read: ${text}`,
         );
   for (const detail of unreadDefences) {
     issues.push({

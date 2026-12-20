@@ -322,11 +322,13 @@ const defenceDate =
 const candidateStart = /кандидат(?:от|ката|ка)? (?:м-р\.? )?/iu;
 const candidateEnd = / ќе (?:го|ја) брани/u;
 const titleOpen = '„';
-const titleClose = /[“”"]/gu;
+const titleClosers: ReadonlySet<string> = new Set(['"', '“', '”']);
 const mentorStart = /под (?:ко)?менторство на /u;
-const mentorEnd = ' Скопје,';
+// The dateline that closes an announcement: "Скопје, 02.12.2026 година",
+// with or without its comma.
+const mentorEnd = / ?Скопје(?!\p{Letter})/u;
 // A title ends at its stop or a space: "Доце" is a name, not доц.
-const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)(?:\. ?| ))+/iu;
+const leadingTitles = /^(?:(?:ред|вонр|проф|доц|д-р|м-р)(?:\. ?| ))+/iu;
 // The longest name doctoral_dissertations keeps (varchar(255)).
 const longestName = 255;
 const sectionTag = /<(?<close>\/)?section\b[^>]*>/giu;
@@ -360,18 +362,27 @@ const mentorsOf = (text: string): string[] =>
     .map((name) => name.replace(leadingTitles, '').trim())
     .filter((name) => name !== '');
 
-// The quoted title: from the first „ to the last closing quote before the
-// mentors, so a title that quotes a term inside it stays whole.
+// The first quoted text, to the quote that closes it: a title that quotes
+// a term inside it („Анализа на „Х“ системи“) stays whole.
 const titleOf = (text: string): null | string => {
   const open = text.indexOf(titleOpen);
   if (open === -1) {
     return null;
   }
-  const mentors = text.search(mentorStart);
-  const quoted = text.slice(open + 1, mentors > open ? mentors : text.length);
-  const close = quoted.matchAll(titleClose).toArray().at(-1)?.index;
-  const title = close === undefined ? '' : quoted.slice(0, close).trim();
-  return title === '' ? null : title;
+  let depth = 0;
+  for (let index = open; index < text.length; index++) {
+    const character = text.charAt(index);
+    if (character === titleOpen) {
+      depth += 1;
+    } else if (titleClosers.has(character)) {
+      depth -= 1;
+      if (depth === 0) {
+        const title = text.slice(open + 1, index).trim();
+        return title === '' ? null : title;
+      }
+    }
+  }
+  return null;
 };
 
 // An announcement, or null when it names no date (or one no calendar has),
@@ -379,7 +390,8 @@ const titleOf = (text: string): null | string => {
 const defenceOf = (text: string): Defence | null => {
   const date = defenceDate.exec(text)?.groups;
   const candidate = between(text, candidateStart, candidateEnd);
-  const title = titleOf(text);
+  // The title the candidate defends: quotes before them name something else.
+  const title = titleOf(text.slice(Math.max(0, text.search(candidateEnd))));
   if (
     date === undefined ||
     candidate === null ||
@@ -389,7 +401,7 @@ const defenceOf = (text: string): Defence | null => {
     return null;
   }
   const { day = '', month = '', year = '' } = date;
-  const mentorText = between(`${text}${mentorEnd}`, mentorStart, mentorEnd);
+  const mentorText = between(`${text} Скопје`, mentorStart, mentorEnd);
   const mentors = mentorText === null ? [] : mentorsOf(mentorText);
   if (
     Number(day) < 1 ||

@@ -181,8 +181,9 @@ const kindLabels = {
         partners page issue means the partners page could not be read or changed
         shape: the partners stay as the last run left them. A defences page
         issue means the defences tab or one of its announcements could not be
-        read: no defence is added from it, so add one it names to Doctoral
-        Dissertations by hand once the defence has taken place.
+        read: the readable announcements are still added; add the defence it
+        names (or, for the tab, those on the page) to Doctoral Dissertations by
+        hand once it has taken place.
       </p>
       <ul>
         <li
