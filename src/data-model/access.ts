@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { DirectusRequest } from '../directus-request.js';
 import type { ModelCollectionKey } from '../schema.js';
 
+import { examScheduleFolder } from '../../directus/extensions/directus-extension-data-operations/src/exams/links.js';
+
 // Who may read what without signing in: the public policy and the MCP
 // read-only policy (the role of the MCP server's static token) read exactly
 // these collections and fields. Everything else (the Moodle users and their
@@ -140,7 +142,7 @@ export const publicReads: readonly PublicRead[] = [
 export const examScheduleFiles = {
   collection: 'directus_files',
   fields: ['id', 'filename_download', 'type', 'filesize'],
-  filter: { folder: { name: { _eq: 'Exam sessions' } } },
+  filter: { folder: { name: { _eq: examScheduleFolder } } },
 } as const;
 
 type InstalledRead =

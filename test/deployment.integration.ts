@@ -225,6 +225,35 @@ test('an exam schedule is public byte for byte', async () => {
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), schedule);
 });
 
+test('each exam session has a stable link to its schedule', async () => {
+  const list = await call('/exam-sessions', {}, false);
+  assert.equal(list.status, 200);
+  const sessions = z
+    .array(z.object({ link: z.string(), name: z.string(), slug: z.string() }))
+    .parse(await list.json());
+  assert.deepEqual(
+    sessions.find(({ name }) => name === '2099/2100 Јуни'),
+    {
+      link: '/exam-sessions/2099-2100-juni',
+      name: '2099/2100 Јуни',
+      slug: '2099-2100-juni',
+    },
+  );
+  const redirect = await call(
+    '/exam-sessions/2099-2100-juni',
+    { redirect: 'manual' },
+    false,
+  );
+  assert.equal(redirect.status, 302);
+  assert.ok(
+    redirect.headers
+      .get('location')
+      ?.endsWith(`/assets/${uploaded.scheduleFileId}/synthetic_session.pdf`),
+  );
+  const unknown = await call('/exam-sessions/no-such-session', {}, false);
+  assert.equal(unknown.status, 404);
+});
+
 const settingsPrompt = z.object({
   data: z.object({ ai_system_prompt: z.string().nullable() }),
 });
