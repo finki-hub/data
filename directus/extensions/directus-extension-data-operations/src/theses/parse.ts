@@ -91,7 +91,7 @@ const isLeap = (year: number): boolean =>
   (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 // The days of a month (1 to 12) of a year; none for any other month.
-const daysIn = (year: number, month: number): number =>
+export const daysIn = (year: number, month: number): number =>
   [31, isLeap(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
     month - 1
   ] ?? 0;

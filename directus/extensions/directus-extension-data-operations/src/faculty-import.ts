@@ -15,6 +15,7 @@ export const facultyImportId = 'finki-hub-faculty-import';
 export const facultyRunSummary = (summary: FacultyImportSummary) => ({
   counts: {
     centers: summary.centers,
+    defences: summary.defences,
     institutes: summary.institutes,
     issues: summary.issues,
     members: summary.members,

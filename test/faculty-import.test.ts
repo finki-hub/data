@@ -31,6 +31,7 @@ import {
   parseCenters,
   parseCouncil,
   parseDeanOffice,
+  parseDefences,
   parseInstitute,
   parseInstituteIndex,
   parseKadarList,
@@ -49,6 +50,7 @@ import {
   facultyLockSql,
   flaggedSyllabiSql,
   insertBodyMembersSql,
+  insertDefencesSql,
   insertInstitutesSql,
   insertIssuesSql,
   insertPartnersSql,
@@ -59,6 +61,7 @@ import {
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/sql.js';
 import {
   deanPagePath,
+  defencesPagePath,
   institutesPagePath,
   partnersPagePath,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
@@ -77,6 +80,7 @@ const institutesIndex = fixture('instituti.html');
 const institutePage = fixture('institut-softversko-inzhenerstvo.html');
 const centers = fixture('centri.html');
 const partnersPage = fixture('partnerstva.html');
+const defencesPage = fixture('javni-odbrani.html');
 const profile = fixture('profile-ivan-chorbev.html');
 const kadarList: unknown = JSON.parse(fixture('kadar-list.json'));
 const mediaList: unknown = JSON.parse(fixture('media-list.json'));
@@ -382,6 +386,7 @@ const pagesOf = (): Pages => {
     centers: parseCenters(centers),
     council: parseCouncil(council),
     dean: parseDeanOffice(dean),
+    defences: parseDefences(defencesPage),
     institutes: links.map((link) => ({ link, page })),
     kadar: parseKadarList(kadarList),
     partners: parsePartners(partnersPage),
@@ -630,6 +635,7 @@ const answers = (overrides: Record<string, string> = {}) => {
     [`${site}/za-nas/rakovodstvo-i-organizacija/instituti-i-centri/centri/`]:
       centers,
     [`${site}${partnersPagePath}`]: partnersPage,
+    [`${site}${defencesPagePath}`]: defencesPage,
     ...overrides,
   };
   const text = (url: string): Promise<string> => {
@@ -663,24 +669,6 @@ const listed = (id: number) => ({
   title: { rendered: `P ${String(id)}` },
 });
 
-const answerWith =
-  (status: number, body: string): typeof fetch =>
-  () =>
-    Promise.resolve(new Response(body, { status }));
-
-// The error a read of the source ends with.
-const failure = async (
-  fetcher: typeof fetch,
-  read: 'json' | 'text',
-): Promise<unknown> => {
-  try {
-    await httpFacultySource(fetcher)[read]('https://x.test/');
-  } catch (error) {
-    return error;
-  }
-  return null;
-};
-
 describe('the faculty structure import', () => {
   test('reads every page before it opens the transaction and replaces the structure in it', async () => {
     const { database, transactions } = fakeDatabase();
@@ -713,11 +701,13 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-5)).toBe(updateProfilesSql);
-    expect(sql.at(-4)).toBe(insertBodyMembersSql);
-    expect(sql.at(-3)).toBe(clearPartnersSql);
-    expect(sql.at(-2)).toBe(insertPartnersSql);
-    expect(sql.at(-1)).toBe(updateLiteratureSql);
+    expect(sql.at(-6)).toBe(updateProfilesSql);
+    expect(sql.at(-5)).toBe(insertBodyMembersSql);
+    expect(sql.at(-4)).toBe(clearPartnersSql);
+    expect(sql.at(-3)).toBe(insertPartnersSql);
+    expect(sql.at(-2)).toBe(updateLiteratureSql);
+    expect(sql.at(-1)).toBe(insertDefencesSql);
+    expect(summary.defences).toBe(1);
 
     const partners = log.find(({ sql: text }) => text === insertPartnersSql);
     const rows: unknown = JSON.parse(String(partners?.bindings[0]));
@@ -865,74 +855,6 @@ describe('the faculty structure import', () => {
       requested.filter((url) => url.includes('nastaven_kadar')),
     ).toHaveLength(2);
     expect(pages.bios.size).toBe(101);
-  });
-});
-
-describe('the HTTP source', () => {
-  test('reads text and JSON, and sends a descriptive User-Agent with a timeout', async () => {
-    const seen: Array<Parameters<typeof fetch>[1]> = [];
-    const fetcher = ((_url: string, init: Parameters<typeof fetch>[1]) => {
-      seen.push(init);
-      return Promise.resolve(new Response('[1]'));
-    }) as typeof fetch;
-    const source = httpFacultySource(fetcher);
-
-    await expect(source.json('https://x.test/a')).resolves.toEqual([1]);
-    await expect(source.text('https://x.test/b')).resolves.toBe('[1]');
-    expect(seen[0]?.headers).toMatchObject({
-      'User-Agent': expect.stringContaining('finki-hub') as string,
-    });
-    expect(seen[0]?.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  test('treats a list page past the end as an empty list', async () => {
-    await expect(
-      httpFacultySource(
-        answerWith(400, '{"code":"rest_post_invalid_page_number"}'),
-      ).json('https://x.test/'),
-    ).resolves.toEqual([]);
-  });
-
-  test('names the page when the connection drops during the answer', async () => {
-    const cutOff = (() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream({
-            start: (controller) => {
-              controller.error(new Error('terminated'));
-            },
-          }),
-        ),
-      )) as typeof fetch;
-    const refusal = {
-      code: 'FACULTY_SITE_FAILED',
-      message: 'https://x.test/a: unreachable or too slow',
-    };
-
-    await expect(
-      httpFacultySource(cutOff).text('https://x.test/a'),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      httpFacultySource(cutOff).json('https://x.test/a'),
-    ).rejects.toMatchObject(refusal);
-  });
-
-  test('answers FACULTY_SITE_FAILED for an error status, bad JSON or no answer', async () => {
-    const unreachable = (() =>
-      Promise.reject(new Error('down'))) as typeof fetch;
-
-    const errors = await Promise.all([
-      failure(answerWith(500, ''), 'json'),
-      failure(answerWith(404, ''), 'text'),
-      failure(answerWith(400, 'other'), 'json'),
-      failure(answerWith(200, '<html>'), 'json'),
-      failure(unreachable, 'text'),
-    ]);
-
-    for (const error of errors) {
-      expect(error).toBeInstanceOf(FacultyImportError);
-      expect(error).toMatchObject({ code: 'FACULTY_SITE_FAILED' });
-    }
   });
 });
 

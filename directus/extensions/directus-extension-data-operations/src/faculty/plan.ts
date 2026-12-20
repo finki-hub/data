@@ -1,6 +1,7 @@
 import type {
   Center,
   DeanOffice,
+  DefencesPage,
   InstituteLink,
   InstitutePage,
   KadarEntry,
@@ -40,6 +41,8 @@ export type Pages = {
   readonly centers: readonly Center[];
   readonly council: readonly Person[];
   readonly dean: DeanOffice;
+  // The announced defences, or why the defences page could not be read.
+  readonly defences: DefencesPage | { readonly failed: string };
   readonly institutes: ReadonlyArray<{
     readonly link: InstituteLink;
     readonly page: InstitutePage;
@@ -65,6 +68,16 @@ export type Plan = {
     readonly head: null | number;
     readonly name: string;
     readonly page: null | string;
+  }>;
+  // The announced defences with the staff member of their mentor (when
+  // exactly one of the mentors matches), or null when the page could not
+  // be read.
+  readonly defences: null | ReadonlyArray<{
+    readonly candidate: string;
+    readonly date: string;
+    readonly mentor: null | number;
+    readonly mentor_name: null | string;
+    readonly title: string;
   }>;
   readonly institutes: ReadonlyArray<{
     readonly head: null | number;
@@ -361,11 +374,50 @@ export const buildPlan = (
     });
   }
 
+  const unreadDefences =
+    'failed' in pages.defences
+      ? [pages.defences.failed]
+      : pages.defences.unreadable.map(
+          (text) => `defences: an announcement that could not be read: ${text}`,
+        );
+  for (const detail of unreadDefences) {
+    issues.push({
+      body: bodyNames.defences,
+      detail,
+      email: null,
+      kind: 'defences_page',
+      name: 'Doctoral defences page',
+      profile: null,
+    });
+  }
+
   flagTerm(pages, term, resolver);
 
   return {
     bodyMembers,
     centers,
+    defences:
+      'failed' in pages.defences
+        ? null
+        : pages.defences.defences.map(({ candidate, date, mentors, title }) => {
+            const linked = new Set(
+              mentors.flatMap((name) => {
+                const id = resolver.match({
+                  email: null,
+                  name,
+                  profile: null,
+                })?.staff;
+                return id === undefined ? [] : [id];
+              }),
+            );
+            return {
+              candidate,
+              date,
+              mentor: linked.size === 1 ? ([...linked][0] ?? null) : null,
+              mentor_name: mentors.length === 0 ? null : mentors.join(', '),
+              title,
+            };
+          }),
     institutes,
     issues,
     members,

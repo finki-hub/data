@@ -35,6 +35,7 @@ const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
 const issueKindLabels = {
   deans_office: "Dean's office",
+  defences_page: 'Defences page',
   missing_syllabus: 'No syllabus page',
   partners_page: 'Partners page',
   unmatched_person: 'Unmatched',
@@ -178,7 +179,11 @@ const kindLabels = {
         curriculum entry whose syllabus link leads to a code the site does not
         know: correct the entry's link (or its code) under Curriculum. A
         partners page issue means the partners page could not be read or changed
-        shape: the partners stay as the last run left them.
+        shape: the partners stay as the last run left them. A defences page
+        issue means the defences tab or one of its announcements could not be
+        read: the readable announcements are still added; add the defence it
+        names (or, for the tab, those on the page) to Doctoral Dissertations by
+        hand once it has taken place.
       </p>
       <ul>
         <li

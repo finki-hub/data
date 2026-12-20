@@ -5,7 +5,7 @@ import type { SqlClient, SqlDatabase } from '../coordination/sql-port.js';
 import type { Log } from '../teaching-rebuild.js';
 import type { StaffRef } from './match.js';
 
-import { json, openGuard, run } from '../coordination/sql-run.js';
+import { affected, json, openGuard, run } from '../coordination/sql-run.js';
 import { UnrecognizedPageError } from './html.js';
 import {
   type Book,
@@ -14,6 +14,7 @@ import {
   parseCenters,
   parseCouncil,
   parseDeanOffice,
+  parseDefences,
   parseInstitute,
   parseInstituteIndex,
   parseKadarList,
@@ -36,6 +37,7 @@ import {
   flaggedSyllabiSql,
   insertBodyMembersSql,
   insertCentersSql,
+  insertDefencesSql,
   insertInstitutesSql,
   insertIssuesSql,
   insertMembersSql,
@@ -51,6 +53,7 @@ import {
   councilPagePath,
   deanPagePath,
   defaultFacultySite,
+  defencesPagePath,
   institutesPagePath,
   partnersPagePath,
   syllabusPath,
@@ -89,6 +92,8 @@ export type FacultyImportSummary = {
   readonly bios: number;
   readonly centers: number;
   readonly council: number;
+  // The defences added to doctoral_dissertations by this run.
+  readonly defences: number;
   readonly institutes: number;
   readonly issues: number;
   readonly members: number;
@@ -180,15 +185,16 @@ const spaced = (feed: FacultyFeed): FacultySource => {
   };
 };
 
-// The partners page, or why it could not be read: a partners page that
-// fails or changed shape keeps the last partners and is listed in Needs
-// attention, without failing the structure import.
-const readPartners = async (
+// A page that is not worth failing the structure import, or why it could
+// not be read: a page that fails or changed shape keeps what the last run
+// wrote and is listed in Needs attention.
+const readOptional = async <Value>(
   source: FacultySource,
-  site: string,
-): Promise<Pages['partners']> => {
+  url: string,
+  parse: (html: string) => Value,
+): Promise<Value | { readonly failed: string }> => {
   try {
-    return parsePartners(await source.text(`${site}${partnersPagePath}`));
+    return parse(await source.text(url));
   } catch (error) {
     if (
       error instanceof UnrecognizedPageError ||
@@ -226,7 +232,16 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     });
   }
   const centers = parseCenters(await source.text(`${site}${centersPagePath}`));
-  const partners = await readPartners(source, site);
+  const partners = await readOptional(
+    source,
+    `${site}${partnersPagePath}`,
+    parsePartners,
+  );
+  const defences = await readOptional(
+    source,
+    `${site}${defencesPagePath}`,
+    parseDefences,
+  );
 
   const kadar: ReturnType<typeof parseKadarList> = [];
   for (let page = 1; ; page++) {
@@ -269,6 +284,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     centers,
     council,
     dean,
+    defences,
     institutes,
     kadar,
     partners,
@@ -459,10 +475,15 @@ export const runFacultyImport = async (
         })),
       ),
     ]);
+    const defences =
+      plan.defences === null
+        ? 0
+        : await affected(client, insertDefencesSql, [json(plan.defences)]);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       centers: plan.centers.length,
       council: plan.bodyMembers.filter(({ body }) => body === 'council').length,
+      defences,
       institutes: plan.institutes.length,
       issues: plan.issues.length,
       members: plan.members.length,

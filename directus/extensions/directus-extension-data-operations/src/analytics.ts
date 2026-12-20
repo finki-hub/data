@@ -35,6 +35,7 @@ export const countKeys = [
   'centers',
   'committee',
   'counted',
+  'defences',
   'exams',
   'failed',
   'fetched',

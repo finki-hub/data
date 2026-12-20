@@ -291,14 +291,16 @@ list is refused without writing anything, and so is a list shorter than
 the stored theses, since the faculty never deletes one; the button's
 **Accept fewer theses** lets through a run that is meant to shrink.
 
-**Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand: no
-system lists them. Each row has the candidate, the title (Macedonian and
+**Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand, with
+new defences added by the faculty structure import: no system lists them. Each row has the candidate, the title (Macedonian and
 English, when known), the program, the defence date and the mentor, linked
 to **Staff** (whose form lists their **Mentored Dissertations**) and kept
 as written. The faculty's list of defended dissertations and its defence
 announcements are the sources; the older announcements name no mentor or
-program. A staff member on the faculty's list of accredited mentors for
-doctoral studies has **Doctoral Mentor** on.
+program. The faculty structure import adds each newly announced defence
+once its day has passed (see [Faculty structure](#faculty-structure)). A
+staff member on the faculty's list of accredited mentors for doctoral
+studies has **Doctoral Mentor** on.
 
 `bachelor_thesis_staff` and `master_thesis_staff` are derived in the same
 transaction: each staff member's role (mentor, a master's committee
@@ -374,6 +376,20 @@ page drops is dropped here; the logos (inline images on the page) are not
 kept. A partners page that cannot be read or whose groups the parser does
 not know does not fail the run: the partners stay as the last run left them
 and **Needs attention** lists the partners page.
+
+It also reads the announced public defences of doctoral dissertations (the
+**Јавни одбрани на докторски дисертации** tab of
+`/studii-2/vidovi-studii/doktorski-studii/`): the date, the candidate, the
+title as quoted and the mentors. The day after a defence, a candidate
+`doctoral_dissertations` does not have yet (by name, case and spacing
+aside) is added with them once, the mentor linked to staff when a single
+one matches by name; program and English title stay for a person to fill
+in. It never changes or removes a row: correct a row rather than delete it,
+since a deleted one comes back while its announcement is on the page. The
+announcements leave the page some time after the defence, so a defence the
+import missed is added by hand. A tab or announcement the parser cannot
+read does not fail the run: the others are still added and **Needs
+attention** lists the defences page.
 
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of

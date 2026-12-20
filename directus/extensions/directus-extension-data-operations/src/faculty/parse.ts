@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { daysIn } from '../theses/parse.js';
 import {
   attribute,
   decodeEntities,
@@ -44,6 +45,27 @@ export type DeanOffice = {
     readonly person: Person;
     readonly position: string;
   }>;
+};
+
+// A public defence of a doctoral dissertation the defences page announces.
+export type Defence = {
+  // The candidate's name, without the м-р the page writes before it.
+  readonly candidate: string;
+  // The day of the defence, YYYY-MM-DD.
+  readonly date: string;
+  // The mentors as the page names them, without their titles; none when
+  // the announcement names none.
+  readonly mentors: readonly string[];
+  // The title as the announcement quotes it, which can be shorter than the
+  // dissertation's own.
+  readonly title: string;
+};
+
+// The defences page: the announcements read, and the start of each one
+// that could not be read.
+export type DefencesPage = {
+  readonly defences: readonly Defence[];
+  readonly unreadable: readonly string[];
 };
 
 export type InstituteLink = { readonly name: string; readonly page: string };
@@ -291,6 +313,156 @@ export const parsePartners = (html: string): Partner[] => {
     throw new UnrecognizedPageError('partners: no card opens a site');
   }
   return partners;
+};
+
+const announcementHeading = /С\s*О\s*О\s*П\s*Ш\s*Т\s*Е\s*Н\s*И\s*Е/u;
+// The announcement's text is collapsed by textOf: one space between words.
+const defenceDate =
+  /(?<!\p{Letter})На (?<day>\d{1,2})\. ?(?<month>\d{1,2})\. ?(?<year>\d{4})/u;
+const candidateStart = /кандидат(?:от|ката|ка)? (?:м-р\.? )?/iu;
+const candidateEnd = / ќе (?:го|ја) брани/u;
+const titleOpen = '„';
+const titleClosers: ReadonlySet<string> = new Set(['"', '“', '”']);
+const mentorStart = /под (?:ко)?менторство на /u;
+// The dateline that closes an announcement: "Скопје, 02.12.2026 година",
+// with or without its comma.
+const mentorEnd = / ?Скопје(?!\p{Letter})/u;
+// A title ends at its stop or a space: "Доце" is a name, not доц.
+const leadingTitles = /^(?:(?:ред|вонр|проф|доц|д-р|м-р)(?:\. ?| ))+/iu;
+// The longest name doctoral_dissertations keeps (varchar(255)).
+const longestName = 255;
+const sectionTag = /<(?<close>\/)?section\b[^>]*>/giu;
+const mentorSeparator = / и |, ?/u;
+const trailingStop = /\.$/u;
+
+const padded = (value: string): string => value.padStart(2, '0');
+
+// The text after the first match of a pattern up to the first match of an
+// end after it, or null when either is missing.
+const between = (
+  text: string,
+  start: RegExp,
+  end: RegExp | string,
+): null | string => {
+  const found = start.exec(text);
+  if (found === null) {
+    return null;
+  }
+  const rest = text.slice(found.index + found[0].length);
+  const stop = typeof end === 'string' ? rest.indexOf(end) : rest.search(end);
+  return stop === -1 ? null : rest.slice(0, stop).trim();
+};
+
+// The mentors of an announcement without their titles: "проф. д-р Миле
+// Јованов" is Миле Јованов, two mentors "А и Б".
+const mentorsOf = (text: string): string[] =>
+  text
+    .replace(trailingStop, '')
+    .split(mentorSeparator)
+    .map((name) => name.replace(leadingTitles, '').trim())
+    .filter((name) => name !== '');
+
+// The first quoted text, to the quote that closes it: a title that quotes
+// a term inside it („Анализа на „Х“ системи“) stays whole.
+const titleOf = (text: string): null | string => {
+  const open = text.indexOf(titleOpen);
+  if (open === -1) {
+    return null;
+  }
+  let depth = 0;
+  for (let index = open; index < text.length; index++) {
+    const character = text.charAt(index);
+    if (character === titleOpen) {
+      depth += 1;
+    } else if (titleClosers.has(character)) {
+      depth -= 1;
+      if (depth === 0) {
+        const title = text.slice(open + 1, index).trim();
+        return title === '' ? null : title;
+      }
+    }
+  }
+  return null;
+};
+
+// An announcement, or null when it names no date (or one no calendar has),
+// candidate or title, or a name too long to keep.
+const defenceOf = (text: string): Defence | null => {
+  const date = defenceDate.exec(text)?.groups;
+  const candidate = between(text, candidateStart, candidateEnd);
+  // The title the candidate defends: quotes before them name something else.
+  const title = titleOf(text.slice(Math.max(0, text.search(candidateEnd))));
+  if (
+    date === undefined ||
+    candidate === null ||
+    candidate === '' ||
+    title === null
+  ) {
+    return null;
+  }
+  const { day = '', month = '', year = '' } = date;
+  const mentorText = between(`${text} Скопје`, mentorStart, mentorEnd);
+  const mentors = mentorText === null ? [] : mentorsOf(mentorText);
+  if (
+    Number(day) < 1 ||
+    Number(day) > daysIn(Number(year), Number(month)) ||
+    candidate.length > longestName ||
+    mentors.join(', ').length > longestName
+  ) {
+    return null;
+  }
+  return {
+    candidate,
+    date: `${year}-${padded(month)}-${padded(day)}`,
+    mentors,
+    title,
+  };
+};
+
+// The tab's HTML from its opening tag to its own closing tag: the tabs
+// hold sections of their own, so the first closing tag need not be its end.
+const tabOf = (html: string, start: number): string => {
+  let depth = 1;
+  for (const tag of html.slice(start).matchAll(sectionTag)) {
+    depth += tag.groups?.['close'] === undefined ? 1 : -1;
+    if (depth === 0) {
+      return html.slice(start, start + tag.index);
+    }
+  }
+  throw new UnrecognizedPageError('defences: the defences tab does not end');
+};
+
+// The doctoral studies page's tab of public defences: one announcement
+// (СООПШТЕНИЕ) per defence, written as prose: on the date, the candidate
+// defends the quoted title under the mentor. No announcement is a page
+// without upcoming defences; one that cannot be read (a postponement, a
+// new wording) is set aside without losing the others.
+export const parseDefences = (html: string): DefencesPage => {
+  const panel = elements(html, 'section', 'page-tabs__panel').find(({ open }) =>
+    (attribute(open, 'id') ?? '').endsWith(
+      '-panel-javni-odbrani-na-doktorski-disertacii',
+    ),
+  );
+  if (panel === undefined) {
+    throw new UnrecognizedPageError('defences: no defences tab');
+  }
+  const tab = textOf(tabOf(html, html.indexOf(panel.open) + panel.open.length));
+  const [before = '', ...announcements] = tab.split(announcementHeading);
+  const defences: Defence[] = [];
+  // Text before the first announcement is one written in a way not known
+  // here.
+  const unreadable: string[] =
+    before.trim() === '' ? [] : [before.trim().slice(0, 120)];
+  for (const announcement of announcements) {
+    const text = announcement.trim();
+    const defence = defenceOf(text);
+    if (defence === null) {
+      unreadable.push(text.slice(0, 120));
+    } else {
+      defences.push(defence);
+    }
+  }
+  return { defences, unreadable };
 };
 
 const kadarSchema = z.array(
