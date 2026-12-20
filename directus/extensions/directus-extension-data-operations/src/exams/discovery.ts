@@ -1,6 +1,6 @@
 import type { ExamRow } from './parse.js';
 
-import { attribute, elements, textOf } from '../faculty/html.js';
+import { attribute, elements, region, textOf } from '../faculty/html.js';
 
 // Where the faculty announces its exam schedules, and how a schedule's
 // title names the exam sessions it is for. The schedule page lists the
@@ -53,16 +53,27 @@ export const schedulePosts = (html: string): AnnouncedSchedule[] =>
     return href !== null && isScheduleTitle(title) ? [{ href, title }] : [];
   });
 
-// A post's title and the address of every link in it.
-export const postLinks = (
-  html: string,
-): { readonly links: string[]; readonly title: string } => {
-  const heading = elements(html, 'h1', 'page-content__title')[0];
-  const links = elements(html, 'a').flatMap(({ open }) => {
-    const href = attribute(open, 'href');
-    return href === null ? [] : [href];
-  });
-  return { links, title: heading === undefined ? '' : textOf(heading.inner) };
+// The address of every link in a post's body (its text up to the end of
+// the article, not the site's menus and sidebars).
+export const postLinks = (html: string): string[] =>
+  elements(region(html, 'page-content__body', '</article>'), 'a').flatMap(
+    ({ open }) => {
+      const href = attribute(open, 'href');
+      return href === null ? [] : [href];
+    },
+  );
+
+// Whether a link is to a PDF: a schedule in a PDF has no exams to read.
+export const isPdfLink = (href: string, site: string): boolean => {
+  try {
+    const url = new URL(href, site);
+    return (
+      url.pathname.toLowerCase().endsWith('.pdf') ||
+      url.pathname.startsWith('/:b:/')
+    );
+  } catch {
+    return false;
+  }
 };
 
 // A SharePoint share link of an Excel file: /:x:/<kind>/personal/<user>/
@@ -70,7 +81,8 @@ export const postLinks = (
 const excelShare =
   /^\/:x:\/[a-z]\/(?:personal\/(?<user>[^/]+)|(?<site>[^/]+))\/(?<token>[\w-]+)\/?$/u;
 
-const sharepointHost = /^[\w-]+\.sharepoint\.com$/u;
+// A SharePoint host, where the faculty shares its files from.
+export const sharepointHost = /^[\w-]+\.sharepoint\.com$/u;
 
 // Where an Excel schedule a link points at downloads from: SharePoint's
 // download page for a share link of an Excel file, or the link itself for

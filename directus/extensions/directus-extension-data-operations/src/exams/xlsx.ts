@@ -21,6 +21,8 @@ export type Sheet = {
   readonly name: string;
 };
 
+const largestEntry = 64 * 1_024 * 1_024;
+
 export class XlsxError extends Error {
   public override readonly name = 'XlsxError';
 }
@@ -65,7 +67,9 @@ const entryContent = (
     return data;
   }
   if (entry.method === 8) {
-    return inflateRawSync(data);
+    // A schedule's sheet is well under 64 MB inflated; a larger entry is
+    // refused rather than read into memory.
+    return inflateRawSync(data, { maxOutputLength: largestEntry });
   }
   throw new XlsxError(`zip entry ${entry.name}: unsupported compression`);
 };

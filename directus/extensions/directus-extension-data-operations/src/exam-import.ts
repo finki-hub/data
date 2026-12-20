@@ -2,7 +2,7 @@ import { defineOperationApi } from '@directus/extensions-sdk';
 
 import { type Counts, trackedRun, triggerOf } from './analytics.js';
 import { sqlDatabase } from './coordinate.js';
-import { discoverSchedules } from './exams/discover.js';
+import { discoverSchedules, type DiscoverySummary } from './exams/discover.js';
 import { examFiles } from './exams/files.js';
 import { type ExamImportSummary, runExamImport } from './exams/import.js';
 import {
@@ -46,6 +46,26 @@ export const checkedExamImport = (summary: ExamRunResult): ExamRunResult => {
   return summary;
 };
 
+// The discovery's summary; one that fails as a whole is reported, and the
+// import of the stored files runs all the same.
+const discoverOrReport = async (
+  context: Parameters<typeof directusScheduleStore>[0],
+): Promise<DiscoverySummary> => {
+  try {
+    return await discoverSchedules(
+      httpScheduleFeed(),
+      directusScheduleStore(context),
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      added: [],
+      failed: [`schedule discovery: ${message}`],
+      replaced: [],
+    };
+  }
+};
+
 // Adds and updates the exam sessions of the schedules the faculty
 // announced (exams/discover.ts), then reads the Excel file of every exam
 // session into exams and matches them to courses. Run by Data / Import
@@ -61,10 +81,7 @@ export default defineOperationApi({
           trigger: triggerOf(context.accountability),
         },
         async (): Promise<ExamRunResult> => {
-          const discovered = await discoverSchedules(
-            httpScheduleFeed(),
-            directusScheduleStore(context),
-          );
+          const discovered = await discoverOrReport(context);
           const summary = await runExamImport(
             sqlDatabase(context.database),
             examFiles(context),

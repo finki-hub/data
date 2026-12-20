@@ -18,6 +18,7 @@ import {
   sessionKey,
   sessionsOf,
 } from '../directus/extensions/directus-extension-data-operations/src/exams/discovery.js';
+import { httpScheduleFeed } from '../directus/extensions/directus-extension-data-operations/src/exams/schedule-store.js';
 
 // The schedule of the first winter colloquiums of 2026/2027, as FINKI
 // published it.
@@ -97,12 +98,14 @@ describe('the announced schedules', () => {
     const posts =
       post(`${board}upis/`, 'Упис на нови студенти') +
       post(`${board}raspored/`, kolPost);
-    const html = `<h1 class="page-content__title">${kolPost}</h1><p>Во прилог е распоредот (<a class="x_OWAAutoLink" title="Original URL" href="${share}" data-auth="NotApplicable">линк</a>).</p><a href="${board}">Огласна Табла</a>`;
+    const html = `<nav><a href="${shareOf('MENU')}">мени</a></nav><article><h1 class="page-content__title">${kolPost}</h1><div class="page-content__body"><p>Во прилог е распоредот (<a class="x_OWAAutoLink" title="Original URL" href="${share}" data-auth="NotApplicable">линк</a>).</p><a href="${board}">Огласна Табла</a></div></article><aside><a href="${shareOf('SIDE')}">x</a></aside>`;
 
     expect(schedulePosts(posts)).toEqual([
       { href: `${board}raspored/`, title: kolPost },
     ]);
-    expect(postLinks(html)).toEqual({ links: [share, board], title: kolPost });
+    // Only the post's body: not the menus or the sidebar.
+    expect(postLinks(html)).toEqual([share, board]);
+    expect(() => postLinks('<p>no post</p>')).toThrow();
   });
 
   test('downloads a shared Excel file through SharePoint, an .xlsx of the site as it is, nothing else', () => {
@@ -275,6 +278,12 @@ const pagesWith = (extra: Record<string, string> = {}) => ({
 
 const nothing = { added: [], failed: [], replaced: [] };
 
+const anchor = (href: string): string => `<a href="${href}">линк</a>`;
+
+// A post of the board linking the addresses.
+const postPage = (...links: string[]): string =>
+  `<article><div class="page-content__body">${links.map(anchor).join('')}</div></article>`;
+
 describe('the schedule discovery', () => {
   test('adds the session of a new schedule with its file', async () => {
     const { store, writes } = fakeStore([
@@ -322,8 +331,8 @@ describe('the schedule discovery', () => {
   test('reads the schedules the announcements post, the schedule page first', async () => {
     const { store, writes } = fakeStore([]);
     const pages = pagesWith({
-      [`${board}a/`]: `<a href="${shareOf('OTHER')}">линк</a>`,
-      [`${board}b/`]: `<a href="${share}">линк</a>`,
+      [`${board}a/`]: postPage(shareOf('OTHER')),
+      [`${board}b/`]: postPage(share),
       [board]: post(`${board}a/`, kol) + post(`${board}b/`, january),
     });
     const feed = fakeFeed(pages, {
@@ -332,12 +341,13 @@ describe('the schedule discovery', () => {
     });
 
     // The colloquium comes from the page and the post's other file for it
-    // is left; the January post links the page's file, read once.
+    // is left; the January post links the page's file, which names its
+    // session too.
     await expect(discoverSchedules(feed, store)).resolves.toEqual({
       ...nothing,
-      added: [kolSession],
+      added: [kolSession, '2026/2027 Јануари'],
     });
-    expect(writes).toHaveLength(1);
+    expect(writes).toHaveLength(2);
   });
 
   test('reports what it cannot read and goes on', async () => {
@@ -369,6 +379,66 @@ describe('the schedule discovery', () => {
     ).resolves.toEqual(nothing);
   });
 
+  test('replaces a stored file it cannot read', async () => {
+    const { store, writes } = fakeStore([
+      { file: 'gone', id: 43, name: kolSession },
+    ]);
+
+    await expect(
+      discoverSchedules(fakeFeed(pagesWith(), { [download]: workbook }), store),
+    ).resolves.toEqual({ ...nothing, replaced: [kolSession] });
+    expect(writes).toMatchObject([{ kind: 'replace', session: 43 }]);
+  });
+
+  test('follows the relative links of the board to its posts, no link elsewhere, and stays quiet about a dead post of a kept session', async () => {
+    const { store, writes } = fakeStore([
+      { file: 'f43', id: 43, name: kolSession },
+    ]);
+    const pages = pagesWith({
+      [`${board}b/`]: postPage(shareOf('JAN')),
+      [board]:
+        post('/announcements/b/', january) +
+        post('https://example.com/announcements/c/', january) +
+        post(`${board}gone/`, kol),
+    });
+    const feed = fakeFeed(pages, { [downloadOf('JAN')]: workbook });
+
+    await expect(discoverSchedules(feed, store)).resolves.toEqual({
+      ...nothing,
+      added: ['2026/2027 Јануари'],
+    });
+    expect(writes).toMatchObject([{ kind: 'add', name: '2026/2027 Јануари' }]);
+  });
+
+  test('reports a schedule post without a schedule link, not one with a PDF', async () => {
+    const { store } = fakeStore([]);
+    const pages = pagesWith({
+      [`${board}a/`]: postPage(board),
+      [`${board}b/`]: postPage(`${sharepoint}/:b:/g/personal/someone/PDF?e=1`),
+      [board]: post(`${board}a/`, january) + post(`${board}b/`, january),
+    });
+
+    await expect(
+      discoverSchedules(fakeFeed(pages, { [download]: workbook }), store),
+    ).resolves.toEqual({
+      ...nothing,
+      added: [kolSession],
+      failed: [`${january}: no link to an Excel or PDF schedule`],
+    });
+  });
+
+  test('stays quiet about a dead link of a session this run gave a file', async () => {
+    const { store } = fakeStore([]);
+    const pages = pagesWith({
+      [`${board}a/`]: postPage(shareOf('GONE')),
+      [board]: post(`${board}a/`, kol),
+    });
+
+    await expect(
+      discoverSchedules(fakeFeed(pages, { [download]: workbook }), store),
+    ).resolves.toEqual({ ...nothing, added: [kolSession] });
+  });
+
   test('reports a failed write and goes on', async () => {
     const { store } = fakeStore([]);
     const failing: ScheduleStore = {
@@ -385,5 +455,69 @@ describe('the schedule discovery', () => {
       ...nothing,
       failed: [`${kolSession}: storage unavailable`],
     });
+  });
+});
+
+// A response of a status, with a body unless it redirects.
+const answer = (
+  status: number,
+  headers: Record<string, string> = {},
+  body = '',
+): Response =>
+  new Response(status >= 300 && status < 400 ? null : body, {
+    headers,
+    status,
+  });
+
+const big = (): Promise<Response> =>
+  Promise.resolve(
+    answer(200, { 'content-length': String(21 * 1_024 * 1_024) }),
+  );
+
+const missing = (): Promise<Response> => Promise.resolve(answer(404));
+
+describe('the schedule feed', () => {
+  test('follows a redirect within SharePoint and the site, and refuses one elsewhere', async () => {
+    const asked: string[] = [];
+    // The feed asks for each address as a string.
+    const fetcher = (address: string): Promise<Response> => {
+      asked.push(address);
+      if (address === download) {
+        return Promise.resolve(
+          answer(302, { location: '/personal/x/file.xlsx' }),
+        );
+      }
+      if (address === `${sharepoint}/personal/x/file.xlsx`) {
+        return Promise.resolve(answer(200, {}, 'xlsx'));
+      }
+      return Promise.resolve(
+        answer(302, { location: 'http://127.0.0.1:8055/' }),
+      );
+    };
+    const feed = httpScheduleFeed(site, fetcher);
+
+    await expect(feed.bytes(download)).resolves.toEqual(
+      new TextEncoder().encode('xlsx'),
+    );
+    await expect(feed.text(`${site}/elsewhere/`)).rejects.toThrow(
+      "http://127.0.0.1:8055/: not the faculty's site or SharePoint",
+    );
+    await expect(feed.text('https://example.com/')).rejects.toThrow(
+      "not the faculty's site or SharePoint",
+    );
+    expect(asked).toEqual([
+      download,
+      `${sharepoint}/personal/x/file.xlsx`,
+      `${site}/elsewhere/`,
+    ]);
+  });
+
+  test('refuses a file larger than 20 MB and an answer that is not OK', async () => {
+    await expect(httpScheduleFeed(site, big).bytes(download)).rejects.toThrow(
+      'larger than 20 MB',
+    );
+    await expect(
+      httpScheduleFeed(site, missing).bytes(download),
+    ).rejects.toThrow(`${download} answered 404`);
   });
 });
