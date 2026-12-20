@@ -22,6 +22,7 @@ export type Sheet = {
 };
 
 const largestEntry = 64 * 1_024 * 1_024;
+const largestWorkbook = 128 * 1_024 * 1_024;
 
 export class XlsxError extends Error {
   public override readonly name = 'XlsxError';
@@ -272,8 +273,20 @@ const partOf = (target: string): string =>
 // The sheets of an .xlsx file in workbook order.
 export const readXlsx = (content: Uint8Array): Sheet[] => {
   const entries = zipEntries(Buffer.from(content));
-  const text = (name: string): string | undefined =>
-    entries.get(name)?.().toString('utf8');
+  // The parts read, inflated, stay within a budget: a small archive of many
+  // large parts is refused rather than read into memory.
+  let inflated = 0;
+  const text = (name: string): string | undefined => {
+    const part = entries.get(name)?.();
+    if (part === undefined) {
+      return undefined;
+    }
+    inflated += part.byteLength;
+    if (inflated > largestWorkbook) {
+      throw new XlsxError('the workbook is larger than 128 MB inflated');
+    }
+    return part.toString('utf8');
+  };
   const workbook = text('xl/workbook.xml');
   const relationships = text('xl/_rels/workbook.xml.rels');
   if (workbook === undefined || relationships === undefined) {
@@ -297,7 +310,12 @@ export const readXlsx = (content: Uint8Array): Sheet[] => {
       const name = unescapeXml(attributes.get('name') ?? '');
       const part = targets.get(attributes.get('r:id') ?? '');
       const xml = part === undefined ? undefined : text(part);
-      return xml === undefined ? [] : [sheetOf(name, xml, strings)];
+      // A sheet the workbook lists but does not hold is a broken file, not
+      // one sheet fewer.
+      if (xml === undefined) {
+        throw new XlsxError(`sheet ${name} is missing`);
+      }
+      return [sheetOf(name, xml, strings)];
     })
     .toArray();
 };

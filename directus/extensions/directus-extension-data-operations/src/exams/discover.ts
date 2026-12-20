@@ -204,6 +204,11 @@ class Discovery {
     const file = await this.download(download);
     if ('problem' in file) {
       this.report(title, file.problem);
+      // The sessions the title names are taken: a later, older schedule
+      // must not stand in for the one that failed.
+      for (const { name } of sessionsOf(title, []).sessions) {
+        this.handled.add(sessionKey(name));
+      }
       return;
     }
     const named = sessionsOf(title, file.exams);

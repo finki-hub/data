@@ -123,7 +123,7 @@ export const downloadUrl = (href: string, site: string): null | string => {
       ? null
       : `https://${url.hostname}/${owner}/_layouts/15/download.aspx?share=${groups['token']}`;
   }
-  return url.hostname === new URL(site).hostname &&
+  return url.origin === new URL(site).origin &&
     url.pathname.toLowerCase().endsWith('.xlsx')
     ? url.href
     : null;

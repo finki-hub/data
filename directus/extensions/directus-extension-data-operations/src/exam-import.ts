@@ -51,9 +51,13 @@ export const checkedExamImport = (summary: ExamRunResult): ExamRunResult => {
 const discoverOrReport = async (
   context: Parameters<typeof directusScheduleStore>[0],
 ): Promise<DiscoverySummary> => {
+  // FACULTY_SITE_URL overrides the site, as for the faculty import.
+  const site: unknown = context.env['FACULTY_SITE_URL'];
   try {
     return await discoverSchedules(
-      httpScheduleFeed(),
+      typeof site === 'string' && site !== ''
+        ? httpScheduleFeed(site)
+        : httpScheduleFeed(),
       directusScheduleStore(context),
     );
   } catch (error) {

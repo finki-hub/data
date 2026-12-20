@@ -48,6 +48,7 @@ const kolPost =
 const kolSession = '2026/2027 Зимски - Прв Колоквиум';
 const january = 'Распоред за јануарска испитна сесија 2026/2027';
 const januarySession = '2026/2027 Јануари';
+const januaryFile = 'jan_2026_2027.xlsx';
 const unnamed = 'Распоред за испити';
 
 const card = (href: string, heading: string): string =>
@@ -184,7 +185,7 @@ describe('the sessions a schedule is for', () => {
 
   test('names each exam session the title names', () => {
     expect(sessionsOf(january, [])).toEqual(
-      named({ filename: 'jan_2026_2027.xlsx', name: januarySession }),
+      named({ filename: januaryFile, name: januarySession }),
     );
     expect(
       sessionsOf(
@@ -508,21 +509,43 @@ describe('the schedule discovery', () => {
   });
 
   test('reports a failed write and goes on', async () => {
-    const { store } = fakeStore([]);
+    const { store, writes } = fakeStore([]);
     const failing: ScheduleStore = {
       ...store,
-      add: () => Promise.reject(new Error('storage unavailable')),
+      add: (name, filename, content) =>
+        name === kolSession
+          ? Promise.reject(new Error('storage unavailable'))
+          : store.add(name, filename, content),
     };
+    const pages = {
+      [board]: post(`${board}upis/`, 'Упис на нови студенти'),
+      [page]: card(share, kol) + card(shareOf('JAN'), january),
+    };
+    const feed = fakeFeed(pages, {
+      [download]: workbook,
+      [downloadOf('JAN')]: workbook,
+    });
 
-    await expect(
-      discoverSchedules(
-        fakeFeed(pagesWith(), { [download]: workbook }),
-        failing,
-      ),
-    ).resolves.toEqual({
+    await expect(discoverSchedules(feed, failing)).resolves.toEqual({
       ...nothing,
+      added: [januarySession],
       failed: [`${kolSession}: storage unavailable`],
     });
+    expect(writes).toMatchObject([{ kind: 'add', name: januarySession }]);
+  });
+
+  test('takes no older schedule for a session whose first schedule failed', async () => {
+    const { store, writes } = fakeStore([
+      { file: 'f43', id: 43, name: kolSession },
+    ]);
+    const pages = pagesWith({
+      [`${board}old/`]: postPage(shareOf('OLD')),
+      [board]: post(`${board}old/`, kol),
+    });
+    const feed = fakeFeed(pages, { [downloadOf('OLD')]: workbook });
+
+    await expect(discoverSchedules(feed, store)).resolves.toEqual(nothing);
+    expect(writes).toEqual([]);
   });
 });
 
@@ -608,15 +631,19 @@ describe('the schedule feed', () => {
   });
 });
 
+// A write that emits no events, as every write of the store must.
+const quiet = (options: { emitEvents?: boolean }): string =>
+  options.emitEvents === false ? ' quietly' : ' WITH EVENTS';
+
 /* eslint-disable class-methods-use-this -- fakes of Directus's services, recording their calls */
 // A Directus of one folder and the sessions, recording what is written.
 const fakeDirectus = (
-  options: { createFails?: boolean; folders?: number } = {},
+  setup: { createFails?: boolean; folders?: number } = {},
 ) => {
   const calls: string[] = [];
   const table = (name: string): unknown[] => {
     if (name === 'directus_folders') {
-      return Array.from({ length: options.folders ?? 1 }, (_, index) => ({
+      return Array.from({ length: setup.folders ?? 1 }, (_, index) => ({
         id: `folder-${String(index)}`,
       }));
     }
@@ -628,28 +655,52 @@ const fakeDirectus = (
   };
   const database = { select: () => ({ from: query }) };
   class FilesService {
-    public deleteOne(key: string) {
-      calls.push(`delete ${key}`);
+    public deleteOne(key: string, written: { emitEvents?: boolean }) {
+      calls.push(`delete ${key}${quiet(written)}`);
       return Promise.resolve(key);
     }
 
-    public uploadOne(_stream: unknown, data: Record<string, unknown>) {
+    // eslint-disable-next-line @typescript-eslint/max-params -- FilesService.uploadOne's own parameters
+    public uploadOne(
+      _stream: unknown,
+      data: Record<string, unknown>,
+      _key: unknown,
+      written: { emitEvents?: boolean },
+    ) {
       calls.push(
-        `upload ${String(data['filename_download'])} to ${String(data['folder'])} on ${String(data['storage'])}`,
+        `upload ${String(data['filename_download'])} to ${String(data['folder'])} on ${String(data['storage'])}${quiet(written)}`,
       );
       return Promise.resolve('new');
     }
   }
+  class FoldersService {
+    public createOne(
+      data: Record<string, unknown>,
+      written: { emitEvents?: boolean },
+    ) {
+      calls.push(`folder ${String(data['name'])}${quiet(written)}`);
+      return Promise.resolve('made');
+    }
+  }
   class ItemsService {
-    public createOne(data: Record<string, unknown>) {
-      calls.push(`create ${JSON.stringify(data)}`);
-      return options.createFails === true
+    public createOne(
+      data: Record<string, unknown>,
+      written: { emitEvents?: boolean },
+    ) {
+      calls.push(`create ${JSON.stringify(data)}${quiet(written)}`);
+      return setup.createFails === true
         ? Promise.reject(new Error('name taken'))
         : Promise.resolve(1);
     }
 
-    public updateOne(key: number, data: Record<string, unknown>) {
-      calls.push(`update ${String(key)} ${JSON.stringify(data)}`);
+    public updateOne(
+      key: number,
+      data: Record<string, unknown>,
+      written: { emitEvents?: boolean },
+    ) {
+      calls.push(
+        `update ${String(key)} ${JSON.stringify(data)}${quiet(written)}`,
+      );
       return Promise.resolve(key);
     }
   }
@@ -657,7 +708,7 @@ const fakeDirectus = (
     database,
     env: { STORAGE_LOCATIONS: 'r2,local' },
     getSchema: () => Promise.resolve({}),
-    services: { FilesService, ItemsService },
+    services: { FilesService, FoldersService, ItemsService },
   } as unknown as Parameters<typeof directusScheduleStore>[0];
   return { calls, store: directusScheduleStore(context) };
 };
@@ -668,11 +719,11 @@ describe('the schedule store', () => {
   test('adds a session with its file in the schedule folder, on the first storage', async () => {
     const { calls, store } = fakeDirectus();
 
-    await store.add(januarySession, 'jan_2026_2027.xlsx', workbook);
+    await store.add(januarySession, januaryFile, workbook);
 
     expect(calls).toEqual([
-      'upload jan_2026_2027.xlsx to folder-0 on r2',
-      'create {"file":"new","name":"2026/2027 Јануари"}',
+      `upload ${januaryFile} to folder-0 on r2 quietly`,
+      'create {"file":"new","name":"2026/2027 Јануари"} quietly',
     ]);
   });
 
@@ -688,22 +739,33 @@ describe('the schedule store', () => {
 
     expect(session).toEqual({ file: 'old', id: 43, name: kolSession });
     expect(calls).toEqual([
-      'upload zimski_kol_1_2026_2027.xlsx to folder-0 on r2',
-      'update 43 {"file":"new"}',
+      'upload zimski_kol_1_2026_2027.xlsx to folder-0 on r2 quietly',
+      'update 43 {"file":"new"} quietly',
     ]);
   });
 
-  test('deletes the file it uploaded when the session cannot be written, and refuses without one schedule folder', async () => {
+  test('deletes the file it uploaded when the session cannot be written', async () => {
     const failing = fakeDirectus({ createFails: true });
-    const folderless = fakeDirectus({ folders: 0 });
 
     await expect(
-      failing.store.add(januarySession, 'jan_2026_2027.xlsx', workbook),
+      failing.store.add(januarySession, januaryFile, workbook),
     ).rejects.toThrow('name taken');
-    expect(failing.calls.at(-1)).toBe('delete new');
+    expect(failing.calls.at(-1)).toBe('delete new quietly');
+  });
+
+  test('makes the schedule folder a fresh instance lacks, and refuses two', async () => {
+    const folderless = fakeDirectus({ folders: 0 });
+    const doubled = fakeDirectus({ folders: 2 });
+
+    await folderless.store.add(januarySession, januaryFile, workbook);
+
     await expect(
-      folderless.store.add(januarySession, 'jan_2026_2027.xlsx', workbook),
-    ).rejects.toThrow('no single "Exam sessions" folder');
-    expect(folderless.calls).toEqual([]);
+      doubled.store.add(januarySession, januaryFile, workbook),
+    ).rejects.toThrow('more than one "Exam sessions" folder');
+    expect(folderless.calls.slice(0, 2)).toEqual([
+      'folder Exam sessions quietly',
+      `upload ${januaryFile} to made on r2 quietly`,
+    ]);
+    expect(doubled.calls).toEqual([]);
   });
 });

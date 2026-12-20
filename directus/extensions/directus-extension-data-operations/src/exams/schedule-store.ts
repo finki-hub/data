@@ -45,7 +45,8 @@ export type Fetcher = (
 // shares its files from, over HTTPS.
 const allowed = (url: URL, site: string): boolean =>
   url.protocol === 'https:' &&
-  (url.origin === new URL(site).origin || sharepointHost.test(url.hostname));
+  (url.origin === new URL(site).origin ||
+    (sharepointHost.test(url.hostname) && url.port === ''));
 
 // A GET that follows at most five redirects, each to an address the feed
 // may read from, and answers an OK response.
@@ -153,8 +154,22 @@ export const directusScheduleStore = (context: StoreContext): ScheduleStore => {
       .from('directus_folders')
       .where('name', examScheduleFolder);
     const rows = folderRows.parse(found);
-    if (rows.length !== 1 || rows[0] === undefined) {
-      throw new Error(`no single "${examScheduleFolder}" folder`);
+    if (rows.length === 0) {
+      // A fresh instance has no schedule folder until its first schedule.
+      const schema = await getSchema({ database });
+      const folders = new services.FoldersService({
+        accountability: null,
+        knex: database,
+        schema,
+      });
+      const key = await folders.createOne(
+        { name: examScheduleFolder },
+        { emitEvents: false },
+      );
+      return String(key);
+    }
+    if (rows.length > 1 || rows[0] === undefined) {
+      throw new Error(`more than one "${examScheduleFolder}" folder`);
     }
     return rows[0].id;
   };
