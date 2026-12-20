@@ -1,6 +1,12 @@
 import type { ExamRow } from './parse.js';
 
-import { attribute, elements, region, textOf } from '../faculty/html.js';
+import {
+  attribute,
+  elements,
+  region,
+  textOf,
+  UnrecognizedPageError,
+} from '../faculty/html.js';
 
 // Where the faculty announces its exam schedules, and how a schedule's
 // title names the exam sessions it is for. The schedule page lists the
@@ -34,10 +40,20 @@ const ofExams = /испит|колокв|сесиј/iu;
 export const isScheduleTitle = (title: string): boolean =>
   schedule.test(title) && ofExams.test(title);
 
+// The elements of a page's cards; a page without any is not the page the
+// import knows (a redesign or a maintenance page), and is refused.
+const cardsOf = (html: string, className: string) => {
+  const cards = elements(html, 'a', className);
+  if (cards.length === 0) {
+    throw new UnrecognizedPageError(`no ${className} on the page`);
+  }
+  return cards;
+};
+
 // Every schedule the schedule page links: its link cards with a schedule
 // heading.
 export const scheduleCards = (html: string): AnnouncedSchedule[] =>
-  elements(html, 'a', 'link-card').flatMap(({ inner, open }) => {
+  cardsOf(html, 'link-card').flatMap(({ inner, open }) => {
     const href = attribute(open, 'href');
     const heading = elements(inner, 'span', 'link-card__heading')[0];
     const title = heading === undefined ? '' : textOf(heading.inner);
@@ -46,7 +62,7 @@ export const scheduleCards = (html: string): AnnouncedSchedule[] =>
 
 // The posts of the announcements board whose title is a schedule's.
 export const schedulePosts = (html: string): AnnouncedSchedule[] =>
-  elements(html, 'a', 'ann-card').flatMap(({ inner, open }) => {
+  cardsOf(html, 'ann-card').flatMap(({ inner, open }) => {
     const href = attribute(open, 'href');
     const heading = elements(inner, 'h3', 'ann-card__title')[0];
     const title = heading === undefined ? '' : textOf(heading.inner);

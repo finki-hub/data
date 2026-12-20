@@ -18,7 +18,10 @@ import {
   sessionKey,
   sessionsOf,
 } from '../directus/extensions/directus-extension-data-operations/src/exams/discovery.js';
-import { httpScheduleFeed } from '../directus/extensions/directus-extension-data-operations/src/exams/schedule-store.js';
+import {
+  directusScheduleStore,
+  httpScheduleFeed,
+} from '../directus/extensions/directus-extension-data-operations/src/exams/schedule-store.js';
 
 // The schedule of the first winter colloquiums of 2026/2027, as FINKI
 // published it.
@@ -44,6 +47,7 @@ const kolPost =
   'Распоред за први парцијални испити во зимски семестар 2026/2027';
 const kolSession = '2026/2027 Зимски - Прв Колоквиум';
 const january = 'Распоред за јануарска испитна сесија 2026/2027';
+const januarySession = '2026/2027 Јануари';
 const unnamed = 'Распоред за испити';
 
 const card = (href: string, heading: string): string =>
@@ -180,7 +184,7 @@ describe('the sessions a schedule is for', () => {
 
   test('names each exam session the title names', () => {
     expect(sessionsOf(january, [])).toEqual(
-      named({ filename: 'jan_2026_2027.xlsx', name: '2026/2027 Јануари' }),
+      named({ filename: 'jan_2026_2027.xlsx', name: januarySession }),
     );
     expect(
       sessionsOf(
@@ -271,7 +275,7 @@ const fakeStore = (
 };
 
 const pagesWith = (extra: Record<string, string> = {}) => ({
-  [board]: '',
+  [board]: post(`${board}upis/`, 'Упис на нови студенти'),
   [page]: card(share, kol),
   ...extra,
 });
@@ -335,9 +339,12 @@ describe('the schedule discovery', () => {
       [`${board}b/`]: postPage(share),
       [board]: post(`${board}a/`, kol) + post(`${board}b/`, january),
     });
+    // The same schedule as another file: which one is stored tells them
+    // apart.
+    const other = new Uint8Array(workbook);
     const feed = fakeFeed(pages, {
       [download]: workbook,
-      [downloadOf('OTHER')]: workbook,
+      [downloadOf('OTHER')]: other,
     });
 
     // The colloquium comes from the page and the post's other file for it
@@ -345,9 +352,10 @@ describe('the schedule discovery', () => {
     // session too.
     await expect(discoverSchedules(feed, store)).resolves.toEqual({
       ...nothing,
-      added: [kolSession, '2026/2027 Јануари'],
+      added: [kolSession, januarySession],
     });
     expect(writes).toHaveLength(2);
+    expect(writes[0]?.content).toBe(workbook);
   });
 
   test('reports what it cannot read and goes on', async () => {
@@ -364,8 +372,8 @@ describe('the schedule discovery', () => {
       ...nothing,
       failed: [
         `announcements: ${board} answered 404`,
-        `${january}: the linked file is not an exam schedule`,
         `${unnamed}: names neither a colloquium week nor an exam session`,
+        `${january}: the linked file is not an exam schedule`,
       ],
     });
     expect(writes).toEqual([]);
@@ -405,9 +413,9 @@ describe('the schedule discovery', () => {
 
     await expect(discoverSchedules(feed, store)).resolves.toEqual({
       ...nothing,
-      added: ['2026/2027 Јануари'],
+      added: [januarySession],
     });
-    expect(writes).toMatchObject([{ kind: 'add', name: '2026/2027 Јануари' }]);
+    expect(writes).toMatchObject([{ kind: 'add', name: januarySession }]);
   });
 
   test('reports a schedule post without a schedule link, not one with a PDF', async () => {
@@ -437,6 +445,66 @@ describe('the schedule discovery', () => {
     await expect(
       discoverSchedules(fakeFeed(pages, { [download]: workbook }), store),
     ).resolves.toEqual({ ...nothing, added: [kolSession] });
+  });
+
+  test('judges a problem after every schedule is kept: a post for a session the page fills this run, or a title it resolved, stays quiet', async () => {
+    const { store } = fakeStore([]);
+    const undated = 'Распоред за прв колоквиум';
+    const pages = {
+      [`${board}a/`]: postPage(board),
+      [`${board}b/`]: postPage(shareOf('GONE')),
+      [board]: post(`${board}a/`, kol) + post(`${board}b/`, undated),
+      [page]: card(share, kol) + card(shareOf('UNDATED'), undated),
+    };
+    const feed = fakeFeed(pages, {
+      [download]: workbook,
+      [downloadOf('UNDATED')]: workbook,
+    });
+
+    await expect(discoverSchedules(feed, store)).resolves.toEqual({
+      ...nothing,
+      added: [kolSession],
+    });
+  });
+
+  test('reports a schedule page or board it does not recognise, and a card linking what it cannot read', async () => {
+    const { store } = fakeStore([]);
+    const pages = {
+      [board]: '<main>Сајтот е во одржување</main>',
+      [page]:
+        card('https://finki.edupage.org/exams/', january) +
+        card(
+          `${site}/files/jan.pdf`,
+          'Распоред за јунска испитна сесија 2026/2027',
+        ),
+    };
+
+    await expect(
+      discoverSchedules(fakeFeed(pages, {}), store),
+    ).resolves.toEqual({
+      ...nothing,
+      failed: [
+        'announcements: no ann-card on the page',
+        `${january}: no link to an Excel or PDF schedule`,
+      ],
+    });
+  });
+
+  test('reads a relative link of a post against the post', async () => {
+    const { store } = fakeStore([]);
+    const pages = pagesWith({
+      [`${board}2027/jan/`]: postPage('files/jan.xlsx'),
+      [board]: post('2027/jan/', january),
+    });
+    const feed = fakeFeed(pages, {
+      [download]: workbook,
+      [`${board}2027/jan/files/jan.xlsx`]: workbook,
+    });
+
+    await expect(discoverSchedules(feed, store)).resolves.toEqual({
+      ...nothing,
+      added: [kolSession, januarySession],
+    });
   });
 
   test('reports a failed write and goes on', async () => {
@@ -512,6 +580,24 @@ describe('the schedule feed', () => {
     ]);
   });
 
+  test('refuses a body that grows past 20 MB without saying its length', async () => {
+    const chunk = new Uint8Array(1_024 * 1_024);
+    const stream = (): Promise<Response> =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            pull: (controller) => {
+              controller.enqueue(chunk);
+            },
+          }),
+        ),
+      );
+
+    await expect(
+      httpScheduleFeed(site, stream).bytes(download),
+    ).rejects.toThrow('larger than 20 MB');
+  });
+
   test('refuses a file larger than 20 MB and an answer that is not OK', async () => {
     await expect(httpScheduleFeed(site, big).bytes(download)).rejects.toThrow(
       'larger than 20 MB',
@@ -519,5 +605,105 @@ describe('the schedule feed', () => {
     await expect(
       httpScheduleFeed(site, missing).bytes(download),
     ).rejects.toThrow(`${download} answered 404`);
+  });
+});
+
+/* eslint-disable class-methods-use-this -- fakes of Directus's services, recording their calls */
+// A Directus of one folder and the sessions, recording what is written.
+const fakeDirectus = (
+  options: { createFails?: boolean; folders?: number } = {},
+) => {
+  const calls: string[] = [];
+  const table = (name: string): unknown[] => {
+    if (name === 'directus_folders') {
+      return Array.from({ length: options.folders ?? 1 }, (_, index) => ({
+        id: `folder-${String(index)}`,
+      }));
+    }
+    return [{ file: 'old', id: 43, name: kolSession }];
+  };
+  const query = (name: string) => {
+    const rows = Promise.resolve(table(name));
+    return { orderBy: () => rows, where: () => rows };
+  };
+  const database = { select: () => ({ from: query }) };
+  class FilesService {
+    public deleteOne(key: string) {
+      calls.push(`delete ${key}`);
+      return Promise.resolve(key);
+    }
+
+    public uploadOne(_stream: unknown, data: Record<string, unknown>) {
+      calls.push(
+        `upload ${String(data['filename_download'])} to ${String(data['folder'])} on ${String(data['storage'])}`,
+      );
+      return Promise.resolve('new');
+    }
+  }
+  class ItemsService {
+    public createOne(data: Record<string, unknown>) {
+      calls.push(`create ${JSON.stringify(data)}`);
+      return options.createFails === true
+        ? Promise.reject(new Error('name taken'))
+        : Promise.resolve(1);
+    }
+
+    public updateOne(key: number, data: Record<string, unknown>) {
+      calls.push(`update ${String(key)} ${JSON.stringify(data)}`);
+      return Promise.resolve(key);
+    }
+  }
+  const context = {
+    database,
+    env: { STORAGE_LOCATIONS: 'r2,local' },
+    getSchema: () => Promise.resolve({}),
+    services: { FilesService, ItemsService },
+  } as unknown as Parameters<typeof directusScheduleStore>[0];
+  return { calls, store: directusScheduleStore(context) };
+};
+
+/* eslint-enable class-methods-use-this -- the fakes end here */
+
+describe('the schedule store', () => {
+  test('adds a session with its file in the schedule folder, on the first storage', async () => {
+    const { calls, store } = fakeDirectus();
+
+    await store.add(januarySession, 'jan_2026_2027.xlsx', workbook);
+
+    expect(calls).toEqual([
+      'upload jan_2026_2027.xlsx to folder-0 on r2',
+      'create {"file":"new","name":"2026/2027 Јануари"}',
+    ]);
+  });
+
+  test('links a replaced schedule as a new file and keeps the old one', async () => {
+    const { calls, store } = fakeDirectus();
+    const [session] = await store.sessions();
+
+    await store.replace(
+      session ?? { file: 'old', id: 43, name: kolSession },
+      'zimski_kol_1_2026_2027.xlsx',
+      workbook,
+    );
+
+    expect(session).toEqual({ file: 'old', id: 43, name: kolSession });
+    expect(calls).toEqual([
+      'upload zimski_kol_1_2026_2027.xlsx to folder-0 on r2',
+      'update 43 {"file":"new"}',
+    ]);
+  });
+
+  test('deletes the file it uploaded when the session cannot be written, and refuses without one schedule folder', async () => {
+    const failing = fakeDirectus({ createFails: true });
+    const folderless = fakeDirectus({ folders: 0 });
+
+    await expect(
+      failing.store.add(januarySession, 'jan_2026_2027.xlsx', workbook),
+    ).rejects.toThrow('name taken');
+    expect(failing.calls.at(-1)).toBe('delete new');
+    await expect(
+      folderless.store.add(januarySession, 'jan_2026_2027.xlsx', workbook),
+    ).rejects.toThrow('no single "Exam sessions" folder');
+    expect(folderless.calls).toEqual([]);
   });
 });

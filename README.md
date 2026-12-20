@@ -338,16 +338,19 @@ Before it reads the files, the import looks for new schedules: the cards
 of finki.ukim.mk's "Распоред на испити" page, then the schedule posts on
 the first page of the announcements board. Their links are Excel files
 shared from the faculty's SharePoint, downloaded without signing in
-through SharePoint's download page. A schedule's title names its session
-("Распоред за први парцијални испити зимски семестар 2026/2027" is
+through SharePoint's download page (only from the site and SharePoint,
+redirects included, and at most 20 MB). A schedule's title names its
+session ("Распоред за први парцијални испити зимски семестар 2026/2027" is
 "2026/2027 Зимски - Прв Колоквиум"; a semester or year the title leaves
 out comes from its first exam). A session that does not exist yet is added
 with the file in the public "Exam sessions" folder; one whose stored file
-schedules other exams gets the faculty's file in its place (a file fixed
-by hand is replaced too). A session is taken from the first schedule that
+schedules other exams, or cannot be read, is linked to the faculty's file
+as a new file (a file fixed by hand is replaced too, unless the faculty's
+has sheets the import cannot read). The old file stays, for sessions that
+share it and links to it. A session is taken from the first schedule that
 names it, the page's before the posts', and nothing is ever removed. A
-page, link or title that cannot be read fails the run, naming it, unless
-the title names only sessions that already have a file.
+page, post, link or title that cannot be read fails the run, naming it,
+unless the sessions it names all have a file by the end of the run.
 
 Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),

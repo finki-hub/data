@@ -18,7 +18,8 @@ import { readXlsx } from './xlsx.js';
 // in step with them: a schedule for a session that does not exist yet adds
 // the session with its file; one whose exams differ from the stored file's
 // (or whose file cannot be read) gets the faculty's file instead (it wins
-// over an upload by hand). The schedule page comes first, then the newest
+// over an upload by hand, unless it has sheets the import cannot read).
+// The schedule page comes first, then the newest
 // announcements; a session is taken from the first schedule that names it.
 // Nothing is ever removed. A page, post or file that cannot be read is
 // reported and the rest go on, except one whose title names only sessions
@@ -70,18 +71,27 @@ type Candidate = AnnouncedSchedule & { readonly download: string };
 type Downloaded = {
   readonly content: Uint8Array;
   readonly exams: readonly ExamRow[];
+  // The sheets of the file that are neither a day nor the exams by
+  // arrangement.
+  readonly skipped: readonly string[];
 };
+
+// A link as found on a page, with the page it is read against.
+type Found = AnnouncedSchedule & { readonly base: string };
 
 type Problem = { readonly problem: string };
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-// The exams of a workbook, or null when it holds none (or is no workbook).
-const examsOf = (content: Uint8Array): null | readonly ExamRow[] => {
+// The schedule of a workbook, or null when it holds no exams (or is no
+// workbook).
+const scheduleOf = (
+  content: Uint8Array,
+): null | Pick<Downloaded, 'exams' | 'skipped'> => {
   try {
-    const { exams } = parseSchedule(readXlsx(content));
-    return exams.length === 0 ? null : exams;
+    const { exams, skipped } = parseSchedule(readXlsx(content));
+    return exams.length === 0 ? null : { exams, skipped };
   } catch {
     return null;
   }
@@ -108,6 +118,11 @@ class Discovery {
   public readonly replaced: string[] = [];
   private readonly downloads = new Map<string, Promise<Downloaded | Problem>>();
   private readonly handled = new Set<string>();
+  // The problems found, judged once every schedule was kept: a session a
+  // later schedule gave a file makes its own problems moot.
+  private readonly problems: Array<{ problem: string; title: string }> = [];
+  // The sessions each readable title named.
+  private readonly resolved = new Map<string, readonly string[]>();
   private readonly stored: ReadonlyMap<string, StoredSession>;
   private readonly withFile: Set<string>;
 
@@ -130,34 +145,58 @@ class Discovery {
   // page's first, each link once per title.
   public async announced(): Promise<Candidate[]> {
     const { feed } = this;
-    const found: AnnouncedSchedule[] = [];
+    const found: Found[] = [];
+    const pageUrl = `${feed.site}${schedulePagePath}`;
     try {
-      const page = await feed.text(`${feed.site}${schedulePagePath}`);
-      found.push(...scheduleCards(page));
+      const page = await feed.text(pageUrl);
+      for (const card of scheduleCards(page)) {
+        found.push({ ...card, base: pageUrl });
+        if (
+          downloadUrl(card.href, pageUrl) === null &&
+          !isPdfLink(card.href, pageUrl)
+        ) {
+          this.report(card.title, 'no link to an Excel or PDF schedule');
+        }
+      }
     } catch (error) {
       this.failed.push(`schedule page: ${messageOf(error)}`);
     }
     let posts: AnnouncedSchedule[] = [];
+    const boardUrl = `${feed.site}${announcementsPath}`;
     try {
       await feed.pause();
-      const board = await feed.text(`${feed.site}${announcementsPath}`);
-      posts = schedulePosts(board);
+      posts = schedulePosts(await feed.text(boardUrl));
     } catch (error) {
       this.failed.push(`announcements: ${messageOf(error)}`);
     }
     for (const post of posts) {
-      found.push(...(await this.postSchedules(post)));
+      found.push(...(await this.postSchedules(post, boardUrl)));
     }
     const seen = new Set<string>();
-    return found.flatMap((schedule) => {
-      const download = downloadUrl(schedule.href, feed.site);
-      const key = `${download ?? ''}\n${schedule.title}`;
+    return found.flatMap(({ base, href, title }) => {
+      const download = downloadUrl(href, base);
+      const key = `${download ?? ''}\n${title}`;
       if (download === null || seen.has(key)) {
         return [];
       }
       seen.add(key);
-      return [{ ...schedule, download }];
+      return [{ download, href, title }];
     });
+  }
+
+  // The problems that stand: those of a schedule whose sessions did not all
+  // get a file.
+  public finish(): void {
+    for (const { problem, title } of this.problems) {
+      const names =
+        this.resolved.get(title) ??
+        sessionsOf(title, []).sessions.map(({ name }) => sessionKey(name));
+      const kept =
+        names.length > 0 && names.every((key) => this.withFile.has(key));
+      if (!kept) {
+        this.failed.push(`${title}: ${problem}`);
+      }
+    }
   }
 
   // Keeps every session a schedule names that no earlier schedule did.
@@ -172,6 +211,10 @@ class Discovery {
       this.failed.push(`${title}: ${named.problem}`);
       return;
     }
+    this.resolved.set(
+      title,
+      named.sessions.map(({ name }) => sessionKey(name)),
+    );
     for (const session of named.sessions) {
       const key = sessionKey(session.name);
       if (this.handled.has(key)) {
@@ -201,19 +244,21 @@ class Discovery {
     try {
       await this.feed.pause();
       const content = await this.feed.bytes(url);
-      const exams = examsOf(content);
-      return exams === null
+      const schedule = scheduleOf(content);
+      return schedule === null
         ? { problem: 'the linked file is not an exam schedule' }
-        : { content, exams };
+        : { content, ...schedule };
     } catch (error) {
       return { problem: messageOf(error) };
     }
   }
 
-  // Adds the session, or gives it the file when its exams differ.
+  // Adds the session, or gives it the file when its exams differ. A file
+  // with sheets the import cannot read never replaces one: the exams on
+  // them would be lost.
   private async keep(
     { filename, name }: ScheduledSession,
-    { content, exams }: Downloaded,
+    { content, exams, skipped }: Downloaded,
   ): Promise<void> {
     const key = sessionKey(name);
     const session = this.stored.get(key);
@@ -224,59 +269,53 @@ class Discovery {
       session.file === null ||
       !sameExams(exams, await this.storedExams(session.file))
     ) {
+      if (session.file !== null && skipped.length > 0) {
+        throw new Error(
+          `the faculty's file has sheets the import cannot read (${skipped.join(', ')}); the stored file is kept`,
+        );
+      }
       await this.store.replace(session, filename, content);
       this.replaced.push(session.name);
     }
     this.withFile.add(key);
   }
 
-  // The schedule links of a post of the site, under its title; a post with
-  // no Excel or PDF link is reported.
+  // The schedule links of a post of the site, under its title, each read
+  // against the post; a post with no Excel or PDF link is reported.
   private async postSchedules(
     post: AnnouncedSchedule,
-  ): Promise<AnnouncedSchedule[]> {
+    boardUrl: string,
+  ): Promise<Found[]> {
     const { feed } = this;
     try {
-      const address = new URL(post.href, feed.site);
+      const address = new URL(post.href, boardUrl);
       if (address.origin !== new URL(feed.site).origin) {
         return [];
       }
       await feed.pause();
-      const links = postLinks(await feed.text(address.href));
-      const excel = links.filter(
-        (href) => downloadUrl(href, feed.site) !== null,
-      );
-      if (
-        excel.length === 0 &&
-        links.every((href) => !isPdfLink(href, feed.site))
-      ) {
+      const base = address.href;
+      const links = postLinks(await feed.text(base));
+      const excel = links.filter((href) => downloadUrl(href, base) !== null);
+      if (excel.length === 0 && links.every((href) => !isPdfLink(href, base))) {
         this.report(post.title, 'no link to an Excel or PDF schedule');
       }
-      return excel.map((href) => ({ href, title: post.title }));
+      return excel.map((href) => ({ base, href, title: post.title }));
     } catch (error) {
       this.report(post.title, messageOf(error));
       return [];
     }
   }
 
-  // Reports a problem with a schedule, unless its title names only
-  // sessions that have a file.
+  // Notes a problem with a schedule, judged when the discovery finishes.
   private report(title: string, problem: string): void {
-    const named = sessionsOf(title, []);
-    const kept =
-      named.problem === null &&
-      named.sessions.length > 0 &&
-      named.sessions.every(({ name }) => this.withFile.has(sessionKey(name)));
-    if (!kept) {
-      this.failed.push(`${title}: ${problem}`);
-    }
+    this.problems.push({ problem, title });
   }
 
   // The exams of a stored file, or null when it cannot be read (or is no
   // schedule): the faculty's file then takes its place.
   private async storedExams(file: string): Promise<null | readonly ExamRow[]> {
     try {
-      return examsOf(await this.store.read(file));
+      return scheduleOf(await this.store.read(file))?.exams ?? null;
     } catch {
       return null;
     }
@@ -292,6 +331,7 @@ export const discoverSchedules = async (
   for (const schedule of schedules) {
     await discovery.keepAll(schedule);
   }
+  discovery.finish();
   return {
     added: discovery.added,
     failed: discovery.failed,

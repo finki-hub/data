@@ -178,7 +178,13 @@ export const parseReference = (
   for (const letter of letters) {
     column = column * 26 + (letter.codePointAt(0) ?? 64) - 64;
   }
-  return { column, row: Number(groups['row']) };
+  const row = Number(groups['row']);
+  // Excel's own limits: a reference past them is no workbook's, and its
+  // ranges would take the parser that long to walk.
+  if (column > 16_384 || row > 1_048_576) {
+    throw new XlsxError(`cell reference ${reference} is out of range`);
+  }
+  return { column, row };
 };
 
 const cellPattern =

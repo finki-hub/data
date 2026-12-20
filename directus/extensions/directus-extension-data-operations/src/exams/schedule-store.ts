@@ -14,9 +14,9 @@ import { examScheduleFolder } from './links.js';
 // Directus's services as the system. A file is stored in the public
 // schedule folder, on the first storage location, and no write emits
 // events: the import that follows the discovery reads every file anyway.
-// A replaced schedule is a new file: the session is linked to it, and the
-// old file is deleted when no other session links it (sessions share a
-// file, as a June and September schedule may).
+// A replaced schedule is a new file the session is linked to; the old file
+// stays, for the sessions that share it (as a June and September schedule
+// may) and for any link to its asset.
 
 export const defaultScheduleSite = 'https://finki.ukim.mk';
 
@@ -65,10 +65,12 @@ const fetchOk = async (
     });
     const location = response.headers.get('location');
     if (response.status >= 300 && response.status < 400 && location !== null) {
+      await response.body?.cancel();
       url = new URL(location, url);
       continue;
     }
     if (!response.ok) {
+      await response.body?.cancel();
       throw new Error(`${url.href} answered ${String(response.status)}`);
     }
     return response;
@@ -83,6 +85,7 @@ const boundedBody = async (
 ): Promise<Uint8Array> => {
   const length = Number(response.headers.get('content-length') ?? '0');
   if (length > largestFile) {
+    await response.body?.cancel();
     throw new Error(`${url}: larger than 20 MB`);
   }
   const chunks: Uint8Array[] = [];
@@ -92,7 +95,7 @@ const boundedBody = async (
     for await (const chunk of body) {
       size += chunk.byteLength;
       if (size > largestFile) {
-        await response.body.cancel();
+        // Leaving the loop cancels the stream.
         throw new Error(`${url}: larger than 20 MB`);
       }
       chunks.push(chunk);
@@ -128,7 +131,6 @@ const sessionRows = z.array(
 );
 
 const folderRows = z.array(z.object({ id: z.string() }));
-const countRows = z.array(z.object({ count: z.coerce.number().int() }));
 
 // The first storage location, where Directus stores an upload by default:
 // the setting is a list, or its comma-separated text.
@@ -163,21 +165,6 @@ export const directusScheduleStore = (context: StoreContext): ScheduleStore => {
       knex: database,
       schema,
     });
-  };
-  // Deletes a file no session links, leaving it when that fails: a stray
-  // file is not worth failing a run that stored the new one.
-  const deleteUnlinked = async (file: string): Promise<void> => {
-    try {
-      const found: unknown = await database('exam_sessions')
-        .count({ count: '*' })
-        .where('file', file);
-      if ((countRows.parse(found)[0]?.count ?? 0) === 0) {
-        const files = await fileService();
-        await files.deleteOne(file, { emitEvents: false });
-      }
-    } catch {
-      // Left for an editor to delete.
-    }
   };
   // A new session with its file, or with none when the session cannot be
   // written: the file uploaded for it is deleted again.
@@ -239,22 +226,19 @@ export const directusScheduleStore = (context: StoreContext): ScheduleStore => {
   };
   return {
     add: async (name, filename, content) => {
-      const file = await upload({ content, filename, title: name });
       const items = await sessionItems();
+      const file = await upload({ content, filename, title: name });
       await linkFile(file, () =>
         items.createOne({ file, name }, { emitEvents: false }),
       );
     },
     read: examFiles(context),
     replace: async (session, filename, content) => {
-      const file = await upload({ content, filename, title: session.name });
       const items = await sessionItems();
+      const file = await upload({ content, filename, title: session.name });
       await linkFile(file, () =>
         items.updateOne(session.id, { file }, { emitEvents: false }),
       );
-      if (session.file !== null) {
-        await deleteUnlinked(session.file);
-      }
     },
     sessions: readSessions,
   };
