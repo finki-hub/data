@@ -202,7 +202,7 @@ const description = `Read-only public data of FINKI Hub: courses, accreditations
 
 **Catalog.** \`/catalog/courses.json\` is every course as one ready-made file.
 
-**Files.** Exam schedules are public at \`/assets/<file id>/<file name>\`; \`exam_sessions\` links them. Each session also has a stable link, \`/exam-sessions/<slug>\`, that redirects to its current schedule file; \`/exam-sessions\` lists them with their file names.
+**Exam schedules.** Each exam session's schedule file has a stable link, \`/exam-sessions/<slug>\`, that redirects to the current file; \`/exam-sessions\` lists them. The files themselves are public at \`/assets/<file id>/<file name>\`. See the Exam schedules group.
 
 This reference describes the anonymous API. The full generated specification is at [/server/specs/oas](/server/specs/oas).`;
 
@@ -406,12 +406,141 @@ const catalogPaths = (
     ]),
   );
 
+export const scheduleTag = 'Exam schedules';
+
+const scheduleTagDescription =
+  'The schedule file (PDF or Excel) of every exam session and colloquium week. Each session has a stable link, `/exam-sessions/<slug>`, that redirects to its current file, so it keeps working when the file is replaced. The slug is the session name in Latin letters, lowercase, with every run of other characters turned into one dash: "2025/2026 Летен - Прв Колоквиум" is `2025-2026-leten-prv-kolokvium`. Renaming a session changes its slug. The exams inside the Excel schedules are in the `exams` collection.\n\nExample: [`/exam-sessions/2025-2026-juni`](/exam-sessions/2025-2026-juni)';
+
+const sessionSlugParameter = {
+  description:
+    'The session name in Latin letters, as `/exam-sessions` lists it. Letter case does not matter.',
+  example: '2025-2026-juni',
+  in: 'path',
+  name: 'slug',
+  required: true,
+  schema: { type: 'string' },
+};
+
+// The exam schedules beyond /items: the list of sessions with their stable
+// links, the links themselves, and the public files they redirect to.
+export const schedulePaths: Readonly<Record<string, PathItem>> = {
+  '/assets/{id}/{filename}': {
+    get: {
+      description:
+        "Downloads a schedule file. Only the files of the exam sessions are public; any other file answers 403. A session's file id is `file` in `exam_sessions`, and the file name part may be any name: Directus ignores it. Prefer the session's stable link, which keeps working when the file is replaced.",
+      operationId: 'schedule_file',
+      parameters: [
+        {
+          description: 'The file id (UUID), as `exam_sessions.file` gives it.',
+          in: 'path',
+          name: 'id',
+          required: true,
+          schema: { format: 'uuid', type: 'string' },
+        },
+        {
+          description: 'The file name; only for readable URLs.',
+          example: 'jun_2025_2026.xlsx',
+          in: 'path',
+          name: 'filename',
+          required: true,
+          schema: { type: 'string' },
+        },
+      ],
+      responses: {
+        '200': {
+          content: {
+            'application/pdf': { schema: { format: 'binary', type: 'string' } },
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+              { schema: { format: 'binary', type: 'string' } },
+          },
+          description: 'The schedule file.',
+        },
+        '403': { description: 'Not a public schedule file.' },
+      },
+      summary: 'Download a schedule file',
+      tags: [scheduleTag],
+    },
+  },
+  '/exam-sessions': {
+    get: {
+      description:
+        'Every exam session and colloquium week that has a schedule file, with its stable link and the name of its file. The extension of `filename` tells a PDF from an Excel schedule.',
+      operationId: 'exam_sessions',
+      responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: {
+                items: {
+                  properties: {
+                    filename: {
+                      description: 'The schedule file name.',
+                      example: 'jun_2025_2026.xlsx',
+                      type: 'string',
+                    },
+                    link: {
+                      description:
+                        'The stable link, relative to this server: `/exam-sessions/<slug>`.',
+                      example: '/exam-sessions/2025-2026-juni',
+                      type: 'string',
+                    },
+                    name: {
+                      description:
+                        'The session name, as `exam_sessions` has it.',
+                      example: '2025/2026 Јуни',
+                      type: 'string',
+                    },
+                    slug: {
+                      description: 'The session name in Latin letters.',
+                      example: '2025-2026-juni',
+                      type: 'string',
+                    },
+                  },
+                  required: ['filename', 'link', 'name', 'slug'],
+                  type: 'object',
+                },
+                type: 'array',
+              },
+            },
+          },
+          description: 'The sessions, in the order they were added.',
+        },
+      },
+      summary: 'List exam sessions with their links',
+      tags: [scheduleTag],
+    },
+  },
+  '/exam-sessions/{slug}': {
+    get: {
+      description:
+        "Redirects to the session's current schedule file under `/assets`. Share this link rather than the file's: it follows the session when its file is replaced.",
+      operationId: 'exam_session_file',
+      parameters: [sessionSlugParameter],
+      responses: {
+        '302': {
+          description: "A redirect to the session's schedule file.",
+          headers: {
+            Location: {
+              description: 'The file, `/assets/<file id>/<file name>`.',
+              schema: { type: 'string' },
+            },
+          },
+        },
+        '404': { description: 'No session has this slug.' },
+      },
+      summary: "Open a session's schedule",
+      tags: [scheduleTag],
+    },
+  },
+};
+
 const tagDescription = (group: DocsGroup) =>
   `${group.description}\n\nExample: [\`${group.example}\`](${group.example})`;
 
 // The anonymous OpenAPI document as the docs show it: only reading the
 // public collections, named and described as in Studio and grouped by
-// subject, the /catalog files with their shapes, and the schema fixes
+// subject, the /catalog files with their shapes, the exam schedules,
+// and the schema fixes
 // OpenAPI 3.0 validators ask for (a type beside nullable; every operation
 // open to anonymous callers).
 export const curateSpec = (
@@ -473,6 +602,7 @@ export const curateSpec = (
     paths: {
       ...paths,
       ...catalogPaths(options.catalogFilenames, options.catalogSchemas),
+      ...schedulePaths,
     },
     security: [{}],
     servers: [{ url: options.publicUrl }],
@@ -482,6 +612,7 @@ export const curateSpec = (
         name: group.name,
       })),
       { description: 'Ready-made JSON exports.', name: catalogTag },
+      { description: scheduleTagDescription, name: scheduleTag },
     ],
   };
 };
