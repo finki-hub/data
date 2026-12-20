@@ -160,8 +160,9 @@ course. The main collections:
   collaborators: only FINKI staff are marked inactive when they leave.
 - **Exam sessions and Anto quotes** (`exam_sessions`, `anto_quotes`): what
   the bots publish beside the course data. A session's schedule is
-  uploaded on its form; the file lands in the R2 storage location. An
-  Excel schedule is also read into **Exams** (below).
+  uploaded on its form, or added by the exam import from the faculty's
+  site; the file lands in the R2 storage location. An Excel schedule is
+  also read into **Exams** (below).
 - **Moodle users** (`moodle_users`): the scraper's snapshot, replaced as a
   whole (below).
 - **Derived** (`moodle_course_entries`, `moodle_history_memberships`,
@@ -332,6 +333,21 @@ import too, so an uploaded schedule shows up at once; **Data / Import exam
 schedules** on the dashboard runs it by hand. A session whose Excel file
 cannot be read keeps its last exams while the others are imported, and the
 run fails naming it.
+
+Before it reads the files, the import looks for new schedules: the cards
+of finki.ukim.mk's "Распоред на испити" page, then the schedule posts on
+the first page of the announcements board. Their links are Excel files
+shared from the faculty's SharePoint, downloaded without signing in
+through SharePoint's download page. A schedule's title names its session
+("Распоред за први парцијални испити зимски семестар 2026/2027" is
+"2026/2027 Зимски - Прв Колоквиум"; a semester or year the title leaves
+out comes from its first exam). A session that does not exist yet is added
+with the file in the public "Exam sessions" folder; one whose stored file
+schedules other exams gets the faculty's file in its place (a file fixed
+by hand is replaced too). A session is taken from the first schedule that
+names it, the page's before the posts', and nothing is ever removed. A
+page, link or title that cannot be read fails the run, naming it, unless
+the title names only sessions that already have a file.
 
 Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),
