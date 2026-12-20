@@ -39,6 +39,7 @@ describe('exam session links', () => {
 
     expect(links.get(juneSlug)).toEqual({
       asset: `/assets/abc/${encodeURIComponent('Јуни 2026.xlsx')}`,
+      filename: 'Јуни 2026.xlsx',
       name: june,
       slug: juneSlug,
     });

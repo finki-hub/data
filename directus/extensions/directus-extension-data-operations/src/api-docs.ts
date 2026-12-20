@@ -202,7 +202,7 @@ const description = `Read-only public data of FINKI Hub: courses, accreditations
 
 **Catalog.** \`/catalog/courses.json\` is every course as one ready-made file.
 
-**Files.** Exam schedules are public at \`/assets/<file id>/<file name>\`; \`exam_sessions\` links them. Each session also has a stable link, \`/exam-sessions/<slug>\`, that redirects to its current schedule file; \`/exam-sessions\` lists them.
+**Files.** Exam schedules are public at \`/assets/<file id>/<file name>\`; \`exam_sessions\` links them. Each session also has a stable link, \`/exam-sessions/<slug>\`, that redirects to its current schedule file; \`/exam-sessions\` lists them with their file names.
 
 This reference describes the anonymous API. The full generated specification is at [/server/specs/oas](/server/specs/oas).`;
 

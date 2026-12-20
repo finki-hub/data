@@ -7,7 +7,8 @@ import {
   type SessionRow,
 } from './exams/links.js';
 
-// GET /exam-sessions: every exam session with its canonical link;
+// GET /exam-sessions: every exam session with its canonical link and the
+// name of its schedule file;
 // GET /exam-sessions/<slug>: a redirect to the session's schedule file as
 // it is now (exams/links.ts). Anyone may read both: they select only the
 // session names and the public schedule files.
@@ -50,7 +51,8 @@ export default defineEndpoint({
         const links = await readLinks();
         response.setHeader('Cache-Control', cacheHeader);
         response.json(
-          Array.from(links.values(), ({ name, slug }) => ({
+          Array.from(links.values(), ({ filename, name, slug }) => ({
+            filename,
             link: `/${examSessionsEndpointId}/${slug}`,
             name,
             slug,

@@ -229,11 +229,19 @@ test('each exam session has a stable link to its schedule', async () => {
   const list = await call('/exam-sessions', {}, false);
   assert.equal(list.status, 200);
   const sessions = z
-    .array(z.object({ link: z.string(), name: z.string(), slug: z.string() }))
+    .array(
+      z.object({
+        filename: z.string(),
+        link: z.string(),
+        name: z.string(),
+        slug: z.string(),
+      }),
+    )
     .parse(await list.json());
   assert.deepEqual(
     sessions.find(({ name }) => name === '2099/2100 Јуни'),
     {
+      filename: 'synthetic_session.pdf',
       link: '/exam-sessions/2099-2100-juni',
       name: '2099/2100 Јуни',
       slug: '2099-2100-juni',

@@ -79,7 +79,7 @@ last good file keeps being served.
 
 Everything else is read from `/items`. Exam schedules, the files of the
 `Exam sessions` folder, are public at `/assets/<file id>/<file name>`.
-`/exam-sessions` lists every session with its stable link,
+`/exam-sessions` lists every session with its file's name and its stable link,
 `/exam-sessions/<slug>`, the session's name in Latin letters (for example
 `2025-2026-juni`). The link redirects to the session's current file, so it
 keeps working when the file is replaced; renaming the session changes it.
