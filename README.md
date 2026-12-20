@@ -550,8 +550,8 @@ else, read-only with a 5-second statement timeout.
 A view keeps Postgres from dropping a column it reads, so an event trigger
 drops `ask` before any `ALTER TABLE` or `DROP TABLE`, and Studio's field
 edits go through. `directus-ask-views.timer` runs `ask_views.py sync` every
-5 minutes, which rebuilds `ask` when it is missing or when the policy, the
-tables or the script changed; a failed run posts through
+minute, which rebuilds `ask` when it is missing or when the policy, the
+tables, the `ask_reader` login or the script changed; a failed run posts through
 `directus-alert@.service`. `ask_views.py sql` prints the SQL without running
 it. To install or update it on the host:
 

@@ -2,8 +2,8 @@
 """Mirror what the Directus Public policy can read as SQL views.
 
   ask_views.py sql     print the SQL that builds the `ask` schema
-  ask_views.py sync    rebuild `ask` when the policy, the tables or this
-                       script changed, or when `ask` is missing
+  ask_views.py sync    rebuild `ask` when the policy, the tables, the login
+                       or this script changed, or when `ask` is missing
 
 For every collection the Public policy can read, `ask.<collection>` shows the
 same columns and rows anonymous API callers see. The convenience views at the
@@ -13,7 +13,7 @@ nothing else; the MCP server's query_data tool uses it.
 
 A view keeps Postgres from dropping a column it reads, so an event trigger
 drops `ask` before any ALTER TABLE or DROP TABLE, and the next sync, every
-5 minutes, builds it again.
+minute, builds it again.
 """
 import hashlib
 import json
@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 PUBLIC_POLICY = r"""
-select pm.collection, coalesce(pm.fields, '*'), coalesce(pm.permissions::text, '{}')
+select pm.collection, coalesce(pm.fields, ''), coalesce(pm.permissions::text, '{}')
 from directus_permissions pm
 join directus_access a on a.policy = pm.policy
 where a.role is null and a."user" is null and pm.action = 'read'
@@ -245,12 +245,20 @@ def build() -> tuple[str, str]:
     relations = rows(RELATIONS) + [list(r) for r in SYSTEM_RELATIONS]
     model = Model(columns, relations)
     views = []
+    seen = set()
     for collection, fields, permissions in policy:
+        # Two read permissions on one collection would need their fields and
+        # filters combined as Directus does; refuse rather than guess.
+        if collection in seen:
+            raise ValueError(f"more than one public read permission on {collection}")
+        seen.add(collection)
         available = model.columns.get(collection)
         if not available:
             raise ValueError(f"no table for public collection {collection}")
         wanted = set(fields.split(","))
         shown = [c for c in available if "*" in wanted or c in wanted]
+        if not shown:
+            continue  # no readable field (null fields read nothing)
         rule = json.loads(permissions) or {}
         where = model.condition(collection, "t", rule) if rule else "true"
         options = " with (security_barrier)" if rule else ""
@@ -260,8 +268,10 @@ def build() -> tuple[str, str]:
             + f" from public.{ident(collection)} t where {where};"
         )
     script = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
+    # The grants need the login, so creating it later must rebuild too.
+    reader = psql("select count(*) from pg_roles where rolname = 'ask_reader'")
     fingerprint = hashlib.sha256(
-        json.dumps([policy, columns, relations, script]).encode()
+        json.dumps([policy, columns, relations, script, reader]).encode()
     ).hexdigest()[:16]
     sql = "\n".join([
         "begin;",

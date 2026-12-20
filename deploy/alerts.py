@@ -329,8 +329,12 @@ def bot_sql(query: str) -> str:
 
 def check_unanswered(state: dict) -> list[str]:
     """Chat-bot questions left without an answer, each posted once. The
-    first check records the ones already there silently."""
-    rows = bot_sql(UNANSWERED)
+    first check records the ones already there silently. When the chat-bot
+    database does not answer, the stack check reports it and this one waits."""
+    try:
+        rows = bot_sql(UNANSWERED)
+    except (subprocess.SubprocessError, OSError):
+        return []
     current = rows.splitlines() if rows else []
     baseline = "unanswered" not in state
     known = set(state.get("unanswered", []))
@@ -357,9 +361,12 @@ def thesis_age(url: str) -> int | None:
             updated = response.headers.get("X-Data-Updated-At")
     except Exception:
         return None
-    if not updated:
+    try:
+        read = datetime.datetime.fromisoformat((updated or "").replace("Z", "+00:00"))
+    except ValueError:
         return None
-    read = datetime.datetime.fromisoformat(updated.replace("Z", "+00:00"))
+    if read.tzinfo is None:
+        read = read.replace(tzinfo=datetime.UTC)
     return int((datetime.datetime.now(datetime.UTC) - read).total_seconds())
 
 

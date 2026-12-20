@@ -3,7 +3,7 @@ Description=Keep the FINKI Hub ask views in step with the Public policy
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=5min
+OnUnitActiveSec=1min
 
 [Install]
 WantedBy=timers.target
