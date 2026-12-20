@@ -11,8 +11,11 @@ import {
   fieldDescription,
   inferSchema,
   scalarScript,
+  schedulePaths,
+  scheduleTag,
 } from '../directus/extensions/directus-extension-data-operations/src/api-docs.js';
 import { catalogFiles } from '../directus/extensions/directus-extension-data-operations/src/catalog-endpoint.js';
+import { sessionSlug } from '../directus/extensions/directus-extension-data-operations/src/exams/links.js';
 import {
   apiDocsModelPath,
   buildApiDocsModel,
@@ -75,6 +78,18 @@ describe('the public API reference', () => {
     );
   });
 
+  test('documents the exam schedules under their own group, with real slugs', () => {
+    for (const item of Object.values(schedulePaths)) {
+      expect(item['get']?.['tags']).toEqual([scheduleTag]);
+      expect(item['get']?.['description']).toBeTruthy();
+    }
+
+    expect(sessionSlug('2025/2026 Јуни')).toBe('2025-2026-juni');
+    expect(sessionSlug('2025/2026 Летен - Прв Колоквиум')).toBe(
+      '2025-2026-leten-prv-kolokvium',
+    );
+  });
+
   test('keeps only reading the public collections, named as in Studio, and adds the /catalog files', () => {
     const raw = {
       components: {
@@ -127,6 +142,9 @@ describe('the public API reference', () => {
       '/items/courses',
       '/items/courses/{id}',
       '/catalog/courses.json',
+      '/assets/{id}/{filename}',
+      '/exam-sessions',
+      '/exam-sessions/{slug}',
     ]);
     expect(spec.paths?.['/items/courses']).toEqual({
       get: {
