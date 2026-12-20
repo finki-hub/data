@@ -97,15 +97,30 @@ const scheduleOf = (
   }
 };
 
+const byText = (left: string, right: string): number =>
+  left < right ? -1 : Number(left > right);
+
+// An exam's rooms in a fixed order: a schedule saved again may list the
+// same rooms of an exam in another order.
+const sortedRooms = (rooms: null | string): null | string =>
+  rooms === null
+    ? null
+    : rooms
+        .split(',')
+        .map((room) => room.trim())
+        .toSorted(byText)
+        .join(', ');
+
 // The exams of a schedule as one text, in no particular order.
 const examsText = (exams: readonly ExamRow[]): string =>
   exams
-    .map((exam) => JSON.stringify(exam))
-    .toSorted((left, right) => (left < right ? -1 : Number(left > right)))
+    .map((exam) => JSON.stringify({ ...exam, rooms: sortedRooms(exam.rooms) }))
+    .toSorted(byText)
     .join('\n');
 
-// Whether two schedules hold the same exams, whatever their order.
-const sameExams = (
+// Whether two schedules hold the same exams, whatever the order of the
+// exams or of an exam's rooms.
+export const sameExams = (
   left: readonly ExamRow[],
   right: null | readonly ExamRow[],
 ): boolean => right !== null && examsText(left) === examsText(right);
