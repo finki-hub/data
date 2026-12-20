@@ -1,7 +1,7 @@
 import type {
   Center,
   DeanOffice,
-  Defence,
+  DefencesPage,
   InstituteLink,
   InstitutePage,
   KadarEntry,
@@ -42,7 +42,7 @@ export type Pages = {
   readonly council: readonly Person[];
   readonly dean: DeanOffice;
   // The announced defences, or why the defences page could not be read.
-  readonly defences: readonly Defence[] | { readonly failed: string };
+  readonly defences: DefencesPage | { readonly failed: string };
   readonly institutes: ReadonlyArray<{
     readonly link: InstituteLink;
     readonly page: InstitutePage;
@@ -69,8 +69,9 @@ export type Plan = {
     readonly name: string;
     readonly page: null | string;
   }>;
-  // The announced defences with the staff member of their mentor (when one
-  // mentor matches), or null when the page could not be read.
+  // The announced defences with the staff member of their mentor (when
+  // exactly one of the mentors matches), or null when the page could not
+  // be read.
   readonly defences: null | ReadonlyArray<{
     readonly candidate: string;
     readonly date: string;
@@ -373,17 +374,23 @@ export const buildPlan = (
     });
   }
 
-  if ('failed' in pages.defences) {
+  const unreadDefences =
+    'failed' in pages.defences
+      ? [pages.defences.failed]
+      : pages.defences.unreadable.map(
+          (text) =>
+            `defences: an announcement without a date, candidate or title: ${text}`,
+        );
+  for (const detail of unreadDefences) {
     issues.push({
       body: bodyNames.defences,
-      detail: pages.defences.failed,
+      detail,
       email: null,
       kind: 'defences_page',
       name: 'Doctoral defences page',
       profile: null,
     });
   }
-  const mentorOf = matcherOf(staff);
 
   flagTerm(pages, term, resolver);
 
@@ -393,17 +400,25 @@ export const buildPlan = (
     defences:
       'failed' in pages.defences
         ? null
-        : pages.defences.map(({ candidate, date, mentor, title }) => ({
-            candidate,
-            date,
-            mentor:
-              mentor === null
-                ? null
-                : (mentorOf({ email: null, name: mentor, profile: null })
-                    ?.staff ?? null),
-            mentor_name: mentor,
-            title,
-          })),
+        : pages.defences.defences.map(({ candidate, date, mentors, title }) => {
+            const linked = new Set(
+              mentors.flatMap((name) => {
+                const id = resolver.match({
+                  email: null,
+                  name,
+                  profile: null,
+                })?.staff;
+                return id === undefined ? [] : [id];
+              }),
+            );
+            return {
+              candidate,
+              date,
+              mentor: linked.size === 1 ? ([...linked][0] ?? null) : null,
+              mentor_name: mentors.length === 0 ? null : mentors.join(', '),
+              title,
+            };
+          }),
     institutes,
     issues,
     members,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { daysIn } from '../theses/parse.js';
 import {
   attribute,
   decodeEntities,
@@ -52,12 +53,19 @@ export type Defence = {
   readonly candidate: string;
   // The day of the defence, YYYY-MM-DD.
   readonly date: string;
-  // The mentors as the page names them, without their titles, or null
-  // when the announcement names none.
-  readonly mentor: null | string;
+  // The mentors as the page names them, without their titles; none when
+  // the announcement names none.
+  readonly mentors: readonly string[];
   // The title as the announcement quotes it, which can be shorter than the
   // dissertation's own.
   readonly title: string;
+};
+
+// The defences page: the announcements read, and the start of each one
+// that could not be read.
+export type DefencesPage = {
+  readonly defences: readonly Defence[];
+  readonly unreadable: readonly string[];
 };
 
 export type InstituteLink = { readonly name: string; readonly page: string };
@@ -311,12 +319,16 @@ const announcementHeading = /С\s*О\s*О\s*П\s*Ш\s*Т\s*Е\s*Н\s*И\s*Е/u;
 // The announcement's text is collapsed by textOf: one space between words.
 const defenceDate =
   /(?<!\p{Letter})На (?<day>\d{1,2})\. ?(?<month>\d{1,2})\. ?(?<year>\d{4})/u;
-const candidateStart = /кандидат(?:от|ката)? (?:м-р\.? )?/u;
+const candidateStart = /кандидат(?:от|ката|ка)? (?:м-р\.? )?/iu;
 const candidateEnd = / ќе (?:го|ја) брани/u;
-const defenceTitle = /„(?<title>[^„“”"]+)[“”"]/u;
+const titleOpen = '„';
+const titleClose = /[“”"]/gu;
 const mentorStart = /под (?:ко)?менторство на /u;
 const mentorEnd = ' Скопје,';
-const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)\.? ?)+/u;
+const leadingTitles = /^(?:(?:проф|доц|вонр|д-р|м-р)\.? ?)+/iu;
+// The longest name doctoral_dissertations keeps (varchar(255)).
+const longestName = 255;
+const panelClass = 'class="page-tabs__panel';
 const mentorSeparator = / и |, ?/u;
 const trailingStop = /\.$/u;
 
@@ -340,35 +352,56 @@ const between = (
 
 // The mentors of an announcement without their titles: "проф. д-р Миле
 // Јованов" is Миле Јованов, two mentors "А и Б".
-const mentorsOf = (text: string): null | string => {
-  const names = text
+const mentorsOf = (text: string): string[] =>
+  text
     .replace(trailingStop, '')
     .split(mentorSeparator)
     .map((name) => name.replace(leadingTitles, '').trim())
     .filter((name) => name !== '');
-  return names.length === 0 ? null : names.join(', ');
+
+// The quoted title: from the first „ to the last closing quote before the
+// mentors, so a title that quotes a term inside it stays whole.
+const titleOf = (text: string): null | string => {
+  const open = text.indexOf(titleOpen);
+  if (open === -1) {
+    return null;
+  }
+  const mentors = text.search(mentorStart);
+  const quoted = text.slice(open + 1, mentors > open ? mentors : text.length);
+  const close = quoted.matchAll(titleClose).toArray().at(-1)?.index;
+  const title = close === undefined ? '' : quoted.slice(0, close).trim();
+  return title === '' ? null : title;
 };
 
-const defenceOf = (text: string): Defence => {
+// An announcement, or null when it names no date (or one no calendar has),
+// candidate or title, or a name too long to keep.
+const defenceOf = (text: string): Defence | null => {
   const date = defenceDate.exec(text)?.groups;
   const candidate = between(text, candidateStart, candidateEnd);
-  const title = defenceTitle.exec(text)?.groups?.['title']?.trim();
+  const title = titleOf(text);
   if (
     date === undefined ||
     candidate === null ||
     candidate === '' ||
-    title === undefined
+    title === null
   ) {
-    throw new UnrecognizedPageError(
-      `defences: an announcement without a date, candidate or title: ${text.slice(0, 120)}`,
-    );
+    return null;
   }
   const { day = '', month = '', year = '' } = date;
-  const mentor = between(`${text}${mentorEnd}`, mentorStart, mentorEnd);
+  const mentorText = between(`${text}${mentorEnd}`, mentorStart, mentorEnd);
+  const mentors = mentorText === null ? [] : mentorsOf(mentorText);
+  if (
+    Number(day) < 1 ||
+    Number(day) > daysIn(Number(year), Number(month)) ||
+    candidate.length > longestName ||
+    mentors.join(', ').length > longestName
+  ) {
+    return null;
+  }
   return {
     candidate,
     date: `${year}-${padded(month)}-${padded(day)}`,
-    mentor: mentor === null ? null : mentorsOf(mentor),
+    mentors,
     title,
   };
 };
@@ -376,8 +409,9 @@ const defenceOf = (text: string): Defence => {
 // The doctoral studies page's tab of public defences: one announcement
 // (СООПШТЕНИЕ) per defence, written as prose: on the date, the candidate
 // defends the quoted title under the mentor. No announcement is a page
-// without upcoming defences.
-export const parseDefences = (html: string): Defence[] => {
+// without upcoming defences; one that cannot be read (a postponement, a
+// new wording) is set aside without losing the others.
+export const parseDefences = (html: string): DefencesPage => {
   const panel = elements(html, 'section', 'page-tabs__panel').find(({ open }) =>
     (attribute(open, 'id') ?? '').endsWith(
       '-panel-javni-odbrani-na-doktorski-disertacii',
@@ -386,10 +420,28 @@ export const parseDefences = (html: string): Defence[] => {
   if (panel === undefined) {
     throw new UnrecognizedPageError('defences: no defences tab');
   }
-  return textOf(panel.inner)
-    .split(announcementHeading)
-    .slice(1)
-    .map((text) => defenceOf(text.trim()));
+  // The tab up to the next one: the tabs hold sections of their own, so
+  // the tab's first closing tag need not be its end.
+  const start = html.indexOf(panel.open) + panel.open.length;
+  const next = html.indexOf(panelClass, start);
+  const tab = textOf(html.slice(start, next === -1 ? html.length : next));
+  const [before = '', ...announcements] = tab.split(announcementHeading);
+  const defences: Defence[] = [];
+  // Text and no announcement is a tab written in a way not known here.
+  const unreadable: string[] =
+    announcements.length === 0 && before.trim() !== ''
+      ? [before.trim().slice(0, 120)]
+      : [];
+  for (const announcement of announcements) {
+    const text = announcement.trim();
+    const defence = defenceOf(text);
+    if (defence === null) {
+      unreadable.push(text.slice(0, 120));
+    } else {
+      defences.push(defence);
+    }
+  }
+  return { defences, unreadable };
 };
 
 const kadarSchema = z.array(
