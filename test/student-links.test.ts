@@ -120,6 +120,46 @@ describe('student names and years', () => {
   });
 });
 
+// Two students of one name, year and programme, and an account of the name
+// made ten years before; a hundred others of the year tell that those who
+// took their last courses in 2023 submitted a thesis in 2024.
+const graduates = (lastYears: readonly [number, number]) => {
+  const { students, users } = cohort();
+  const others = Array.from({ length: 100 }, (_, n) => ({
+    graduated: n % 2 === 0,
+    id: 5_000 + n,
+    name: `Друг${String(n)} Тестовски`,
+  }));
+  const twin = 'Ана Анова';
+  return matchStudents(
+    [
+      ...students,
+      ...others.map(({ graduated, id, name }) => ({
+        id,
+        index: `2010${String(id).slice(-2)}`,
+        name,
+        thesisYear: graduated ? 2_024 : null,
+      })),
+      { id: 1, index: '201991', name: twin, thesisYear: 2_024 },
+      { id: 2, index: '201992', name: twin, thesisYear: null },
+    ],
+    [
+      ...users,
+      ...others.map(({ graduated, id, name }) => ({
+        ...user(id, name, [1_100 + id - 5_000, 2_020]),
+        courses: [1, 2, 3],
+        lastYear: graduated ? 2_023 : 2_026,
+      })),
+      ...lastYears.map((lastYear, n) => ({
+        ...user(11 + n, twin, [1_050 + n, 2_020]),
+        courses: [1, 2, 3],
+        lastYear,
+      })),
+      user(13, twin, [1, 2_010]),
+    ],
+  );
+};
+
 describe('matching students to Moodle accounts', () => {
   test('links a name only one student and one account carry', () => {
     const { students, users } = cohort();
@@ -217,6 +257,50 @@ describe('matching students to Moodle accounts', () => {
     expect(links.filter(({ student }) => student < 10)).toEqual([
       { method: 'name_and_courses', moodleUser: 92, score: 5, student: 1 },
       { method: 'name_and_courses', moodleUser: 91, score: 5, student: 2 },
+    ]);
+  });
+
+  test("tells two students of one name, year and programme apart by a bachelor's thesis", () => {
+    const { links } = graduates([2_026, 2_023]);
+
+    expect(links.filter(({ student }) => student <= 2)).toEqual([
+      { method: 'name_and_courses', moodleUser: 12, score: 5, student: 1 },
+      { method: 'name_and_courses', moodleUser: 11, score: 5, student: 2 },
+    ]);
+  });
+
+  test('leaves them to a person when both accounts end the same year', () => {
+    const { attention } = graduates([2_023, 2_023]);
+
+    expect(
+      attention.map(({ reason, student }) => ({ reason, student })),
+    ).toEqual([
+      { reason: 'ambiguous', student: 1 },
+      { reason: 'ambiguous', student: 2 },
+    ]);
+  });
+
+  test("links a master's student by second-cycle courses, and the other of the name by elimination", () => {
+    const { students, users } = cohort();
+    const { links } = matchStudents(
+      [
+        ...students,
+        { id: 1, index: '209001', name: 'Ана Анова' },
+        { id: 2, index: '201001', name: 'Ана Анова' },
+      ],
+      [
+        ...users,
+        user(11, 'Ана Анова', [1_050, 2_020]),
+        {
+          ...user(12, 'Ана Анова', [1_051, 2_020]),
+          masterYears: [2_021],
+        },
+      ],
+    );
+
+    expect(links.filter(({ student }) => student <= 2)).toEqual([
+      { method: 'name_and_courses', moodleUser: 12, score: 5, student: 1 },
+      { method: 'name_and_year', moodleUser: 11, score: 5, student: 2 },
     ]);
   });
 

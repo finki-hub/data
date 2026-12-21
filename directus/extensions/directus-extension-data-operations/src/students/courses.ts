@@ -58,14 +58,14 @@ export const learnProfiles = (
 
 // How likely the courses are for a student of the year and code (a log
 // likelihood, smoothed so an unseen course counts against without ruling
-// out). Comparable only between assignments of the same accounts; null
-// without a profile or a course history.
+// out). Comparable only between assignments of the same accounts, so 0
+// without a course history; null without a profile.
 export const programmeScore = (
   profiles: CourseProfiles,
   student: Pick<CourseExample, 'code' | 'year'>,
   courses: readonly number[],
 ): null | number => {
-  if (student.code === null || student.year === null || courses.length === 0) {
+  if (student.code === null || student.year === null) {
     return null;
   }
   const profile = profiles.get(profileKey(student.year, student.code));

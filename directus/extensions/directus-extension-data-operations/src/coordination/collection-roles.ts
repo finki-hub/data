@@ -293,7 +293,7 @@ const collectionRoles = [
   {
     collection: 'student_moodle_links',
     guard: {
-      hint: 'Source: students, student_moodle_overrides, moodle_users and their counted course history; rebuilt after an edit of either and after Data / Process pending',
+      hint: 'Source: students, student_moodle_overrides, bachelor_theses, moodle_users and their counted course history; rebuilt after an edit of a student or a manual link and after Data / Process pending',
       writer: 'student_link_writer',
       writtenBy: 'student link rebuild',
     },
