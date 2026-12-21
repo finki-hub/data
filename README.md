@@ -625,7 +625,8 @@ A student who enrolled after the thesis is never its student.
   thesis students** (`master_thesis_student_overrides`) and **Manual
   bachelor thesis students** (`bachelor_thesis_student_overrides`) settle
   every thesis of a name: a student, or none. A thesis whose index number
-  finds a student keeps that student.
+  finds a student keeps that student, unless the two names share no word
+  (a wrong index number).
 - **No student**: no student record carries the name, or every one of the
   name enrolled after the thesis (mostly master's defences of 2012 to
   2016, before the student list's groups).

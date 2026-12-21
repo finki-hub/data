@@ -146,6 +146,31 @@ describe("the student of a master's thesis", () => {
     ]);
   });
 
+  test('lets a manual student correct an index number of another name', () => {
+    // 211001 is Марко Петров; 191001 shares only the first name.
+    const theses = [
+      thesis(27, jovana, { index: '211001', year: 2_025 }),
+      thesis(28, 'Јована Петрова', { index: '191001', year: 2_025 }),
+    ];
+    const byIndex = [
+      { candidates: null, match: 'index', student: 1, thesis: 27 },
+      { candidates: null, match: 'index', student: 4, thesis: 28 },
+    ];
+
+    expect(matchThesisStudents(theses, students)).toEqual(byIndex);
+    expect(
+      matchThesisStudents(theses, students, {
+        overrides: [
+          { name: jovana, student: 5 },
+          { name: 'Јована Петрова', student: null },
+        ],
+      }),
+    ).toEqual([
+      { candidates: null, match: 'manual', student: 5, thesis: 27 },
+      byIndex[1],
+    ]);
+  });
+
   test("takes the one of several who took master's courses before the defence", () => {
     const taking = students.map((student) =>
       student.id === 5 ? { ...student, masterYears: [2_020] } : student,
