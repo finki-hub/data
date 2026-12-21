@@ -33,6 +33,7 @@ export type Trigger = 'manual' | 'schedule';
 export const countKeys = [
   'added',
   'bachelors',
+  'calendar',
   'centers',
   'committee',
   'counted',

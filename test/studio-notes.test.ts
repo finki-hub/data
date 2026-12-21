@@ -141,6 +141,8 @@ const remainingNotes = [
   'doctoral_dissertations.year: The year it was defended, for grouping.',
   "institutes.head: As the management board (Деканатска управа) page names the head of the institute; the institute's own page can disagree.",
   'institutes.imported_at: Every import replaces the structure; the host alerts when it gets old.',
+  'academic_calendar.starts: YYYY-MM-DD, the first day.',
+  'academic_calendar.ends: YYYY-MM-DD, the last day (included).',
 ];
 
 // Every Studio name, note and template of the model and the presentation,

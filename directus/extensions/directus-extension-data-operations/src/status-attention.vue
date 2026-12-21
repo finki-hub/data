@@ -34,6 +34,7 @@ const fixes = {
 const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
 const issueKindLabels = {
+  calendar_page: 'Academic calendar',
   deans_office: "Dean's office",
   defences_page: 'Defences page',
   missing_syllabus: 'No syllabus page',
@@ -190,7 +191,9 @@ const kindLabels = {
         issue means the defences tab or one of its announcements could not be
         read: the readable announcements are still added; add the defence it
         names (or, for the tab, those on the page) to Doctoral Dissertations by
-        hand once it has taken place.
+        hand once it has taken place. An academic calendar issue means the
+        calendar page or a cycle's feed could not be read or changed shape: that
+        cycle's events stay as the last run left them.
       </p>
       <ul>
         <li
