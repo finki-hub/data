@@ -142,7 +142,7 @@ export const docsGroups: readonly DocsGroup[] = [
       bachelor_thesis_staff:
         "Mentors and committee members of each bachelor's thesis.",
       doctoral_dissertations:
-        'Doctoral dissertations defended at the faculty: candidate, title, program, mentor and date.',
+        'Doctoral dissertations defended at the faculty: candidate, title, program, mentor, date and, from the UKIM repository, abstract and full text.',
       master_theses: "Master's theses: student, title, status and dates.",
       master_thesis_staff:
         "Mentors and committee members of each master's thesis.",

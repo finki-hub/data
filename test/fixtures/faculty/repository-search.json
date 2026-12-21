@@ -1,0 +1,226 @@
+{
+  "_embedded": {
+    "searchResult": {
+      "_embedded": {
+        "objects": [
+          {
+            "_embedded": {
+              "indexableObject": {
+                "handle": "20.500.12188/17566",
+                "metadata": {
+                  "dc.contributor.author": [
+                    {
+                      "value": "Триводалиев, Кире"
+                    }
+                  ],
+                  "dc.date.issued": [
+                    {
+                      "value": "2014"
+                    }
+                  ],
+                  "dc.description": [
+                    {
+                      "value": "Докторска дисертација одбранета во 2014 година на Факултетот за информатички науки и компјутерско инженерство во Скопје, под менторство на проф. д–р Љупчо Коцарев."
+                    }
+                  ],
+                  "dc.description.abstract": [
+                    {
+                      "value": "Complex networks have recently become the focus of research in many fields. Their structure reveals crucial information for the nodes, how they connect and share information. In this thesis protein interaction networks are analyzed as complex networks from two aspects, how to extract knowledge about"
+                    }
+                  ],
+                  "dc.publisher": [
+                    {
+                      "value": "ФИНКИ, УКИМ, Скопје"
+                    }
+                  ],
+                  "dc.title": [
+                    {
+                      "value": "Функционална анотација во протеински интеракциски мрежи"
+                    }
+                  ],
+                  "dc.title.alternative": [
+                    {
+                      "value": "Functional annotation in protein interaction networks"
+                    }
+                  ],
+                  "dc.type": [
+                    {
+                      "value": "Thesis"
+                    }
+                  ]
+                },
+                "_embedded": {
+                  "bundles": {
+                    "_embedded": {
+                      "bundles": [
+                        {
+                          "name": "ORIGINAL",
+                          "_embedded": {
+                            "bitstreams": {
+                              "_embedded": {
+                                "bitstreams": [
+                                  {
+                                    "name": "KireTrivodaliev2014.pdf",
+                                    "_links": {
+                                      "content": {
+                                        "href": "https://repository.ukim.mk/server/api/core/bitstreams/b817ad53-7acc-4987-88e0-6f15cc0ce080/content"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "_embedded": {
+              "indexableObject": {
+                "handle": "20.500.12188/17573",
+                "metadata": {
+                  "dc.contributor.author": [
+                    {
+                      "value": "Димитриевска, Весна"
+                    }
+                  ],
+                  "dc.date.issued": [
+                    {
+                      "value": "2021"
+                    }
+                  ],
+                  "dc.description": [
+                    {
+                      "value": "Докторска дисертација одбранета во 2021 година на Факултетот за информатички науки и компјутерско инженерство во Скопје, под менторство на проф. д–р Невена Ацковска."
+                    }
+                  ],
+                  "dc.publisher": [
+                    {
+                      "value": "ФИНКИ, УКИМ, Скопје"
+                    }
+                  ],
+                  "dc.title": [
+                    {
+                      "value": "Моделирање емоции во интеракциjа човек-робот"
+                    }
+                  ],
+                  "dc.type": [
+                    {
+                      "value": "Thesis"
+                    }
+                  ]
+                },
+                "_embedded": {
+                  "bundles": {
+                    "_embedded": {
+                      "bundles": [
+                        {
+                          "name": "ORIGINAL",
+                          "_embedded": {
+                            "bitstreams": {
+                              "_embedded": {
+                                "bitstreams": [
+                                  {
+                                    "name": "S-VesnaKirandjiska2021.pdf",
+                                    "_links": {
+                                      "content": {
+                                        "href": "https://repository.ukim.mk/server/api/core/bitstreams/0ab01388-1b0b-4d5a-8ed5-e813e9d74e5c/content"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "_embedded": {
+              "indexableObject": {
+                "handle": "20.500.12188/16741",
+                "metadata": {
+                  "dc.contributor.author": [
+                    {
+                      "value": "Ефнушева, Даниела"
+                    }
+                  ],
+                  "dc.date.issued": [
+                    {
+                      "value": "2017"
+                    }
+                  ],
+                  "dc.description": [
+                    {
+                      "value": "Докторска дисертација одбранета во 2017 година на Факултетот за електротехника и информациски технологии во Скопје, под менторство на проф. д–р Аристотел Тентов."
+                    }
+                  ],
+                  "dc.description.abstract": [
+                    {
+                      "value": "The technological advances in the area of computer hardware and software resulted in a wide range of fast and cheap single- or multi-core processors, compilers, operating systems and programming languages, each with its own benefits and drawbacks, but with the ultimate goal to increase the overall c"
+                    }
+                  ],
+                  "dc.publisher": [
+                    {
+                      "value": "ФЕИТ, УКИМ, Скопје"
+                    }
+                  ],
+                  "dc.title": [
+                    {
+                      "value": "Проектирање и практична реализација на RISC-базирана мемориско-центрична процесорска архитектура и нејзина примена"
+                    }
+                  ],
+                  "dc.type": [
+                    {
+                      "value": "Thesis"
+                    }
+                  ]
+                },
+                "_embedded": {
+                  "bundles": {
+                    "_embedded": {
+                      "bundles": [
+                        {
+                          "name": "ORIGINAL",
+                          "_embedded": {
+                            "bitstreams": {
+                              "_embedded": {
+                                "bitstreams": [
+                                  {
+                                    "name": "S_FEIT_DanijelaEfnusheva2017.pdf",
+                                    "_links": {
+                                      "content": {
+                                        "href": "https://repository.ukim.mk/server/api/core/bitstreams/f18d9d11-13d8-4ca9-af30-c96afc2034ed/content"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "page": {
+        "totalPages": 1
+      }
+    }
+  }
+}

@@ -168,6 +168,7 @@ const pagesWith = (defences: Pages['defences']): Pages => ({
   council: [],
   dean: { heads: [], members: [], officers: [] },
   defences,
+  repository: [],
   institutes: [],
   kadar: [],
   partners: [],

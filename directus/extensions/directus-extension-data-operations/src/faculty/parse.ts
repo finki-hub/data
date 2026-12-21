@@ -355,7 +355,7 @@ const between = (
 
 // The mentors of an announcement without their titles: "проф. д-р Миле
 // Јованов" is Миле Јованов, two mentors "А и Б".
-const mentorsOf = (text: string): string[] =>
+export const mentorsOf = (text: string): string[] =>
   text
     .replace(trailingStop, '')
     .split(mentorSeparator)

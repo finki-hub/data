@@ -134,6 +134,7 @@ const pagesWith = (calendar: Pages['calendar']): Pages => ({
   kadar: [],
   partners: [],
   photos: new Map(),
+  repository: [],
 });
 
 describe('the plan of the calendar', () => {

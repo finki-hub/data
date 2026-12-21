@@ -301,13 +301,18 @@ the stored theses, since the faculty never deletes one; the button's
 **Accept fewer theses** lets through a run that is meant to shrink.
 
 **Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand, with
-new defences added by the faculty structure import: no system lists them. Each row has the candidate, the title (Macedonian and
-English, when known), the program, the defence date and the mentor, linked
-to **Staff** (whose form lists their **Mentored Dissertations**) and kept
-as written. The faculty's list of defended dissertations and its defence
-announcements are the sources; the older announcements name no mentor or
-program. The faculty structure import adds each newly announced defence
-once its day has passed (see [Faculty structure](#faculty-structure)). A
+new defences and the dissertations of the UKIM repository added by the
+faculty structure import: no one system lists them all. Each row has the
+candidate, the title (Macedonian and English, when known), the program,
+the defence date (only the year, `YYYY`, when the source gives no day) and
+the mentor, linked to **Staff** (whose form lists their **Mentored
+Dissertations**) and kept as written, and, from the repository, the
+abstract, the repository page and the full text. The faculty's list of
+defended dissertations, its defence announcements and the UKIM repository
+are the sources; the older announcements name no mentor or program, and
+the repository names no day or program. The faculty structure import adds
+each newly announced defence once its day has passed, and the
+repository's dissertations (see [Faculty structure](#faculty-structure)). A
 staff member on the faculty's list of accredited mentors for doctoral
 studies has **Doctoral Mentor** on.
 
@@ -439,6 +444,24 @@ lists any; a feed that cannot be read, is not an iCalendar or has an event
 that repeats keeps that cycle's events as the last run left them and is
 listed in **Needs attention**. An empty feed (the second cycle's, today)
 also keeps them, without an issue.
+
+It also reads the faculty's doctoral dissertations from the UKIM repository
+(`https://repository.ukim.mk`, its two dissertation collections: before
+and of the Doctoral School), those whose publisher is the faculty: the
+candidate, the title (an English alternative title as `title_en`), the
+abstract, the repository page, the full text and the year and mentor its
+description gives. The repository holds dissertations from 2013, the
+faculty's own list starts in 2019. A dissertation is the same as a row
+when it was defended within a year of it and its candidate shares two
+names with the row's (in either script and order) or its title is the
+row's: a row it matches has only its empty fields filled (the mentor only
+when the row names none), and one no row matches is added with the year
+as its defence date, the mentor linked to staff when a single one
+matches by name. One that two rows could both be is left alone. As with
+the defences it never changes or removes what a row holds: a deleted
+dissertation comes back while the repository has it. A repository that
+cannot be read does not fail the run: nothing is added from it and
+**Needs attention** lists the UKIM repository.
 
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of

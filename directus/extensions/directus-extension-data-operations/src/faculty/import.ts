@@ -3,11 +3,11 @@ import { z } from 'zod';
 
 import type { SqlClient, SqlDatabase } from '../coordination/sql-port.js';
 import type { Log } from '../teaching-rebuild.js';
-import type { StaffRef } from './match.js';
 
 import { affected, json, openGuard, run } from '../coordination/sql-run.js';
 import { parseCalendarFeed, parseCalendarPage } from './calendar.js';
 import { UnrecognizedPageError } from './html.js';
+import { matcherOf, type StaffRef } from './match.js';
 import {
   type Book,
   isMissingSyllabus,
@@ -32,20 +32,29 @@ import {
   type TermHolder,
 } from './plan.js';
 import {
+  parseRepositoryPage,
+  planDissertations,
+  type RepositoryDissertation,
+  repositoryPageUrl,
+} from './repository.js';
+import {
   clearPartnersSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
+  fillDissertationsSql,
   flaggedSyllabiSql,
   insertBodyMembersSql,
   insertCentersSql,
   insertDefencesSql,
+  insertDissertationsSql,
   insertInstitutesSql,
   insertIssuesSql,
   insertMembersSql,
   insertPartnersSql,
   replaceCalendarSql,
   staffRefsSql,
+  storedDissertationsSql,
   syllabusLinksSql,
   updateLiteratureSql,
   updateProfilesSql,
@@ -57,7 +66,9 @@ import {
   councilPagePath,
   deanPagePath,
   defaultFacultySite,
+  defaultRepositorySite,
   defencesPagePath,
+  dissertationCollections,
   institutesPagePath,
   partnersPagePath,
   syllabusPath,
@@ -68,7 +79,8 @@ import {
 // (and the calendar feeds the last links) and the staff profiles, matches
 // the people to staff and replaces the structure tables (and the partners
 // and the calendar) with the result, all in one transaction after every
-// page was read. A page whose
+// page was read. It also adds the announced doctoral defences and the
+// faculty's dissertations in the UKIM repository. A page whose
 // structure the parsers do not recognise fails the run, which keeps the
 // previous data.
 
@@ -85,10 +97,11 @@ export const defaultPauseMs = 200;
 const syllabusAttempts = 3;
 const retryPauses = 5;
 
-// Where the import reads the pages: the site over a source, pausing
-// between requests.
+// Where the import reads the pages: the site and the UKIM repository over
+// a source, pausing between requests.
 export type FacultyFeed = {
   readonly pause: () => Promise<void>;
+  readonly repository: string;
   readonly site: string;
   readonly source: FacultySource;
 };
@@ -101,6 +114,12 @@ export type FacultyImportSummary = {
   readonly council: number;
   // The defences added to doctoral_dissertations by this run.
   readonly defences: number;
+  // The repository's dissertations this run added to doctoral_dissertations,
+  // and the rows whose empty fields it filled from it.
+  readonly dissertations: {
+    readonly added: number;
+    readonly filled: number;
+  };
   readonly institutes: number;
   readonly issues: number;
   readonly members: number;
@@ -237,8 +256,40 @@ const readCalendar = async (
   return { feeds };
 };
 
+// The faculty's dissertations in every dissertation collection of the
+// repository, or why they could not be read: the repository is not worth
+// failing the structure import.
+const readRepository = async (
+  source: FacultySource,
+  repository: string,
+): Promise<RepositoryDissertation[] | { readonly failed: string }> => {
+  const found: RepositoryDissertation[] = [];
+  try {
+    for (const collection of dissertationCollections) {
+      for (let page = 0, pages = 1; page < pages; page++) {
+        const read = parseRepositoryPage(
+          repository,
+          await source.json(repositoryPageUrl(repository, collection, page)),
+        );
+        found.push(...read.dissertations);
+        ({ pages } = read);
+      }
+    }
+  } catch (error) {
+    if (
+      error instanceof UnrecognizedPageError ||
+      error instanceof FacultyImportError
+    ) {
+      return { failed: error.message };
+    }
+    throw error;
+  }
+  return found;
+};
+
 // Reads every page the import needs. Only addresses on the site are
-// fetched (and the calendar feeds its calendar page links): a link of a
+// fetched (and the calendar feeds its calendar page links, and the UKIM
+// repository): a link of a
 // page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   const site = root(feed.site);
@@ -274,6 +325,8 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     parseDefences,
   );
   const calendar = await readCalendar(source, site);
+
+  const repository = await readRepository(source, root(feed.repository));
 
   const kadar: ReturnType<typeof parseKadarList> = [];
   for (let page = 1; ; page++) {
@@ -322,6 +375,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     kadar,
     partners,
     photos,
+    repository,
   };
 };
 
@@ -445,6 +499,44 @@ const keptSyllabusIssues = (
   return unchecked.filter(({ url }) => urls.has(url)).map(syllabusIssue);
 };
 
+const storedRows = z.array(
+  z.object({
+    id: z.coerce.number().int(),
+    student_name: z.string(),
+    title: z.string().nullable(),
+    year: z.coerce.number().int(),
+  }),
+);
+
+// Adds the repository's dissertations the table does not have and fills
+// the empty fields of the ones it does, after the defences were added.
+const writeDissertations = async (
+  client: SqlClient,
+  pages: Pages,
+  staff: readonly StaffRef[],
+): Promise<FacultyImportSummary['dissertations']> => {
+  if ('failed' in pages.repository) {
+    return { added: 0, filled: 0 };
+  }
+  const matcher = matcherOf(staff);
+  const storedRead = await run(client, storedDissertationsSql);
+  const plan = planDissertations(
+    pages.repository,
+    storedRows.parse(storedRead.rows),
+    (name) => matcher({ email: null, name, profile: null })?.staff ?? null,
+  );
+  return {
+    added:
+      plan.insert.length === 0
+        ? 0
+        : await affected(client, insertDissertationsSql, [json(plan.insert)]),
+    filled:
+      plan.fill.length === 0
+        ? 0
+        : await affected(client, fillDissertationsSql, [json(plan.fill)]),
+  };
+};
+
 const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   for (const statement of clearStructureSql) {
     await run(client, statement);
@@ -517,6 +609,7 @@ export const runFacultyImport = async (
       plan.defences === null
         ? 0
         : await affected(client, insertDefencesSql, [json(plan.defences)]);
+    const dissertations = await writeDissertations(client, pages, staff);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       calendar: plan.calendar.reduce(
@@ -526,6 +619,7 @@ export const runFacultyImport = async (
       centers: plan.centers.length,
       council: plan.bodyMembers.filter(({ body }) => body === 'council').length,
       defences,
+      dissertations,
       institutes: plan.institutes.length,
       issues: plan.issues.length,
       members: plan.members.length,
@@ -653,8 +747,10 @@ export const httpFacultySource = (
 export const httpFacultyFeed = (
   site: string = defaultFacultySite,
   fetcher: typeof fetch = fetch,
+  repository: string = defaultRepositorySite,
 ): FacultyFeed => ({
   pause: () => sleep(defaultPauseMs),
+  repository,
   site,
   source: httpFacultySource(fetcher),
 });

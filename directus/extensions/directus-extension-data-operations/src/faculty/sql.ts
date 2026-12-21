@@ -116,3 +116,38 @@ WHERE r."date" < to_char(now() AT TIME ZONE 'Europe/Skopje', 'YYYY-MM-DD')
 export const insertBodyMembersSql = `INSERT INTO "faculty_body_members" ("body", "position", "staff", "sort")
 SELECT r."body", r."position", r."staff", r."sort"
 FROM json_to_recordset(?::json) AS r("body" text, "position" text, "staff" integer, "sort" integer)`;
+
+// The doctoral dissertations the repository's are matched to, read after
+// the defences are added.
+export const storedDissertationsSql =
+  'SELECT "id", "student_name", "title", "year" FROM "doctoral_dissertations"';
+
+// Binding: the repository's dissertations the table does not have, as JSON
+// ({candidate, title, title_en, abstract, mentor, mentor_name, repository,
+// document, presented, year}).
+export const insertDissertationsSql = `INSERT INTO "doctoral_dissertations" ("student_name", "title", "title_en", "abstract", "mentor", "mentor_name", "repository", "document", "presented", "year")
+SELECT r."candidate", r."title", r."title_en", r."abstract", r."mentor", r."mentor_name", r."repository", r."document", r."presented", r."year"
+FROM json_to_recordset(?::json) AS r("candidate" text, "title" text, "title_en" text, "abstract" text, "mentor" integer, "mentor_name" text, "repository" text, "document" text, "presented" text, "year" integer)`;
+
+// Binding: the repository's values for rows the table has, as JSON ({id,
+// title, title_en, abstract, mentor, mentor_name, repository, document}).
+// Only an empty field takes one: what a row holds, whether a person or an
+// announcement wrote it, is never changed. A mentor name comes only with
+// its mentor, so the two never disagree.
+export const fillDissertationsSql = `UPDATE "doctoral_dissertations" d SET
+  "title" = COALESCE(NULLIF(d."title", ''), r."title"),
+  "title_en" = COALESCE(NULLIF(d."title_en", ''), r."title_en"),
+  "abstract" = COALESCE(NULLIF(d."abstract", ''), r."abstract"),
+  "repository" = COALESCE(NULLIF(d."repository", ''), r."repository"),
+  "document" = COALESCE(NULLIF(d."document", ''), r."document"),
+  "mentor" = CASE WHEN d."mentor" IS NULL AND NULLIF(d."mentor_name", '') IS NULL THEN r."mentor" ELSE d."mentor" END,
+  "mentor_name" = CASE WHEN d."mentor" IS NULL AND NULLIF(d."mentor_name", '') IS NULL THEN r."mentor_name" ELSE d."mentor_name" END
+FROM json_to_recordset(?::json) AS r("id" integer, "title" text, "title_en" text, "abstract" text, "mentor" integer, "mentor_name" text, "repository" text, "document" text)
+WHERE d."id" = r."id" AND (
+  (NULLIF(d."title", '') IS NULL AND r."title" IS NOT NULL)
+  OR (NULLIF(d."title_en", '') IS NULL AND r."title_en" IS NOT NULL)
+  OR (NULLIF(d."abstract", '') IS NULL AND r."abstract" IS NOT NULL)
+  OR (NULLIF(d."repository", '') IS NULL AND r."repository" IS NOT NULL)
+  OR (NULLIF(d."document", '') IS NULL AND r."document" IS NOT NULL)
+  OR (d."mentor" IS NULL AND NULLIF(d."mentor_name", '') IS NULL AND r."mentor_name" IS NOT NULL)
+)`;

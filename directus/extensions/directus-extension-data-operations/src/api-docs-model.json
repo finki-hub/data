@@ -826,11 +826,23 @@
         },
         "presented": {
           "label": "Defended",
-          "note": "YYYY-MM-DD."
+          "note": "YYYY-MM-DD, or YYYY when only the year is known."
         },
         "year": {
           "label": "Year",
           "note": "The year it was defended, for grouping."
+        },
+        "abstract": {
+          "label": "Abstract",
+          "note": "As the UKIM repository gives it."
+        },
+        "repository": {
+          "label": "Repository Page",
+          "note": "The dissertation's page in the UKIM repository."
+        },
+        "document": {
+          "label": "Document",
+          "note": "The full text (PDF) the UKIM repository serves."
         }
       },
       "plural": "Doctoral Dissertations",
