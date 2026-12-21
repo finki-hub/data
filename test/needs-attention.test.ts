@@ -28,6 +28,7 @@ const fakeSql = (answers: {
   readonly gaps?: readonly unknown[];
   readonly lookalikes: readonly unknown[];
   readonly stale: readonly unknown[];
+  readonly students?: readonly unknown[];
   readonly theses?: readonly unknown[];
   readonly unmatched: readonly unknown[];
 }) => {
@@ -43,6 +44,9 @@ const fakeSql = (answers: {
       }
       if (statement.includes('thesis_names')) {
         return Promise.resolve({ rows: answers.theses ?? [] });
+      }
+      if (statement.includes('student_moodle_links')) {
+        return Promise.resolve({ rows: answers.students ?? [] });
       }
       if (statement.includes('exam_import_issues')) {
         return Promise.resolve({ rows: answers.exams ?? [] });
@@ -69,6 +73,15 @@ describe('Needs attention', () => {
           id: 1_862,
           label: 'Компјутерски Kомпоненти 2015-2016',
           total: '1',
+        },
+      ],
+      students: [
+        {
+          id: 11,
+          index_number: '221234',
+          match: 'ambiguous',
+          name: 'Ана Петровска',
+          total: '2',
         },
       ],
       exams: [
@@ -178,6 +191,17 @@ describe('Needs attention', () => {
       stale: [
         { flow: 'Data / Import timetables', lastAt: null, name: 'Timetables' },
       ],
+      students: {
+        count: 2,
+        items: [
+          {
+            index: '221234',
+            link: '/content/student_moodle_links/11',
+            name: 'Ана Петровска',
+            reason: 'ambiguous',
+          },
+        ],
+      },
       theses: {
         count: 8,
         items: [
@@ -202,6 +226,10 @@ describe('Needs attention', () => {
       [attentionListLimit],
       [attentionListLimit],
       [thesisNamesYearsBack, attentionListLimit],
+      [
+        '["ambiguous","years_disagree","similar_only","manual_missing","manual_conflict"]',
+        attentionListLimit,
+      ],
       [staleAfterHours, staleAfterHours, staleAfterHours, staleAfterHours],
     ]);
     // A course left uncounted on purpose, and an uncounted line of an
@@ -238,6 +266,12 @@ describe('Needs attention', () => {
     );
     expect(calls[5]?.sql).toContain('FROM "bachelor_theses" t');
     expect(calls[5]?.sql).toContain('FROM "master_theses" t');
+    // Only the students a person can settle: a student with no account
+    // anywhere, or marked so by hand, stays off the list.
+    expect(calls[6]?.sql).toContain('FROM student_moodle_links l');
+    expect(calls[6]?.sql).toContain(
+      'ORDER BY length(s.index_number) = 6 DESC, s.index_number DESC',
+    );
   });
 });
 
@@ -251,6 +285,7 @@ describe('Needs attention, empty and totalled', () => {
       gaps: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
       stale: [],
+      students: { count: 0, items: [] },
       theses: { count: 0, items: [] },
       unmatched: { count: 0, items: [] },
     });
@@ -264,6 +299,7 @@ describe('Needs attention, empty and totalled', () => {
         gaps: { count: 5, items: [] },
         lookalikes: { count: 2, items: [] },
         stale: [{ flow: 'Data / Import theses', lastAt: null, name: 'Theses' }],
+        students: { count: 7, items: [] },
         theses: { count: 6, items: [] },
         unmatched: { count: 3, items: [] },
       },
@@ -285,7 +321,7 @@ describe('Needs attention, empty and totalled', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(23);
+    expect(attentionTotal(status)).toBe(30);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

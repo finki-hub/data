@@ -193,8 +193,13 @@ test('anonymous callers read the public collections', async () => {
   }
 });
 
-test('the Moodle users and the operations stay private', async () => {
-  for (const collection of ['moodle_users', 'data_operations']) {
+test("the Moodle users, the students' links and the operations stay private", async () => {
+  for (const collection of [
+    'moodle_users',
+    'student_moodle_links',
+    'student_moodle_overrides',
+    'data_operations',
+  ]) {
     const { status } = await anonymous(`/items/${collection}?limit=1`);
     assert.equal(status, 403, collection);
   }

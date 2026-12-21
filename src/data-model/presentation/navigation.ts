@@ -82,6 +82,8 @@ export const folders: readonly Folder[] = [
       'partners',
       'student_council',
       'students',
+      'student_moodle_links',
+      'student_moodle_overrides',
     ],
   }),
   sidebarFolder({

@@ -109,6 +109,9 @@ export const schemaConstraints: Migration = {
     'CREATE UNIQUE INDEX IF NOT EXISTS "degree_program_courses_program_course_code_unique" ON "degree_program_courses" ("program", "course", "code")',
     'CREATE INDEX IF NOT EXISTS "degree_program_courses_course_index" ON "degree_program_courses" ("course")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "degree_program_slots_program_semester_kind_unique" ON "degree_program_slots" ("program", "semester", "kind")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "student_moodle_links_student_unique" ON "student_moodle_links" ("student")',
+    'CREATE INDEX IF NOT EXISTS "student_moodle_links_moodle_user_index" ON "student_moodle_links" ("moodle_user")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "student_moodle_overrides_student_unique" ON "student_moodle_overrides" ("student")',
     `DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'course_enrollments_count_nonnegative') THEN

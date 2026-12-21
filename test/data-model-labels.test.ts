@@ -264,6 +264,7 @@ const englishLabels: readonly string[] = [
   'students.name: Name',
   'students.source_group: Group',
   'students.council_memberships: Council memberships',
+  'students.moodle_link: Moodle account',
   'course_equivalencies: Equivalencies / Equivalency',
   'course_equivalencies.course: Course',
   'course_equivalencies.members: Members',
@@ -379,6 +380,7 @@ const englishLabels: readonly string[] = [
   'course_equivalency_members.entry: Accreditation subject',
   'moodle_users: Moodle users / Moodle user',
   'moodle_users.history_memberships: Moodle courses',
+  'moodle_users.student_links: Students',
   'moodle_import_rows: Snapshot staging rows / Snapshot staging row',
   'moodle_course_entries: Moodle courses / Moodle course',
   'moodle_course_entries.label: Line',
@@ -606,6 +608,16 @@ const englishLabels: readonly string[] = [
   'faculty_import_issues.profile: Profile page',
   'faculty_import_issues.detail: Detail',
   'faculty_import_issues.imported_at: Imported',
+  'student_moodle_links: Student Moodle links / Student Moodle link',
+  'student_moodle_links.student: Student',
+  'student_moodle_links.moodle_user: Moodle user',
+  'student_moodle_links.match: Match',
+  'student_moodle_links.score: Year fit',
+  'student_moodle_links.candidates: Candidates',
+  'student_moodle_links.matched_at: Changed',
+  'student_moodle_overrides: Manual Moodle links / Manual Moodle link',
+  'student_moodle_overrides.student: Student',
+  'student_moodle_overrides.moodle_id: Profile number',
 ];
 
 // The label of every scraper field, as `<field>: <label>` in declaration

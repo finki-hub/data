@@ -60,7 +60,8 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `exam_courses`, `exam_rooms`, `academic_calendar` and
 `anto_quotes`. Students are public only as council members, by name
 (their index numbers stay private); every other student, every Moodle user,
-the operations bookkeeping and `faculty_import_issues` stay private. The theses name their students, as the
+the students' Moodle links, the operations bookkeeping and
+`faculty_import_issues` stay private. The theses name their students, as the
 faculty's own thesis lists do. These read permissions (and the `MCP` role's
 identical ones) are declared in `src/data-model/access.ts` and created by
 `npm run setup`.
@@ -108,7 +109,8 @@ The model is declared in `src/data-model/` and installed by
 Title Case and files the collections into folders by subject: Search,
 Courses, Teaching, Accreditations, Degree Programs, People, Timetables &
 Rooms, Enrollments, Theses, Discord Bot and Internals. People also holds the
-institutes, their members and the centers. Search holds the
+institutes, their members and the centers, and each student's Moodle
+account. Search holds the
 Moodle users and their **Search** bookmark, which finds students by the
 courses they took or did not. By course (the default), a course matches
 every Moodle course the last count counted for it, in any year: its name
@@ -499,6 +501,58 @@ to a Moodle user in Studio since the last import is replaced too; mappings
 and every other collection are kept. The history index and counts then
 refresh on their own.
 
+## Students' Moodle accounts
+
+**Student Moodle links** (`student_moodle_links`, People) gives every
+student one row: their account on courses.finki.ukim.mk (a Moodle user, and
+through it their course history), or why they have none yet. The two share
+no key (a Moodle mail never carries the index number), so the student link
+rebuild matches them by name and lets the years settle a shared name:
+
+- **Name**: the only student and the only account carrying the name, in
+  any word order and in either script (`Davchev Jovan` is `Јован Давчев`),
+  hyphens read as spaces. Staff accounts (`@finki.ukim.mk`) are never
+  matched.
+- **Name and year**: several students or accounts share the name, and one
+  pair's years fit clearly better than every other pair of its student and
+  its account. The enrollment year is the index number's first two digits
+  (`22xxxx` enrolled in 2022; the old and external numbers tell none). It is
+  checked against the year the account was made, which the account number
+  tells (Moodle numbers its accounts in the order it creates them, and the
+  numbers of each year's students form one block, learned from the
+  name-only links), and against the year its counted course history starts,
+  with first-year courses of a curriculum. **Year fit** scores the pair, 5
+  when all three agree.
+- **Name, year and courses**: two or three students of one name enrolled
+  the same year, so the years fit every pair. The index number's third digit
+  is the programme the student enrolled in, and each year's programmes take
+  their own courses: the course history of each account picks the student
+  whose programme it fits, learned from the students already linked. It
+  links only when one assignment is far likelier than every other; on
+  linked students paired up under a shared name, 99% came back right.
+- **Similar name and year**: no account carries the name, but one with the
+  same words but for spelling (ѓ/г, ќ/к, љ/л...), with a word more or less,
+  or with one typo fits both years, and fits no other student.
+
+A name only one student and one account carry is not linked when its years
+point clearly to someone else (**Years disagree**). Two students of one name
+who enrolled the same year in the same programme, or whose courses do not
+settle it, cannot be told apart (**Several accounts**), nor
+can a student whose only similar accounts do not fit (**Similar names
+only**); Needs attention lists them with their candidates. Settle one with a
+row in **Manual Moodle links** (`student_moodle_overrides`): the student and
+the number at the end of their profile link (`profile.php?id=…`), or no
+number for a student without an account. A manual link always wins and
+survives a new snapshot; it also settles the rest of its name by
+elimination. Students with no account carrying their name or one like it
+(mostly the 2011 and 2012 groups, who rarely used the new Moodle) are
+**No account** and are not listed.
+
+The rows are rebuilt after every write to a student or a manual link, after
+the counts of a new Moodle snapshot complete (Data / Process pending), and
+when Directus starts; only the rows that changed are written (**Changed**).
+The database refuses every other write. Both collections are private.
+
 ## The Data operations dashboard
 
 **Insights → Data operations** starts with **Needs attention**, the data
@@ -508,6 +562,9 @@ that is not linked up yet, each row linking to where it is fixed:
   schedule import when it has not succeeded for 26 hours;
 - schedules of finki.ukim.mk the exam import could not take, and exam
   sessions whose file it could not read;
+- students whose Moodle account the names and years could not settle,
+  newest first, each linking to its row with the candidate accounts (see
+  [Students' Moodle accounts](#students-moodle-accounts));
 - people of the faculty structure pages that match no staff member, a
   Dean's office term that differs from the Dean's office page, and
   curriculum entries whose syllabus link leads to a code the site does not

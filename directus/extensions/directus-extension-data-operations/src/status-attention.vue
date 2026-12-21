@@ -46,6 +46,14 @@ const examIssueLabels = {
   session_file: 'Session file',
 };
 const examSessionsPage = collectionPage('exam_sessions');
+const studentReasonLabels = {
+  ambiguous: 'Several accounts',
+  manual_conflict: 'Manual link taken',
+  manual_missing: 'Manual link not found',
+  similar_only: 'Similar names only',
+  years_disagree: 'Years disagree',
+};
+const manualLinksPage = collectionPage('student_moodle_overrides');
 const kindLabels = {
   exam: 'Exam',
   exam_room: 'Exam room',
@@ -243,6 +251,38 @@ const kindLabels = {
         class="note"
       >
         {{ moreText(attention.exams) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.students.count > 0"
+      class="group"
+      data-check="students"
+    >
+      <h4>Students to link to Moodle ({{ attention.students.count }})</h4>
+      <p class="note">
+        Students whose account on courses.finki.ukim.mk the names and years
+        could not settle. Each row lists the candidate accounts with the year
+        the account was made and the year its courses start, against the year of
+        the index number. Add the right profile number (or none) in
+        <router-link :to="manualLinksPage">Manual Moodle links</router-link>.
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.students.items"
+          :key="item.link"
+        >
+          <span class="kind">{{ studentReasonLabels[item.reason] }}</span>
+          <router-link :to="item.link"
+            >{{ item.index }} - {{ item.name }}</router-link
+          >
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.students)"
+        class="note"
+      >
+        {{ moreText(attention.students) }}
       </p>
     </div>
 

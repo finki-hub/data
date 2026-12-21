@@ -126,6 +126,8 @@ describe('navigation', () => {
         'partners',
         'student_council',
         'students',
+        'student_moodle_links',
+        'student_moodle_overrides',
       ],
       folder_teaching: [
         'course_teaching',
