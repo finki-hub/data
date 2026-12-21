@@ -47,6 +47,7 @@ const examIssueLabels = {
 const examSessionsPage = collectionPage('exam_sessions');
 const kindLabels = {
   exam: 'Exam',
+  exam_room: 'Exam room',
   room: 'Room',
   subject: 'Subject',
   teacher: 'Teacher',
@@ -106,8 +107,9 @@ const kindLabels = {
         Unmatched timetable and exam names ({{ attention.unmatched.count }})
       </h4>
       <p class="note">
-        They are left out of Timetable Teaching and courses.json, and an exam so
-        named has no course. Add the name under
+        They are left out of Timetable Teaching and courses.json, an exam so
+        named has no course, and an exam room so named links no room. Add the
+        name under
         <router-link :to="fixes.subject.link">{{
           fixes.subject.label
         }}</router-link>,

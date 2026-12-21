@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 import type { SqlClient } from './coordination/sql-port.js';
-import type { AttentionView } from './status-contract.js';
 
 import { examIssueKinds } from './exams/vocabulary.js';
 import { issueKinds } from './faculty/vocabulary.js';
 import { itemPage } from './managed-flows.js';
+import { type AttentionView, unmatchedKinds } from './status-contract.js';
+import { key } from './teaching/sql.js';
 import { recentUnmatchedNamesSql } from './theses/sql.js';
 
 // The reads of the Needs attention section: data that is not linked up
@@ -124,10 +125,21 @@ LIMIT ?`;
 
 // The subjects, teachers and rooms of the recent timetables (the ones
 // courses.json reads) that match no course, staff member or room, and the
-// exam names of the recent exam sessions (one with an exam in the last
-// examSessionDays days) that match no course, each with its first lesson,
-// slot or exam. Bindings: examSessionDays, the list limit.
-const unmatchedSql = `SELECT kind, name, collection, MIN(id) AS id, COUNT(*) OVER () AS total
+// exam and room names of the recent exam sessions (one with an exam in the
+// last examSessionDays days) that match no course or room, each with its
+// first lesson, slot or exam. A room name matches when any exam links it in
+// exam_rooms; one a room alias ignores (online) is left out. Bindings:
+// examSessionDays, the list limit.
+const unmatchedSql = `WITH recent_exams AS (
+  SELECT x.* FROM exams x
+  WHERE x.session IN (SELECT session FROM exams GROUP BY session HAVING max(date)::date >= CURRENT_DATE - ?::integer)
+),
+exam_room_names AS (
+  SELECT x.id, btrim(n.name) AS name
+  FROM recent_exams x CROSS JOIN LATERAL unnest(string_to_array(x.rooms, ',')) AS n(name)
+  WHERE btrim(n.name) <> ''
+)
+SELECT kind, name, collection, MIN(id) AS id, COUNT(*) OVER () AS total
 FROM (
   SELECT 'subject' AS kind, l.subject AS name, 'timetable_lessons' AS collection, l.id
   FROM timetable_lessons l JOIN timetables t ON t.id = l.timetable
@@ -142,9 +154,13 @@ FROM (
   WHERE t.recent AND s.room_match = 'unmatched'
   UNION ALL
   SELECT 'exam', x.subject, 'exams', x.id
-  FROM exams x
+  FROM recent_exams x
   WHERE x.course_match = 'unmatched'
-    AND x.session IN (SELECT session FROM exams GROUP BY session HAVING max(date)::date >= CURRENT_DATE - ?::integer)
+  UNION ALL
+  SELECT 'exam_room', n.name, 'exams', n.id
+  FROM exam_room_names n
+  WHERE NOT EXISTS (SELECT 1 FROM exam_rooms r WHERE r.name = n.name)
+    AND NOT EXISTS (SELECT 1 FROM room_aliases a WHERE a.room IS NULL AND ${key('a.name')} = ${key('n.name')})
 ) names
 WHERE name IS NOT NULL
 GROUP BY kind, name, collection
@@ -213,7 +229,7 @@ const gapRow = z.object({
 const unmatchedRow = z.object({
   collection: z.string(),
   id,
-  kind: z.enum(['exam', 'room', 'subject', 'teacher']),
+  kind: z.enum(unmatchedKinds),
   name: z.string(),
   total,
 });

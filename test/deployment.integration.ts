@@ -319,6 +319,28 @@ test('an imported exam links the rooms its names stand for', async () => {
   ]);
 });
 
+const attentionNames = z.object({
+  data: z.object({
+    attention: z.object({
+      unmatched: z.object({
+        items: z.array(z.object({ kind: z.string(), name: z.string() })),
+      }),
+    }),
+  }),
+});
+
+test('Needs attention never lists an exam room name that links a room', async () => {
+  const response = await call('/finki-hub-data-status');
+  assert.equal(response.status, 200);
+  const { items } = attentionNames.parse(await response.json()).data.attention
+    .unmatched;
+  const roomNames = new Set(
+    items.filter(({ kind }) => kind === 'exam_room').map(({ name }) => name),
+  );
+  assert.ok(!roomNames.has('лаб. 138'));
+  assert.ok(!roomNames.has('200ц'));
+});
+
 const settingsPrompt = z.object({
   data: z.object({ ai_system_prompt: z.string().nullable() }),
 });
