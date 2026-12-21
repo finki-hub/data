@@ -117,6 +117,7 @@ describe('studio metadata', () => {
       'exams',
       'exam_courses',
       'exam_rooms',
+      'exam_import_issues',
       'bachelor_theses',
       'bachelor_thesis_staff',
       'master_theses',

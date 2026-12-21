@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { isCalculation } from './coordination/domains.js';
+import { examIssueKinds } from './exams/vocabulary.js';
 import { issueKinds } from './faculty/vocabulary.js';
 
 // The answers of the status endpoint (status-endpoint.ts), declared once:
@@ -55,6 +56,14 @@ const keySourceView = z.object({
 // office term that differs from the page), and daily imports that stopped.
 // Each list holds its first rows; its count covers them all.
 const attentionView = z.object({
+  // What the last exam import could not read: an announced schedule, or a
+  // session's stored file.
+  exams: z.object({
+    count,
+    items: z.array(
+      z.object({ detail: text, kind: z.enum(examIssueKinds), link: text }),
+    ),
+  }),
   faculty: z.object({
     count,
     items: z.array(

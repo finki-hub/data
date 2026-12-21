@@ -263,6 +263,7 @@ const collectionRoles = [
   examDerived('exams'),
   examDerived('exam_courses'),
   examDerived('exam_rooms'),
+  examDerived('exam_import_issues'),
   {
     collection: 'moodle_import_rows',
     guard: {

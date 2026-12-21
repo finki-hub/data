@@ -18,6 +18,10 @@
     - the timetable import not succeeding for over a day
     - the thesis import not succeeding for over a day
     - the faculty structure import not succeeding for over a day
+    - the exam schedule import not succeeding for over a day
+    - what the exam schedule import could not read: a schedule finki.ukim.mk
+      announces, or a session's stored file (each posted once, when it first
+      appears)
     - names on this year's and last year's theses that match no staff
       member or Staff Name (each posted once, when it first appears)
     - a FINKI Hub container (chat API, web, database, embedding worker, MCP
@@ -105,6 +109,10 @@ TIMETABLE_STALE_SECONDS = 26 * 3600
 THESES_STALE_SECONDS = 26 * 3600
 # The daily faculty structure import runs at 05:30; every success sets imported_at.
 FACULTY_STALE_SECONDS = 26 * 3600
+# The daily exam schedule import runs at 05:15; every run that gets to
+# write stamps the exams it read again (a session it could not read is an
+# exam import issue instead).
+EXAMS_STALE_SECONDS = 26 * 3600
 
 
 def webhook() -> str:
@@ -249,6 +257,32 @@ def check_thesis_names(state: dict) -> list[str]:
         + (f" and {len(new) - 10} more" if len(new) > 10 else "")
         + ". Add the person under Staff, or the name under Internals → "
         "Staff Names in Studio (without a staff member to ignore it)."
+    ]
+
+
+def check_exam_issues(state: dict) -> list[str]:
+    """What the last exam import could not read, each posted once. The
+    first check records the ones already there silently."""
+    # One line each: a detail's line breaks (an error message's) folded.
+    rows = sql("select kind || ': ' || regexp_replace(coalesce(detail, ''), "
+               "'\\s+', ' ', 'g') from exam_import_issues order by 1")
+    issues = rows.splitlines() if rows else []
+    baseline = "exam_issues" not in state
+    known = set(state.get("exam_issues", []))
+    state["exam_issues"] = issues
+    new = [issue for issue in issues if issue not in known]
+    if baseline or not new:
+        return []
+    labels = {"schedule": "announced schedule", "session_file": "session file"}
+    lines = []
+    for issue in new[:10]:
+        kind, _, detail = issue.partition(": ")
+        lines.append(f"- {labels.get(kind, kind)}: {detail}")
+    more = f"\n- and {len(new) - 10} more" if len(new) > 10 else ""
+    return [
+        "⚠️ **The exam schedule import could not read**:\n"
+        + "\n".join(lines) + more
+        + "\nSee Needs attention on the Data operations dashboard in Studio."
     ]
 
 
@@ -455,6 +489,10 @@ def watch() -> None:
         *check_stale(state, key="faculty_stale", table="institutes",
                      column="imported_at", limit=FACULTY_STALE_SECONDS,
                      what="faculty structure", flow="Import faculty structure"),
+        *check_stale(state, key="exams_stale", table="exams",
+                     column="imported_at", limit=EXAMS_STALE_SECONDS,
+                     what="exam schedule", flow="Import exam schedules"),
+        *check_exam_issues(state),
         *check_moodle(state),
         *check_stack(state),
         *check_thesis_apis(state),

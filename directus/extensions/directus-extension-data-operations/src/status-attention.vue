@@ -40,6 +40,11 @@ const issueKindLabels = {
   partners_page: 'Partners page',
   unmatched_person: 'Unmatched',
 };
+const examIssueLabels = {
+  schedule: 'Announced schedule',
+  session_file: 'Session file',
+};
+const examSessionsPage = collectionPage('exam_sessions');
 const kindLabels = {
   exam: 'Exam',
   room: 'Room',
@@ -200,6 +205,39 @@ const kindLabels = {
         class="note"
       >
         {{ moreText(attention.faculty) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.exams.count > 0"
+      class="group"
+      data-check="exams"
+    >
+      <h4>Exam schedule issues ({{ attention.exams.count }})</h4>
+      <p class="note">
+        An announced schedule is one finki.ukim.mk links (on the exam schedule
+        page or a post of the announcements board) that the import could not
+        take: its link, file or title could not be read, so its session was not
+        added or updated. Upload its file to
+        <router-link :to="examSessionsPage">Exam Sessions</router-link>
+        by hand if it does not show up. A session file is a stored schedule that
+        could not be read: that session keeps its last exams until its file is
+        replaced.
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.exams.items"
+          :key="item.link"
+        >
+          <span class="kind">{{ examIssueLabels[item.kind] }}</span>
+          <router-link :to="item.link">{{ item.detail }}</router-link>
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.exams)"
+        class="note"
+      >
+        {{ moreText(attention.exams) }}
       </p>
     </div>
 

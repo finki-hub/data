@@ -351,7 +351,10 @@ has sheets the import cannot read). The old file stays, for sessions that
 share it and links to it. A session is taken from the first schedule that
 names it, the page's before the posts', and nothing is ever removed. A
 page, post, link or title that cannot be read fails the run, naming it,
-unless the sessions it names all have a file by the end of the run.
+unless the sessions it names all have a file by the end of the run. What a
+run could not read (those schedules, and sessions whose stored file failed)
+is kept in `exam_import_issues` until a run reads it, listed in **Needs
+attention** and posted by the host alerts.
 
 Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),
@@ -486,8 +489,10 @@ refresh on their own.
 **Insights → Data operations** starts with **Needs attention**, the data
 that is not linked up yet, each row linking to where it is fixed:
 
-- failed calculations, and the timetable, thesis or faculty structure import
-  when it has not succeeded for 26 hours;
+- failed calculations, and the timetable, thesis, faculty structure or exam
+  schedule import when it has not succeeded for 26 hours;
+- schedules of finki.ukim.mk the exam import could not take, and exam
+  sessions whose file it could not read;
 - people of the faculty structure pages that match no staff member, a
   Dean's office term that differs from the Dean's office page, and
   curriculum entries whose syllabus link leads to a code the site does not
@@ -552,8 +557,10 @@ once when it is resolved:
 - a failed data operation or Moodle snapshot import;
 - the Directus container not healthy, or `/catalog/courses.json` not
   answering 200;
-- the timetable, thesis or faculty structure import not succeeding for over a
-  day;
+- the timetable, thesis, faculty structure or exam schedule import not
+  succeeding for over a day;
+- new schedules the exam import could not take, and exam session files it
+  could not read;
 - new names in the published timetables that match no course, staff member
   or room;
 - new names on this year's and last year's theses that match no staff

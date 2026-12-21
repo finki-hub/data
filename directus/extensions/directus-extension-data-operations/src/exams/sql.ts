@@ -85,3 +85,13 @@ WHERE m."id" = x."id"
 
 export const unmatchedExamsSql = `SELECT count(DISTINCT "subject")::integer AS "subjects"
 FROM "exams" WHERE "course_match" = 'unmatched'`;
+
+// Binding: the kinds of issue the run read again, as JSON: their old rows
+// go (an import without the discovery keeps the schedule issues).
+export const clearExamIssuesSql = `DELETE FROM "exam_import_issues"
+WHERE "kind" IN (SELECT json_array_elements_text(?::json))`;
+
+// Binding: the issues as JSON ({kind, detail}).
+export const insertExamIssuesSql = `INSERT INTO "exam_import_issues" ("kind", "detail", "imported_at")
+SELECT r."kind", r."detail", now()
+FROM json_to_recordset(?::json) AS r("kind" text, "detail" text)`;

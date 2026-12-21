@@ -23,6 +23,7 @@ import {
 
 // A database stand-in that answers each statement by what it reads.
 const fakeSql = (answers: {
+  readonly exams?: readonly unknown[];
   readonly faculty?: readonly unknown[];
   readonly gaps?: readonly unknown[];
   readonly lookalikes: readonly unknown[];
@@ -42,6 +43,9 @@ const fakeSql = (answers: {
       }
       if (statement.includes('thesis_names')) {
         return Promise.resolve({ rows: answers.theses ?? [] });
+      }
+      if (statement.includes('exam_import_issues')) {
+        return Promise.resolve({ rows: answers.exams ?? [] });
       }
       if (statement.includes('faculty_import_issues')) {
         return Promise.resolve({ rows: answers.faculty ?? [] });
@@ -64,6 +68,14 @@ describe('Needs attention', () => {
           course: 'Компјутерски компоненти',
           id: 1_862,
           label: 'Компјутерски Kомпоненти 2015-2016',
+          total: '1',
+        },
+      ],
+      exams: [
+        {
+          detail: 'Распоред за испити: no Excel or PDF link',
+          id: 3,
+          kind: 'schedule',
           total: '1',
         },
       ],
@@ -131,6 +143,16 @@ describe('Needs attention', () => {
           },
         ],
       },
+      exams: {
+        count: 1,
+        items: [
+          {
+            detail: 'Распоред за испити: no Excel or PDF link',
+            kind: 'schedule',
+            link: '/content/exam_import_issues/3',
+          },
+        ],
+      },
       faculty: {
         count: 2,
         items: [
@@ -178,8 +200,9 @@ describe('Needs attention', () => {
       [lookalikesFromYear, attentionListLimit],
       [examSessionDays, attentionListLimit],
       [attentionListLimit],
+      [attentionListLimit],
       [thesisNamesYearsBack, attentionListLimit],
-      [staleAfterHours, staleAfterHours, staleAfterHours],
+      [staleAfterHours, staleAfterHours, staleAfterHours, staleAfterHours],
     ]);
     // A course left uncounted on purpose, and an uncounted line of an
     // older curriculum or of few students, stay off the list.
@@ -207,14 +230,14 @@ describe('Needs attention', () => {
     expect(calls[2]?.sql.match(/t\.recent/gu)).toHaveLength(3);
     // Thesis names of the last years that nothing matched; a Staff Name
     // without a staff member keeps its name off the list.
-    expect(calls[4]?.sql).toContain(
+    expect(calls[5]?.sql).toContain(
       'n."year" >= EXTRACT(YEAR FROM now())::integer - ?',
     );
-    expect(calls[4]?.sql).toContain(
+    expect(calls[5]?.sql).toContain(
       'NOT EXISTS (SELECT 1 FROM teacher_staff s WHERE s."teacher" = n."name")',
     );
-    expect(calls[4]?.sql).toContain('FROM "bachelor_theses" t');
-    expect(calls[4]?.sql).toContain('FROM "master_theses" t');
+    expect(calls[5]?.sql).toContain('FROM "bachelor_theses" t');
+    expect(calls[5]?.sql).toContain('FROM "master_theses" t');
   });
 });
 
@@ -223,6 +246,7 @@ describe('Needs attention, empty and totalled', () => {
     const { sql } = fakeSql({ lookalikes: [], stale: [], unmatched: [] });
 
     await expect(readAttention(sql)).resolves.toEqual({
+      exams: { count: 0, items: [] },
       faculty: { count: 0, items: [] },
       gaps: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
@@ -235,6 +259,7 @@ describe('Needs attention, empty and totalled', () => {
   test('totals every problem, failed calculations included', () => {
     const status = {
       attention: {
+        exams: { count: 1, items: [] },
         faculty: { count: 4, items: [] },
         gaps: { count: 5, items: [] },
         lookalikes: { count: 2, items: [] },
@@ -260,7 +285,7 @@ describe('Needs attention, empty and totalled', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(22);
+    expect(attentionTotal(status)).toBe(23);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

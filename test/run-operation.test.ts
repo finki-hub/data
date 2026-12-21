@@ -65,6 +65,7 @@ const flow: ManualFlow = {
 
 const idle: StatusView = {
   attention: {
+    exams: { count: 0, items: [] },
     faculty: { count: 0, items: [] },
     gaps: { count: 0, items: [] },
     lookalikes: { count: 0, items: [] },

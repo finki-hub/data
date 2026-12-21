@@ -89,6 +89,7 @@ export default defineOperationApi({
           const summary = await runExamImport(
             sqlDatabase(context.database),
             examFiles(context),
+            discovered.failed,
           );
           return {
             ...summary,
