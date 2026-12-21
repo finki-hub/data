@@ -7,7 +7,7 @@
     "@directus/extensions-sdk": "^18.1.2",
     "@directus/types": "19.0.0",
     "@playwright/test": "^1.66.0",
-    "@tanstack/vue-virtual": "^3.14.0",
+    "@tanstack/vue-virtual": "^3.14.3",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-config-imperium": "^5.2.0",
