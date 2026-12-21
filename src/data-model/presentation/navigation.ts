@@ -148,6 +148,7 @@ export const folders: readonly Folder[] = [
       'moodle_history_memberships',
       'moodle_import_rows',
       'faculty_import_issues',
+      'exam_import_issues',
       'data_operation_matches',
       'data_operations',
     ],

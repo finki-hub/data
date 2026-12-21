@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { SqlClient } from './coordination/sql-port.js';
 import type { AttentionView } from './status-contract.js';
 
+import { examIssueKinds } from './exams/vocabulary.js';
 import { issueKinds } from './faculty/vocabulary.js';
 import { itemPage } from './managed-flows.js';
 import { recentUnmatchedNamesSql } from './theses/sql.js';
@@ -158,11 +159,19 @@ FROM faculty_import_issues
 ORDER BY kind, body, name, id
 LIMIT ?`;
 
+// What the last exam import could not read: the announced schedules first,
+// then the session files. Bindings: the list limit.
+const examIssuesSql = `SELECT id, kind, detail, COUNT(*) OVER () AS total
+FROM exam_import_issues
+ORDER BY kind, detail, id
+LIMIT ?`;
+
 const iso = (column: string): string =>
   `to_char(MAX(${column}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 // The last success of each daily import and whether it is overdue.
-// Bindings: staleAfterHours, three times.
+// Bindings: staleAfterHours, four times. Every exam import stamps the
+// exams it read, so their newest stamp is its last run.
 const staleSql = `SELECT 'Timetables' AS name, 'Data / Import timetables' AS flow,
   ${iso('checked_at')} AS last_at,
   COALESCE(MAX(checked_at) < NOW() - make_interval(hours => ?), TRUE) AS stale
@@ -174,7 +183,11 @@ FROM bachelor_theses
 UNION ALL
 SELECT 'Faculty structure', 'Data / Import faculty structure', ${iso('imported_at')},
   COALESCE(MAX(imported_at) < NOW() - make_interval(hours => ?), TRUE)
-FROM institutes`;
+FROM institutes
+UNION ALL
+SELECT 'Exam schedules', 'Data / Import exam schedules', ${iso('imported_at')},
+  COALESCE(MAX(imported_at) < NOW() - make_interval(hours => ?), TRUE)
+FROM exams`;
 
 const resultRows = <Row extends z.ZodType>(row: Row) =>
   z.object({ rows: z.array(row) });
@@ -214,6 +227,13 @@ const facultyRow = z.object({
   total,
 });
 
+const examIssueRow = z.object({
+  detail: z.string().nullable(),
+  id,
+  kind: z.enum(examIssueKinds),
+  total,
+});
+
 const thesisNameRow = z.object({
   collection: z.enum(['bachelor_theses', 'master_theses']),
   id,
@@ -245,6 +265,9 @@ export const readAttention = async (
   const faculty = resultRows(facultyRow).parse(
     await sql.raw(facultySql, [limit]),
   ).rows;
+  const examIssues = resultRows(examIssueRow).parse(
+    await sql.raw(examIssuesSql, [limit]),
+  ).rows;
   const thesisNames = resultRows(thesisNameRow).parse(
     await sql.raw(recentUnmatchedNamesSql, [thesisNamesYearsBack, limit]),
   ).rows;
@@ -253,9 +276,18 @@ export const readAttention = async (
       staleAfterHours,
       staleAfterHours,
       staleAfterHours,
+      staleAfterHours,
     ]),
   ).rows;
   return {
+    exams: {
+      count: examIssues[0]?.total ?? 0,
+      items: examIssues.map((row) => ({
+        detail: row.detail ?? '',
+        kind: row.kind,
+        link: itemPage('exam_import_issues', row.id),
+      })),
+    },
     faculty: {
       count: faculty[0]?.total ?? 0,
       items: faculty.map((row) => ({

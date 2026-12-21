@@ -114,7 +114,8 @@ export const lastErrorText = ({
 type AttentionView = StatusView['attention'];
 
 // Every problem Needs attention lists: failed calculations, stopped
-// imports, unmatched timetable names, faculty structure issues, uncounted
+// imports, unmatched timetable names, faculty structure and exam import
+// issues, uncounted
 // look-alike Moodle courses, older ones that would fill a gap year and
 // unmatched names on recent theses.
 export const attentionTotal = (status: StatusView): number =>
@@ -122,6 +123,7 @@ export const attentionTotal = (status: StatusView): number =>
   status.attention.stale.length +
   status.attention.unmatched.count +
   status.attention.faculty.count +
+  status.attention.exams.count +
   status.attention.lookalikes.count +
   status.attention.gaps.count +
   status.attention.theses.count;

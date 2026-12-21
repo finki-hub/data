@@ -1,15 +1,18 @@
 import { z } from 'zod';
 
 import type { SqlClient, SqlDatabase } from '../coordination/sql-port.js';
+import type { ExamIssueKind } from './vocabulary.js';
 
 import { affected, json, openGuard, run } from '../coordination/sql-run.js';
 import { type ExamRow, parseSchedule } from './parse.js';
 import {
   clearExamCoursesSql,
+  clearExamIssuesSql,
   clearExamRoomsSql,
   clearExamsSql,
   examLockSql,
   insertExamCoursesSql,
+  insertExamIssuesSql,
   insertExamRoomsSql,
   insertExamsSql,
   matchExamsSql,
@@ -117,9 +120,13 @@ const readSessions = async (
   return { failed, failedSessions, rows, sessions: read };
 };
 
+// Imports every session's file and records what it could not read in
+// exam_import_issues: the sessions whose file failed, and, when the
+// discovery ran before it, the schedules it could not take.
 export const runExamImport = async (
   database: SqlDatabase,
   source: ExamFileSource,
+  discovered?: readonly string[],
 ): Promise<ExamImportSummary> => {
   const stored = await run(database, sessionFilesSql);
   const sessions = sessionRows.parse(stored.rows);
@@ -132,6 +139,16 @@ export const runExamImport = async (
     await run(client, clearExamsSql, [json(read.failedSessions.map(String))]);
     const exams = await affected(client, insertExamsSql, [json(read.rows)]);
     const unmatched = await rebuildExamCourses(client);
+    const issues = [
+      ...(discovered ?? []).map((detail) => ({ detail, kind: 'schedule' })),
+      ...read.failed.map((detail) => ({ detail, kind: 'session_file' })),
+    ];
+    const kinds: ExamIssueKind[] =
+      discovered === undefined
+        ? ['session_file']
+        : ['schedule', 'session_file'];
+    await run(client, clearExamIssuesSql, [json(kinds)]);
+    await run(client, insertExamIssuesSql, [json(issues)]);
     return {
       exams,
       failed: read.failed,

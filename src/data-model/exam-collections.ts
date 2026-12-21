@@ -1,5 +1,6 @@
 import type { ModelCollection } from '../schema.js';
 
+import { examIssueKinds } from '../../directus/extensions/directus-extension-data-operations/src/exams/vocabulary.js';
 import { matchStates } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
 import { type CompositeKey, linkKeys } from '../schema-relations.js';
 import { courseTemplate } from './content-collections.js';
@@ -180,6 +181,31 @@ export const examCollections: readonly ModelCollection[] = [
     label: { plural: 'Exam rooms', singular: 'Exam room' },
     singleton: false,
     sort: 6,
+  },
+  // What the last exam import could not read: the schedules of
+  // finki.ukim.mk it found but could not take, and the sessions whose file
+  // it could not read. Needs attention lists them; the alerts post each
+  // new one.
+  {
+    collection: 'exam_import_issues',
+    displayTemplate: '{{detail}}',
+    fields: [
+      enumField(
+        'kind',
+        labelledChoices(examIssueKinds, {
+          schedule: 'Announced schedule',
+          session_file: 'Session file',
+        }),
+        { ...imported, label: 'Kind', nullable: false },
+      ),
+      scalar('detail', 'text', { ...imported, label: 'Detail' }),
+      scalar('imported_at', 'timestamp', { ...imported, label: 'Imported' }),
+    ],
+    hidden: true,
+    icon: 'rule',
+    label: { plural: 'Exam import issues', singular: 'Exam import issue' },
+    singleton: false,
+    sort: 46,
   },
 ];
 

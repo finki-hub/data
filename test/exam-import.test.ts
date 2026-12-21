@@ -26,11 +26,13 @@ import {
 import { parseSchedule } from '../directus/extensions/directus-extension-data-operations/src/exams/parse.js';
 import {
   clearExamCoursesSql,
+  clearExamIssuesSql,
   clearExamRoomsSql,
   clearExamsSql,
   examFileUsedSql,
   examLockSql,
   insertExamCoursesSql,
+  insertExamIssuesSql,
   insertExamRoomsSql,
   insertExamsSql,
   matchExamsSql,
@@ -419,8 +421,15 @@ describe('the exam schedule import', () => {
       insertExamRoomsSql,
       matchExamsSql,
       unmatchedExamsSql,
+      clearExamIssuesSql,
+      insertExamIssuesSql,
     ]);
     expect(log[4]?.bindings).toEqual(['["3"]']);
+    // Without the discovery only the session file issues are read again.
+    expect(log[14]?.bindings).toEqual(['["session_file"]']);
+    expect(JSON.parse(z.string().parse(log[15]?.bindings[0]))).toEqual([
+      { detail: 'Broken: not a zip archive', kind: 'session_file' },
+    ]);
 
     const rows = z
       .array(z.object({ session: z.number(), subject: z.string() }))
@@ -452,6 +461,19 @@ describe('the exam schedule import', () => {
     );
 
     expect(events).toEqual([...rebuildEvents, 'files.update']);
+  });
+
+  test('records what the discovery could not take with the session issues', async () => {
+    const { database, transactions } = fakeDatabase();
+    await runExamImport(database, source, ['Распоред: no Excel or PDF link']);
+
+    const [log = []] = transactions;
+
+    expect(log[14]?.bindings).toEqual(['["schedule","session_file"]']);
+    expect(JSON.parse(z.string().parse(log[15]?.bindings[0]))).toEqual([
+      { detail: 'Распоред: no Excel or PDF link', kind: 'schedule' },
+      { detail: 'Broken: not a zip archive', kind: 'session_file' },
+    ]);
   });
 
   test('imports again only after the file of an exam session changes', async () => {
