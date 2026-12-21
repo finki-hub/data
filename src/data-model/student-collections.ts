@@ -37,6 +37,7 @@ const thesisStateChoices = labelledChoices(thesisStudentStates, {
   manual_none: 'No student (by hand)',
   name: 'Name only',
   name_and_courses: "Name, year and master's courses",
+  name_and_degree: "Name and degree (a master's index number or not)",
   name_and_mentor: "Name and bachelor's mentor (a hint)",
   name_and_theses: 'Name, the others ruled out by their theses',
   name_and_year: 'Name and year',
