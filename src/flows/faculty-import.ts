@@ -14,6 +14,7 @@ const does =
 export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
   answers: [
     'bios',
+    'calendar',
     'centers',
     'council',
     'defences',
@@ -35,7 +36,7 @@ export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
   icon: 'account_tree',
   manualOptions: {},
   name: 'Data / Import faculty structure',
-  note: 'Replaces the institutes, their members, the centers and the import issues, and sets the photo, biography and council flag of staff',
+  note: 'Replaces the institutes, their members, the centers, the academic calendar and the import issues, and sets the photo, biography and council flag of staff',
   operation: 'finki-hub-faculty-import',
   scheduleDoes: `${does} every day at 05:30`,
   scheduleOptions: {},

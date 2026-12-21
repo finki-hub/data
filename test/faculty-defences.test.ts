@@ -163,6 +163,7 @@ describe('the doctoral defences page', () => {
 // Pages with nothing but the defences.
 const pagesWith = (defences: Pages['defences']): Pages => ({
   bios: new Map(),
+  calendar: { feeds: [] },
   centers: [],
   council: [],
   dean: { heads: [], members: [], officers: [] },

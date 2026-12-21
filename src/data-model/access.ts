@@ -26,6 +26,7 @@ export const publicReads: readonly PublicRead[] = [
     collection: 'academic_years',
     fields: ['id', 'label', 'published', 'enrollments'],
   },
+  { collection: 'academic_calendar', fields: '*' },
   { collection: 'anto_quotes', fields: '*' },
   { collection: 'bachelor_thesis_staff', fields: '*' },
   { collection: 'bachelor_theses', fields: '*' },

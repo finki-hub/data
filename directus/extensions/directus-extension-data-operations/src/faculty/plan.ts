@@ -1,3 +1,4 @@
+import type { CalendarEvent } from './calendar.js';
 import type {
   Center,
   DeanOffice,
@@ -18,6 +19,7 @@ import {
 import {
   type BodyName,
   bodyNames,
+  type CalendarCycle,
   type FacultyBody,
   type IssueKind,
 } from './vocabulary.js';
@@ -25,6 +27,14 @@ import {
 // What the import derives from the pages it read and from the staff and
 // dean's office it matches them to. Pure: the parsed pages in, the rows
 // out.
+
+// A cycle's calendar feed: its events, or why it could not be read.
+export type CalendarRead =
+  | {
+      readonly cycle: CalendarCycle;
+      readonly events: readonly CalendarEvent[];
+    }
+  | { readonly cycle: CalendarCycle; readonly failed: string };
 
 export type IssueRow = {
   readonly body: BodyName;
@@ -38,6 +48,10 @@ export type IssueRow = {
 export type Pages = {
   // The biography of each profile, by the id of its list entry.
   readonly bios: ReadonlyMap<number, null | string>;
+  // The feed of each cycle the calendar page links, or why the page could
+  // not be read.
+  readonly calendar:
+    { readonly failed: string } | { readonly feeds: readonly CalendarRead[] };
   readonly centers: readonly Center[];
   readonly council: readonly Person[];
   readonly dean: DeanOffice;
@@ -63,6 +77,12 @@ export type Plan = {
     readonly position: null | string;
     readonly sort: number;
     readonly staff: number;
+  }>;
+  // The events of each cycle whose feed was read and lists any, by start
+  // (`sort`): a cycle left out keeps the events the last run wrote.
+  readonly calendar: ReadonlyArray<{
+    readonly cycle: CalendarCycle;
+    readonly events: ReadonlyArray<CalendarEvent & { readonly sort: number }>;
   }>;
   readonly centers: ReadonlyArray<{
     readonly head: null | number;
@@ -391,10 +411,43 @@ export const buildPlan = (
     });
   }
 
+  const unreadCalendar =
+    'failed' in pages.calendar
+      ? [pages.calendar.failed]
+      : pages.calendar.feeds.flatMap((feed) =>
+          'failed' in feed ? [`${feed.cycle} cycle: ${feed.failed}`] : [],
+        );
+  for (const detail of unreadCalendar) {
+    issues.push({
+      body: bodyNames.calendar,
+      detail,
+      email: null,
+      kind: 'calendar_page',
+      name: 'Academic calendar',
+      profile: null,
+    });
+  }
+
   flagTerm(pages, term, resolver);
 
   return {
     bodyMembers,
+    calendar:
+      'failed' in pages.calendar
+        ? []
+        : pages.calendar.feeds.flatMap((feed) =>
+            'failed' in feed || feed.events.length === 0
+              ? []
+              : [
+                  {
+                    cycle: feed.cycle,
+                    events: feed.events.map((event, index) => ({
+                      ...event,
+                      sort: index + 1,
+                    })),
+                  },
+                ],
+          ),
     centers,
     defences:
       'failed' in pages.defences

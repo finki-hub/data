@@ -3,6 +3,7 @@ import type { ModelCollection, ModelField } from '../schema.js';
 
 import {
   bodyNames,
+  calendarCycles,
   facultyBodies,
   issueKinds,
   partnerTiers,
@@ -12,7 +13,7 @@ import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
 // FINKI's internal structure: the institutes with their heads and members,
 // the centers with their heads, the partner companies and institutions by
-// tier, and the teaching and research council
+// tier, the academic calendar of each cycle, and the teaching and research council
 // (a flag on staff, declared with staff in content-collections.ts). Data / Import faculty structure reads them from the
 // public pages of finki.ukim.mk every day and matches the people to staff
 // by their profile page, then email, then name. The photo and the biography
@@ -187,12 +188,45 @@ export const facultyCollections: readonly ModelCollection[] = [
     sort: 48,
   },
   {
+    collection: 'academic_calendar',
+    displayTemplate: '{{name}}: {{starts}} to {{ends}}',
+    fields: [
+      enumField(
+        'cycle',
+        labelledChoices(calendarCycles, {
+          first: 'First cycle',
+          second: 'Second cycle',
+        }),
+        { ...imported, label: 'Cycle', nullable: false },
+      ),
+      text('name', 'Name'),
+      scalar('starts', 'string', {
+        ...imported,
+        label: 'Starts',
+        note: 'YYYY-MM-DD, the first day.',
+      }),
+      scalar('ends', 'string', {
+        ...imported,
+        label: 'Ends',
+        note: 'YYYY-MM-DD, the last day (included).',
+      }),
+      scalar('sort', 'integer', { ...imported, label: 'Order' }),
+      importedAt(),
+    ],
+    hidden: false,
+    icon: 'event',
+    label: { plural: 'Academic calendar', singular: 'Calendar event' },
+    singleton: false,
+    sort: 49,
+  },
+  {
     collection: 'faculty_import_issues',
     displayTemplate: '{{body}}: {{name}}',
     fields: [
       enumField(
         'kind',
         labelledChoices(issueKinds, {
+          calendar_page: 'Academic calendar',
           deans_office: "Dean's office",
           defences_page: 'Doctoral defences page',
           missing_syllabus: 'Missing syllabus page',

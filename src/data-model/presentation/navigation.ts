@@ -99,6 +99,7 @@ export const folders: readonly Folder[] = [
       'exams',
       'exam_courses',
       'exam_rooms',
+      'academic_calendar',
     ],
   }),
   sidebarFolder({

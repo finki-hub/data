@@ -6,6 +6,7 @@ import type { Log } from '../teaching-rebuild.js';
 import type { StaffRef } from './match.js';
 
 import { affected, json, openGuard, run } from '../coordination/sql-run.js';
+import { parseCalendarFeed, parseCalendarPage } from './calendar.js';
 import { UnrecognizedPageError } from './html.js';
 import {
   type Book,
@@ -24,6 +25,7 @@ import {
 } from './parse.js';
 import {
   buildPlan,
+  type CalendarRead,
   type IssueRow,
   type Pages,
   type Plan,
@@ -42,6 +44,7 @@ import {
   insertIssuesSql,
   insertMembersSql,
   insertPartnersSql,
+  replaceCalendarSql,
   staffRefsSql,
   syllabusLinksSql,
   updateLiteratureSql,
@@ -49,6 +52,7 @@ import {
 } from './sql.js';
 import {
   bodyNames,
+  calendarPagePath,
   centersPagePath,
   councilPagePath,
   deanPagePath,
@@ -60,9 +64,10 @@ import {
 } from './vocabulary.js';
 
 // The faculty structure import: reads the dean's office, council,
-// institutes, centers and partners pages of finki.ukim.mk and the staff
-// profiles, matches the people to staff and replaces the structure tables
-// (and the partners) with the result, all in one transaction after every
+// institutes, centers, partners and academic calendar pages of finki.ukim.mk
+// (and the calendar feeds the last links) and the staff profiles, matches
+// the people to staff and replaces the structure tables (and the partners
+// and the calendar) with the result, all in one transaction after every
 // page was read. A page whose
 // structure the parsers do not recognise fails the run, which keeps the
 // previous data.
@@ -90,6 +95,8 @@ export type FacultyFeed = {
 
 export type FacultyImportSummary = {
   readonly bios: number;
+  // The academic calendar events written by this run, of every cycle.
+  readonly calendar: number;
   readonly centers: number;
   readonly council: number;
   // The defences added to doctoral_dissertations by this run.
@@ -206,9 +213,33 @@ const readOptional = async <Value>(
   }
 };
 
+// The calendar page and the feed of each cycle it links (published from
+// the faculty's Outlook, the one address off the site the import reads),
+// or why the page could not be read. A feed that fails or changed shape
+// keeps its cycle's events.
+const readCalendar = async (
+  source: FacultySource,
+  site: string,
+): Promise<Pages['calendar']> => {
+  const page = await readOptional(
+    source,
+    `${site}${calendarPagePath}`,
+    parseCalendarPage,
+  );
+  if ('failed' in page) {
+    return page;
+  }
+  const feeds: CalendarRead[] = [];
+  for (const { cycle, url } of page) {
+    const read = await readOptional(source, url, parseCalendarFeed);
+    feeds.push('failed' in read ? { cycle, ...read } : { cycle, events: read });
+  }
+  return { feeds };
+};
+
 // Reads every page the import needs. Only addresses on the site are
-// fetched: a link of a page that leads elsewhere is a page the parsers do
-// not know.
+// fetched (and the calendar feeds its calendar page links): a link of a
+// page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   const site = root(feed.site);
   const source = spaced(feed);
@@ -242,6 +273,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     `${site}${defencesPagePath}`,
     parseDefences,
   );
+  const calendar = await readCalendar(source, site);
 
   const kadar: ReturnType<typeof parseKadarList> = [];
   for (let page = 1; ; page++) {
@@ -281,6 +313,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   }
   return {
     bios,
+    calendar,
     centers,
     council,
     dean,
@@ -422,6 +455,11 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
   await run(client, insertIssuesSql, [json(plan.issues)]);
   await run(client, updateProfilesSql, [json(plan.profiles)]);
   await run(client, insertBodyMembersSql, [json(plan.bodyMembers)]);
+  const [clearCalendar = '', insertCalendar = ''] = replaceCalendarSql;
+  for (const { cycle, events } of plan.calendar) {
+    await run(client, clearCalendar, [cycle]);
+    await run(client, insertCalendar, [cycle, json(events)]);
+  }
   if (plan.partners === null) {
     return;
   }
@@ -481,6 +519,10 @@ export const runFacultyImport = async (
         : await affected(client, insertDefencesSql, [json(plan.defences)]);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
+      calendar: plan.calendar.reduce(
+        (total, { events }) => total + events.length,
+        0,
+      ),
       centers: plan.centers.length,
       council: plan.bodyMembers.filter(({ body }) => body === 'council').length,
       defences,
