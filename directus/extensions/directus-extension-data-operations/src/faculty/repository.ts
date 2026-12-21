@@ -86,9 +86,10 @@ const dashes = /[‐‑‒–—―]/gu;
 const spaces = /\s+/gu;
 const latinScript = /[a-z]/iu;
 const cyrillicScript = /\p{Script=Cyrillic}/u;
+const pdfName = /\.pdf$/iu;
 
 // The Latin j the repository types inside Cyrillic names ("Траjанов"), as
-// the Cyrillic letter, so the name matches staff.
+// the Cyrillic letter, so the name matches staff and the faculty's spelling.
 const cyrillicJ = (name: string): string =>
   cyrillicScript.test(name)
     ? name.replaceAll('j', 'ј').replaceAll('J', 'Ј')
@@ -135,11 +136,17 @@ const mentorsIn = (record: Item): string[] => {
   return [];
 };
 
-// The full text: the first file of the item's ORIGINAL bundle.
-const documentOf = (record: Item): null | string =>
-  record._embedded?.bundles._embedded.bundles.find(
-    ({ name }) => name === 'ORIGINAL',
-  )?._embedded?.bitstreams._embedded.bitstreams[0]?._links.content.href ?? null;
+// The full text: the first PDF of the item's ORIGINAL bundle, or its first
+// file when none is named as one.
+const documentOf = (record: Item): null | string => {
+  const files =
+    record._embedded?.bundles._embedded.bundles.find(
+      ({ name }) => name === 'ORIGINAL',
+    )?._embedded?.bitstreams._embedded.bitstreams ?? [];
+  const file =
+    files.find(({ name }) => name !== null && pdfName.test(name)) ?? files[0];
+  return file?._links.content.href ?? null;
+};
 
 // The English title: an alternative title in Latin script, when the title
 // is not one already.
@@ -170,7 +177,7 @@ const dissertationOf = (
   }
   return {
     abstract: first(record, 'dc.description.abstract'),
-    candidate: givenFirst(author),
+    candidate: cyrillicJ(givenFirst(author)),
     document: documentOf(record),
     mentors: mentorsIn(record),
     repository: `${site}/handle/${record.handle}`,

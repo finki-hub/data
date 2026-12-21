@@ -128,6 +128,53 @@ describe('the UKIM repository', () => {
     });
   });
 
+  test('writes the Latin j of a Cyrillic candidate name as the Cyrillic letter', () => {
+    const record = itemOf({});
+    record._embedded.indexableObject.metadata['dc.contributor.author'] = [
+      { value: 'Траjанова, Ана' },
+    ];
+
+    expect(
+      parseRepositoryPage(site, answerOf([record])).dissertations[0]?.candidate,
+    ).toBe('Ана Трајанова');
+  });
+
+  test('takes the first PDF of the item as its full text', () => {
+    const file = (name: string) => ({
+      _links: { content: { href: `${site}/${name}` } },
+      name,
+    });
+    const record = {
+      _embedded: {
+        indexableObject: {
+          ...itemOf({})._embedded.indexableObject,
+          _embedded: {
+            bundles: {
+              _embedded: {
+                bundles: [
+                  {
+                    _embedded: {
+                      bitstreams: {
+                        _embedded: {
+                          bitstreams: [file('license.txt'), file('teza.PDF')],
+                        },
+                      },
+                    },
+                    name: 'ORIGINAL',
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(
+      parseRepositoryPage(site, answerOf([record])).dissertations[0]?.document,
+    ).toBe(`${site}/teza.PDF`);
+  });
+
   test("keeps only the faculty's theses", () => {
     const page = answerOf([
       itemOf({}),
