@@ -42,6 +42,7 @@ import {
   isForbidden,
   isIndexQuery,
   type StudentOf,
+  studentOfSchema,
   studentsOf,
   type ThesisReaders,
   withStudents,
@@ -256,7 +257,7 @@ const optionsMatch = z.enum(matchModes).catch('line');
 
 type Criteria = z.infer<typeof exportCriteriaSchema>;
 
-const exportRows = z.array(
+export const exportRows = z.array(
   z
     .object({
       Courses: z.string().nullish(),
@@ -266,7 +267,7 @@ const exportRows = z.array(
       Name: z.string(),
       Profile_new: z.string().nullish(),
       Profile_old: z.string().nullish(),
-      students: z.array(z.object({ group: z.string(), index: z.string() })),
+      students: z.array(studentOfSchema),
     })
     .loose(),
 );
