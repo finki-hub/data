@@ -7,11 +7,13 @@ export const studentLinkLockSql =
   "SELECT pg_advisory_xact_lock(hashtext('finki_hub.student_link_writer'))";
 
 // Every student with the year of the first bachelor's thesis that carries
-// their index number, which a thesis can pad with zeros.
-export const studentsSql = `SELECT s."id", s."index_number" AS "index", s."name", t."year" AS "thesis_year"
+// their index number, which a thesis can pad with zeros, and the names on
+// those theses.
+export const studentsSql = `SELECT s."id", s."index_number" AS "index", s."name", t."year" AS "thesis_year", coalesce(t."names", '{}') AS "thesis_names"
 FROM "students" s
 LEFT JOIN (
-  SELECT ltrim("student_index", '0') AS "index", min("year") AS "year"
+  SELECT ltrim("student_index", '0') AS "index", min("year") AS "year",
+    array_agg(DISTINCT "student_name") FILTER (WHERE "student_name" IS NOT NULL) AS "names"
   FROM "bachelor_theses" WHERE "student_index" IS NOT NULL GROUP BY 1
 ) t ON t."index" = s."index_number"
 ORDER BY s."id"`;

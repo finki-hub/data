@@ -544,7 +544,8 @@ rebuild matches them by name and lets the years settle a shared name:
 - **Name and year**: several students or accounts share the name, and one
   pair's years fit clearly better than every other pair of its student and
   its account. The enrollment year is the index number's first two digits
-  (`22xxxx` enrolled in 2022; the old and external numbers tell none). It is
+  (`22xxxx` enrolled in 2022; the old numbers tell none, and an external one,
+  `ext22…`, counts only for the accounts the others of the name leave). It is
   checked against the year the account was made, which the account number
   tells (Moodle numbers its accounts in the order it creates them, and the
   numbers of each year's students form one block, learned from the
@@ -562,9 +563,17 @@ rebuild matches them by name and lets the years settle a shared name:
   under a shared name, 99% came back right. A master's student (`YY9NNN`)
   is linked to the only account of the name with second-cycle courses in
   the four years after their enrollment.
+- **Name on the thesis (changed surname)**: no account carries the name, but
+  the bachelor's thesis under the index number has another surname, and the
+  one free account with that name fits the year.
 - **Similar name and year**: no account carries the name, but one with the
   same words but for spelling (ѓ/г, ќ/к, љ/л...), with a word more or less,
   or with one typo fits both years, and fits no other student.
+- **Name, account of earlier studies (likely)**: a master's student, or one
+  whose index number has 0 as its third digit, has no account of their own,
+  and the name's only account from at least three years before becomes
+  theirs, shared with the student record of those earlier studies. It is
+  likely the same person (about 95%), not proven.
 
 A name only one student and one account carry is not linked when its years
 point clearly to someone else (**Years disagree**). Two students of one name
@@ -575,7 +584,8 @@ only**); Needs attention lists them with their candidates. Settle one with a
 row in **Manual Moodle links** (`student_moodle_overrides`): the student and
 the number at the end of their profile link (`profile.php?id=…`), or no
 number for a student without an account. A manual link always wins and
-survives a new snapshot; it also settles the rest of its name by
+survives a new snapshot; two index numbers of one name can share an
+account; it also settles the rest of its name by
 elimination. Students with no account carrying their name or one like it
 (mostly the 2011 and 2012 groups, who rarely used the new Moodle) are
 **No account** and are not listed.
