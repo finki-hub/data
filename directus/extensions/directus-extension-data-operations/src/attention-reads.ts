@@ -186,12 +186,14 @@ LIMIT ?`;
 // The students whose account a person has to pick or confirm: several
 // accounts with their name, an account whose years disagree, only similar
 // names, or a manual link that names no account or a taken one; newest
-// students first. Bindings: the reasons as JSON, the list limit.
+// students first (the six-digit numbers start with the enrollment year, and
+// come before the older and external numberings). Bindings: the reasons as
+// JSON, the list limit.
 const studentLinksSql = `SELECT l.id, l.match, s.index_number, s.name, COUNT(*) OVER () AS total
 FROM student_moodle_links l
 JOIN students s ON s.id = l.student
 WHERE l.match IN (SELECT json_array_elements_text(?::json))
-ORDER BY s.index_number DESC, l.id
+ORDER BY length(s.index_number) = 6 DESC, s.index_number DESC, l.id
 LIMIT ?`;
 
 const iso = (column: string): string =>

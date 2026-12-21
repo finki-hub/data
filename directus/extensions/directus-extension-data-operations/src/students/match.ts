@@ -457,21 +457,29 @@ const anchorsOf = (
   students: ReadonlyMap<number | string, readonly Student[]>,
   accounts: ReadonlyMap<
     number | string,
-    ReadonlyArray<{ moodleId: null | number }>
+    ReadonlyArray<Pick<MoodleUserRow, 'firstYear' | 'moodleId'>>
   >,
 ): Anchor[] =>
   [...students].flatMap(([key, named]): Anchor[] => {
     const sameName = accounts.get(key) ?? [];
     const [student] = named;
     const [account] = sameName;
-    return named.length === 1 &&
-      sameName.length === 1 &&
-      student?.year !== null &&
-      student?.year !== undefined &&
-      account?.moodleId !== null &&
-      account?.moodleId !== undefined
-      ? [[account.moodleId, student.year]]
-      : [];
+    if (
+      named.length !== 1 ||
+      sameName.length !== 1 ||
+      student?.year === null ||
+      student?.year === undefined ||
+      account?.moodleId === null ||
+      account?.moodleId === undefined
+    ) {
+      return [];
+    }
+    // A history that starts years away is someone else's who shares the
+    // name: it teaches no year.
+    const historyFits =
+      account.firstYear === null ||
+      Math.abs(account.firstYear - student.year) <= 1;
+    return historyFits ? [[account.moodleId, student.year]] : [];
   });
 
 type Pair = {
@@ -598,7 +606,31 @@ const matchByCourses = (
   ) {
     return;
   }
-  const [best, next] = permutations(free)
+  const orders = permutations(free);
+  // The years alone decide when only one order fits every pair.
+  const [yearsOnly, ...others] = orders.filter((order) =>
+    order.every((account, index) => {
+      const student = open[index];
+      return (
+        student !== undefined && yearScore(student.year, account) >= yearLead
+      );
+    }),
+  );
+  if (yearsOnly !== undefined && others.length === 0) {
+    for (const [index, student] of open.entries()) {
+      const account = yearsOnly[index];
+      if (account !== undefined) {
+        ledger.link({
+          method: 'name_and_year',
+          moodleUser: account.id,
+          score: yearScore(student.year, account),
+          student: student.id,
+        });
+      }
+    }
+    return;
+  }
+  const [best, next] = orders
     .map((order) => assignmentOf(profiles, open, order))
     .filter((assignment) => assignment !== undefined)
     .toSorted((a, b) => b.total - a.total);

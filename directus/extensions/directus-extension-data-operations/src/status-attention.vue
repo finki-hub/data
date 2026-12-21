@@ -256,9 +256,7 @@ const kindLabels = {
       class="group"
       data-check="students"
     >
-      <h4>
-        Students without a Moodle account ({{ attention.students.count }})
-      </h4>
+      <h4>Students to link to Moodle ({{ attention.students.count }})</h4>
       <p class="note">
         Students whose account on courses.finki.ukim.mk the names and years
         could not settle. Each row lists the candidate accounts with the year

@@ -220,6 +220,31 @@ describe('matching students to Moodle accounts', () => {
     ]);
   });
 
+  test('links the one way the years fit every student of a name', () => {
+    const { students, users } = cohort();
+    // Each account fits Ана from 2022 as well as the other does, and the
+    // older one fits Ана from 2021 as well; no pair leads, but only one way
+    // fits both students.
+    const { attention, links } = matchStudents(
+      [
+        ...students,
+        { id: 1, index: '211501', name: 'Ана Анова' },
+        { id: 2, index: '221502', name: 'Ана Анова' },
+      ],
+      [
+        ...users,
+        user(91, 'Ана Анова', [3_060, 2_021]),
+        user(92, 'Ана Анова', [3_061, 2_023]),
+      ],
+    );
+
+    expect(attention).toEqual([]);
+    expect(links.filter(({ student }) => student < 10)).toEqual([
+      { method: 'name_and_year', moodleUser: 91, score: 3, student: 1 },
+      { method: 'name_and_year', moodleUser: 92, score: 3, student: 2 },
+    ]);
+  });
+
   test('settles a pair by hand, and the rest of the name by elimination', () => {
     const { students, users } = cohort();
     const { attention, links } = matchStudents(

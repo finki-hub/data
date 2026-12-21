@@ -269,6 +269,9 @@ describe('Needs attention', () => {
     // Only the students a person can settle: a student with no account
     // anywhere, or marked so by hand, stays off the list.
     expect(calls[6]?.sql).toContain('FROM student_moodle_links l');
+    expect(calls[6]?.sql).toContain(
+      'ORDER BY length(s.index_number) = 6 DESC, s.index_number DESC',
+    );
   });
 });
 
