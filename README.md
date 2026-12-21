@@ -610,6 +610,9 @@ A student who enrolled after the thesis is never its student.
 - **Name and bachelor's mentor (a hint)**: several fit, and only one had
   the master's thesis's mentor as their bachelor's mentor. Likely, not
   proven: check these first if a match looks wrong.
+- **Name and degree**: the index number tells the degree (`YY9NNN` is a
+  master's student's). A master's thesis takes the master's students of the
+  name when there are any, and a bachelor's thesis never takes one.
 - **Name only**: the one student of the name who enrolled before the
   thesis, whose year does not fit: for a master's thesis often their
   bachelor's index number, the master's one missing from the student list.
@@ -621,7 +624,8 @@ A student who enrolled after the thesis is never its student.
   theses, master's first, with the candidates on the row; **Manual master
   thesis students** (`master_thesis_student_overrides`) and **Manual
   bachelor thesis students** (`bachelor_thesis_student_overrides`) settle
-  every thesis of a name: a student, or none.
+  every thesis of a name: a student, or none. A thesis whose index number
+  finds a student keeps that student.
 - **No student**: no student record carries the name, or every one of the
   name enrolled after the thesis (mostly master's defences of 2012 to
   2016, before the student list's groups).

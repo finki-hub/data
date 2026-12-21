@@ -125,6 +125,27 @@ describe("the student of a master's thesis", () => {
     ]);
   });
 
+  test('keeps the student of the index number over a manual one of the name', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(24, jovana, { index: '191001', year: 2_022 }),
+          thesis(25, jovana, { index: '0191002', year: 2_022 }),
+          thesis(26, jovana, { index: '999999', year: 2_022 }),
+        ],
+        students,
+        {
+          kind: bachelorThesisKind,
+          overrides: [{ name: jovana, student: null }],
+        },
+      ),
+    ).toEqual([
+      { candidates: null, match: 'index', student: 4, thesis: 24 },
+      { candidates: null, match: 'index', student: 5, thesis: 25 },
+      { candidates: null, match: 'manual_none', student: null, thesis: 26 },
+    ]);
+  });
+
   test("takes the one of several who took master's courses before the defence", () => {
     const taking = students.map((student) =>
       student.id === 5 ? { ...student, masterYears: [2_020] } : student,

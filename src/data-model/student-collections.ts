@@ -231,7 +231,7 @@ export const studentCollections: readonly ModelCollection[] = [
     fields: [
       scalar('student_name', 'string', {
         label: 'Student name',
-        note: "As the master's thesis gives it; every thesis of the name, in any word order.",
+        note: "As the master's thesis gives it, in any word order; every thesis of the name whose index number finds no student.",
         nullable: false,
       }),
       m2o('student', 'students', {
@@ -257,7 +257,7 @@ export const studentCollections: readonly ModelCollection[] = [
     fields: [
       scalar('student_name', 'string', {
         label: 'Student name',
-        note: "As the bachelor's thesis gives it; every thesis of the name, in any word order.",
+        note: "As the bachelor's thesis gives it, in any word order; every thesis of the name whose index number finds no student.",
         nullable: false,
       }),
       m2o('student', 'students', {

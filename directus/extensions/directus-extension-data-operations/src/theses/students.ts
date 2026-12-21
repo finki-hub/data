@@ -89,8 +89,8 @@ export type ThesisStudentLink = {
   readonly thesis: number;
 };
 
-// A student settled by hand for every thesis of a name; a null student is
-// "no student record".
+// A student settled by hand for every thesis of a name whose index number
+// finds no student; a null student is "no student record".
 export type ThesisStudentOverride = {
   readonly name: string;
   readonly student: null | number;
@@ -403,8 +403,17 @@ const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
       });
 };
 
+// The index number the thesis gives, else the student settled by hand for
+// its name, else by name: a manual one of a name never takes a namesake's
+// thesis that gives their own index number.
 const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   const key = nameKey(thesis.name ?? '');
+  const indexed =
+    thesis.index === null
+      ? undefined
+      : (lookup.byIndex.get(thesis.index) ??
+        lookup.byIndex.get(thesis.index.replace(leadingZeros, '')));
+  if (indexed) return link(thesis, 'index', { student: indexed });
   if (key !== '' && lookup.overrides.has(key)) {
     const id = lookup.overrides.get(key) ?? null;
     return {
@@ -414,12 +423,6 @@ const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
       thesis: thesis.id,
     };
   }
-  const indexed =
-    thesis.index === null
-      ? undefined
-      : (lookup.byIndex.get(thesis.index) ??
-        lookup.byIndex.get(thesis.index.replace(leadingZeros, '')));
-  if (indexed) return link(thesis, 'index', { student: indexed });
   return key === '' ? link(thesis, 'no_student') : byName(lookup, thesis);
 };
 
