@@ -141,6 +141,8 @@ const remainingNotes = [
   'doctoral_dissertations.year: The year it was defended, for grouping.',
   "institutes.head: As the management board (Деканатска управа) page names the head of the institute; the institute's own page can disagree.",
   'institutes.imported_at: Every import replaces the structure; the host alerts when it gets old.',
+  'academic_calendar.starts: YYYY-MM-DD, the first day.',
+  'academic_calendar.ends: YYYY-MM-DD, the last day (included).',
   'student_moodle_links.moodle_user: Empty while the student waits for a person, or has no account.',
   'student_moodle_links.match: How the account was found, or why the student has none yet.',
   "student_moodle_links.score: How well the account's years fit the index number: up to 5 when the year it was made and the year its course history starts both match.",

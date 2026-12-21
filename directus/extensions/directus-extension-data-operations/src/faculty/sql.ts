@@ -81,6 +81,16 @@ export const insertPartnersSql = `INSERT INTO "partners" ("name", "tier", "websi
 SELECT r."name", r."tier", r."website", r."sort", now()
 FROM json_to_recordset(?::json) AS r("name" text, "tier" text, "website" text, "sort" integer)`;
 
+// Binding: the cycle, then its events as JSON ({name, starts, ends, sort}).
+// Replaces the events of that cycle only: a cycle whose feed could not be
+// read keeps the ones the last run wrote.
+export const replaceCalendarSql: readonly string[] = [
+  'DELETE FROM "academic_calendar" WHERE "cycle" = ?',
+  `INSERT INTO "academic_calendar" ("cycle", "name", "starts", "ends", "sort", "imported_at")
+SELECT ?, r."name", r."starts", r."ends", r."sort", now()
+FROM json_to_recordset(?::json) AS r("name" text, "starts" text, "ends" text, "sort" integer)`,
+];
+
 // Binding: the defences as JSON ({candidate, title, mentor, mentor_name,
 // date}). Adds each defence whose day has passed (in Skopje) and whose
 // candidate the table does not have yet, once per candidate: the latest

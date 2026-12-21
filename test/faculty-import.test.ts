@@ -54,12 +54,14 @@ import {
   insertInstitutesSql,
   insertIssuesSql,
   insertPartnersSql,
+  replaceCalendarSql,
   staffRefsSql,
   syllabusLinksSql,
   updateLiteratureSql,
   updateProfilesSql,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/sql.js';
 import {
+  calendarPagePath,
   deanPagePath,
   defencesPagePath,
   institutesPagePath,
@@ -80,6 +82,12 @@ const institutesIndex = fixture('instituti.html');
 const institutePage = fixture('institut-softversko-inzhenerstvo.html');
 const centers = fixture('centri.html');
 const partnersPage = fixture('partnerstva.html');
+const calendarPage = fixture('akademski-kalendar.html');
+const firstCycleFeed = fixture('kalendar-prv-ciklus.ics');
+const secondCycleFeed = fixture('kalendar-vtor-ciklus.ics');
+const feedOf = (cycle: string): string =>
+  `https://outlook.office365.com/owa/calendar/id@finki.ukim.mk/${cycle}/calendar.ics`;
+const [clearCalendarSql, insertCalendarSql] = replaceCalendarSql;
 const defencesPage = fixture('javni-odbrani.html');
 const profile = fixture('profile-ivan-chorbev.html');
 const kadarList: unknown = JSON.parse(fixture('kadar-list.json'));
@@ -383,6 +391,7 @@ const pagesOf = (): Pages => {
       [21_647, null],
       [21_650, 'Биографија'],
     ]),
+    calendar: { feeds: [] },
     centers: parseCenters(centers),
     council: parseCouncil(council),
     dean: parseDeanOffice(dean),
@@ -636,6 +645,9 @@ const answers = (overrides: Record<string, string> = {}) => {
       centers,
     [`${site}${partnersPagePath}`]: partnersPage,
     [`${site}${defencesPagePath}`]: defencesPage,
+    [`${site}${calendarPagePath}`]: calendarPage,
+    [feedOf('first')]: firstCycleFeed,
+    [feedOf('second')]: secondCycleFeed,
     ...overrides,
   };
   const text = (url: string): Promise<string> => {
@@ -678,6 +690,7 @@ describe('the faculty structure import', () => {
 
     expect(summary).toMatchObject({
       bios: 1,
+      calendar: 5,
       centers: 10,
       council: 0,
       institutes: 4,
@@ -701,13 +714,27 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-6)).toBe(updateProfilesSql);
-    expect(sql.at(-5)).toBe(insertBodyMembersSql);
+    expect(sql.at(-8)).toBe(updateProfilesSql);
+    expect(sql.at(-7)).toBe(insertBodyMembersSql);
+    // Only the first cycle lists events: the second keeps its own.
+    expect(sql.at(-6)).toBe(clearCalendarSql);
+    expect(log.at(-6)?.bindings).toEqual(['first']);
+    expect(sql.at(-5)).toBe(insertCalendarSql);
     expect(sql.at(-4)).toBe(clearPartnersSql);
     expect(sql.at(-3)).toBe(insertPartnersSql);
     expect(sql.at(-2)).toBe(updateLiteratureSql);
     expect(sql.at(-1)).toBe(insertDefencesSql);
     expect(summary.defences).toBe(1);
+
+    const calendar = log.find(({ sql: text }) => text === insertCalendarSql);
+
+    expect(calendar?.bindings[0]).toBe('first');
+    expect(JSON.parse(String(calendar?.bindings[1]))).toContainEqual({
+      ends: '2027-02-12',
+      name: 'Прва испитна сесија',
+      sort: 4,
+      starts: '2027-01-18',
+    });
 
     const partners = log.find(({ sql: text }) => text === insertPartnersSql);
     const rows: unknown = JSON.parse(String(partners?.bindings[0]));
@@ -758,6 +785,28 @@ describe('the faculty structure import', () => {
       email: null,
       kind: 'partners_page',
       name: 'Partners page',
+      profile: null,
+    });
+  });
+
+  test("keeps a cycle's events and lists the calendar when its feed cannot be read", async () => {
+    const { database, transactions } = fakeDatabase();
+    const { feed } = answers({ [feedOf('first')]: '<html>sign in</html>' });
+
+    const summary = await runFacultyImport(database, feed);
+    const [log = []] = transactions;
+    const issues = log.find((statement) => statement.sql === insertIssuesSql);
+
+    expect(summary.calendar).toBe(0);
+    expect(log.map((statement) => statement.sql)).not.toContain(
+      clearCalendarSql,
+    );
+    expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual({
+      body: 'Academic calendar',
+      detail: 'first cycle: calendar: the feed is not an iCalendar',
+      email: null,
+      kind: 'calendar_page',
+      name: 'Academic calendar',
       profile: null,
     });
   });

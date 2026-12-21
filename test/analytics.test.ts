@@ -666,6 +666,7 @@ describe('import summaries', () => {
       }),
       facultyRunSummary({
         bios: 1,
+        calendar: 10,
         centers: 2,
         council: 3,
         defences: 9,
@@ -694,6 +695,7 @@ describe('import summaries', () => {
       { counts: { bachelors: 5, committee: 6, masters: 7, unmatched: 1 } },
       {
         counts: {
+          calendar: 10,
           centers: 2,
           defences: 9,
           institutes: 4,

@@ -23,6 +23,25 @@ export const partnersPagePath =
 export const defencesPagePath =
   '/studii-2/vidovi-studii/doktorski-studii/javni-odbrani-na-doktorski-disertacii/';
 
+// The academic calendar page: a tab per cycle of study, each linking the
+// faculty's published Outlook calendar of that cycle as an ICS feed.
+export const calendarPagePath =
+  '/studii-2/akademski-resursi-i-raspored/akademski-kalendar/';
+
+// Where the faculty publishes its calendars: a feed the page links
+// elsewhere is not read.
+export const calendarFeedPrefix = 'https://outlook.office365.com/owa/calendar/';
+
+export const calendarCycles = ['first', 'second'] as const;
+
+export type CalendarCycle = (typeof calendarCycles)[number];
+
+// The cycle of each tab of the calendar page, by its slug.
+export const calendarTabs: Readonly<Record<string, CalendarCycle>> = {
+  'prv-ciklus-studii': 'first',
+  'vtor-ciklus-studii': 'second',
+};
+
 // The tiers of the partners, in the page's order, each with the class
 // suffix the page gives its group (`partners-group-supported-by`).
 export const partnerTiers = [
@@ -51,6 +70,7 @@ export const partnerGroups: Readonly<Record<string, PartnerTier>> = {
 
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [
+  'calendar_page',
   'deans_office',
   'defences_page',
   'missing_syllabus',
@@ -68,6 +88,7 @@ export type FacultyBody = (typeof facultyBodies)[number];
 // The names the import gives the bodies it reads, as the dashboard lists
 // them.
 export const bodyNames = {
+  calendar: 'Academic calendar',
   centers: 'Centers',
   council: 'Teaching and research council',
   curricula: 'Curricula',

@@ -99,6 +99,8 @@ export const docsGroups: readonly DocsGroup[] = [
   },
   {
     collections: {
+      academic_calendar:
+        "The faculty's academic calendar of each cycle (first, second), from its published Outlook calendars: teaching periods, colloquium weeks, exam sessions, enrolment and exam registration periods, and non-working days, each with its first and last day (YYYY-MM-DD, both included).",
       exam_courses:
         'The courses an exam is for: one, or each part of a joint exam.',
       exam_rooms:
@@ -117,7 +119,8 @@ export const docsGroups: readonly DocsGroup[] = [
         'The classes of the main timetables: day, time, teachers, groups and room.',
       timetables: 'The imported timetables of each semester.',
     },
-    description: 'Timetables, rooms, exam sessions and their exams.',
+    description:
+      'Timetables, rooms, exam sessions and their exams, and the academic calendar.',
     example:
       '/items/rooms?fields=name,type,location,capacity&filter[capacity][_gte]=100',
     name: 'Timetables & Rooms',

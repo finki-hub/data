@@ -1,5 +1,31 @@
 {
   "collections": {
+    "academic_calendar": {
+      "fields": {
+        "cycle": {
+          "label": "Cycle"
+        },
+        "name": {
+          "label": "Name"
+        },
+        "starts": {
+          "label": "Starts",
+          "note": "YYYY-MM-DD, the first day."
+        },
+        "ends": {
+          "label": "Ends",
+          "note": "YYYY-MM-DD, the last day (included)."
+        },
+        "sort": {
+          "label": "Order"
+        },
+        "imported_at": {
+          "label": "Imported"
+        }
+      },
+      "plural": "Academic Calendar",
+      "singular": "Calendar Event"
+    },
     "academic_years": {
       "fields": {
         "label": {

@@ -126,6 +126,7 @@ export const assertNever = (value: never): never => {
 
 // Every collection of the Directus model; collections.ts orders them.
 export type ModelCollectionKey =
+  | 'academic_calendar'
   | 'academic_years'
   | 'anto_quotes'
   | 'bachelor_theses'

@@ -57,7 +57,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
-`exam_courses`, `exam_rooms` and
+`exam_courses`, `exam_rooms`, `academic_calendar` and
 `anto_quotes`. Students are public only as council members, by name
 (their index numbers stay private); every other student, every Moodle user,
 the students' Moodle links, the operations bookkeeping and
@@ -425,6 +425,21 @@ import missed is added by hand. A tab or announcement the parser cannot
 read does not fail the run: the others are still added and **Needs
 attention** lists the defences page.
 
+It also reads the academic calendar
+(`/studii-2/akademski-resursi-i-raspored/akademski-kalendar/`) into
+`academic_calendar`. The page has a tab per cycle (`first`, `second`), each
+linking the faculty's published Outlook calendar as an ICS feed, the one
+address off the site the import reads (only under
+`https://outlook.office365.com/owa/calendar/`). Each event becomes a row
+with its `name` as the calendar gives it (Настава, Колоквиумска недела,
+Прва испитна сесија, Неработен ден and so on) and its `starts` and `ends`,
+the first and last day (`YYYY-MM-DD`, both included: the feed's exclusive
+end is moved back a day). Every run replaces a cycle's events when its feed
+lists any; a feed that cannot be read, is not an iCalendar or has an event
+that repeats keeps that cycle's events as the last run left them and is
+listed in **Needs attention**. An empty feed (the second cycle's, today)
+also keeps them, without an issue.
+
 It also reads the literature of every page it reads (section 22, required
 and additional books) into `curriculum_entries.literature`, a list of
 `{authors, title, publisher, year, required}`, each book once; every entry
@@ -443,8 +458,8 @@ email to the staff member and the next import links them. `deans_office` stays
 the place for terms and history (`faculty_body_members` holds the current
 state only, replaced on every run); the import only flags a current term that differs from the Dean's
 office page in the same list. `institutes`, `institute_members`,
-`faculty_centers`, `faculty_body_members`, `faculty_import_issues` and
-`partners` are written only by the import (the database refuses other writes); `photo` and
+`faculty_centers`, `faculty_body_members`, `faculty_import_issues`,
+`partners` and `academic_calendar` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
 columns, tables and Flows) before the image that contains the extension.

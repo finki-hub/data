@@ -152,6 +152,7 @@ describe('navigation', () => {
         'exams',
         'exam_courses',
         'exam_rooms',
+        'academic_calendar',
       ],
     });
   });
