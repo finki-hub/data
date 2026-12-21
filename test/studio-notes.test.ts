@@ -141,6 +141,11 @@ const remainingNotes = [
   'doctoral_dissertations.year: The year it was defended, for grouping.',
   "institutes.head: As the management board (Деканатска управа) page names the head of the institute; the institute's own page can disagree.",
   'institutes.imported_at: Every import replaces the structure; the host alerts when it gets old.',
+  'student_moodle_links.moodle_user: Empty while the student waits for a person, or has no account.',
+  'student_moodle_links.match: How the account was found, or why the student has none yet.',
+  "student_moodle_links.score: How well the account's years fit the index number: up to 5 when the year it was made and the year its course history starts both match.",
+  "student_moodle_links.candidates: The accounts that could be the student's, best first. Add a manual link to settle it.",
+  'student_moodle_overrides.moodle_id: The number at the end of the profile link on courses.finki.ukim.mk (profile.php?id=…). Empty: the student has no account.',
 ];
 
 // Every Studio name, note and template of the model and the presentation,

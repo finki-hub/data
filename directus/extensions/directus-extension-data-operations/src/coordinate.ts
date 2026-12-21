@@ -5,6 +5,7 @@ import { defineOperationApi } from '@directus/extensions-sdk';
 import type { ActionContext } from './coordination/action-support.js';
 
 import { triggerOf } from './analytics.js';
+import { enrollmentsCompleted } from './completion-listeners.js';
 import { observedAction } from './coordinate-analytics.js';
 import { recoverAction, runAction } from './coordination/actions.js';
 import { parseCoordinatorInput } from './coordination/options.js';
@@ -36,6 +37,16 @@ export const coordinationContext = (database: Database): ActionContext => ({
   store: sqlStore(sqlDatabase(database)),
 });
 
+// A completion of the enrollment counts: the course histories of the
+// Moodle snapshot are indexed and counted, which the student links read.
+export const completedEnrollments = (result: unknown): boolean =>
+  typeof result === 'object' &&
+  result !== null &&
+  'completed' in result &&
+  result.completed === true &&
+  'domain' in result &&
+  result.domain === 'enrollments';
+
 const coordinate = (
   options: unknown,
   {
@@ -44,9 +55,13 @@ const coordinate = (
   }: Pick<OperationContext, 'accountability' | 'database'>,
 ): Promise<unknown> => {
   const input = parseCoordinatorInput(options);
-  return observedAction(input, triggerOf(accountability), () =>
-    runAction(input, coordinationContext(database)),
-  );
+  return observedAction(input, triggerOf(accountability), async () => {
+    const result = await runAction(input, coordinationContext(database));
+    if (completedEnrollments(result)) {
+      enrollmentsCompleted(sqlDatabase(database));
+    }
+    return result;
+  });
 };
 
 export const coordinationStatus = (database: Database): Promise<StatusReport> =>

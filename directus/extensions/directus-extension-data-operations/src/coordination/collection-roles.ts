@@ -173,6 +173,7 @@ const collectionRoles = [
   content('degree_program_slots'),
   content('course_accreditation_staff'),
   content('doctoral_dissertations'),
+  content('student_moodle_overrides'),
   {
     caseLast: true,
     collection: 'academic_years',
@@ -264,6 +265,17 @@ const collectionRoles = [
   examDerived('exam_courses'),
   examDerived('exam_rooms'),
   examDerived('exam_import_issues'),
+  // The student link rebuild writes it after a student, a manual link or
+  // the counts of a new Moodle snapshot change (student-link-rebuild.ts).
+  {
+    collection: 'student_moodle_links',
+    guard: {
+      hint: 'Source: students, student_moodle_overrides, moodle_users and their counted course history; rebuilt after an edit of either and after Data / Process pending',
+      writer: 'student_link_writer',
+      writtenBy: 'student link rebuild',
+    },
+    role: 'derived',
+  },
   {
     collection: 'moodle_import_rows',
     guard: {

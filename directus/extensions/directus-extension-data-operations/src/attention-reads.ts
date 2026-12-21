@@ -6,6 +6,7 @@ import { examIssueKinds } from './exams/vocabulary.js';
 import { issueKinds } from './faculty/vocabulary.js';
 import { itemPage } from './managed-flows.js';
 import { type AttentionView, unmatchedKinds } from './status-contract.js';
+import { settledReasons } from './students/vocabulary.js';
 import { key } from './teaching/sql.js';
 import { recentUnmatchedNamesSql } from './theses/sql.js';
 
@@ -182,6 +183,17 @@ FROM exam_import_issues
 ORDER BY kind, detail, id
 LIMIT ?`;
 
+// The students whose account a person has to pick or confirm: several
+// accounts with their name, an account whose years disagree, only similar
+// names, or a manual link that names no account or a taken one; newest
+// students first. Bindings: the reasons as JSON, the list limit.
+const studentLinksSql = `SELECT l.id, l.match, s.index_number, s.name, COUNT(*) OVER () AS total
+FROM student_moodle_links l
+JOIN students s ON s.id = l.student
+WHERE l.match IN (SELECT json_array_elements_text(?::json))
+ORDER BY s.index_number DESC, l.id
+LIMIT ?`;
+
 const iso = (column: string): string =>
   `to_char(MAX(${column}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -250,6 +262,14 @@ const examIssueRow = z.object({
   total,
 });
 
+const studentLinkRow = z.object({
+  id,
+  index_number: z.string(),
+  match: z.enum(settledReasons),
+  name: z.string(),
+  total,
+});
+
 const thesisNameRow = z.object({
   collection: z.enum(['bachelor_theses', 'master_theses']),
   id,
@@ -286,6 +306,9 @@ export const readAttention = async (
   ).rows;
   const thesisNames = resultRows(thesisNameRow).parse(
     await sql.raw(recentUnmatchedNamesSql, [thesisNamesYearsBack, limit]),
+  ).rows;
+  const studentLinks = resultRows(studentLinkRow).parse(
+    await sql.raw(studentLinksSql, [JSON.stringify(settledReasons), limit]),
   ).rows;
   const imports = resultRows(staleRow).parse(
     await sql.raw(staleSql, [
@@ -334,6 +357,15 @@ export const readAttention = async (
     stale: imports
       .filter(({ stale }) => stale)
       .map((row) => ({ flow: row.flow, lastAt: row.last_at, name: row.name })),
+    students: {
+      count: studentLinks[0]?.total ?? 0,
+      items: studentLinks.map((row) => ({
+        index: row.index_number,
+        link: itemPage('student_moodle_links', row.id),
+        name: row.name,
+        reason: row.match,
+      })),
+    },
     theses: {
       count: thesisNames[0]?.total ?? 0,
       items: thesisNames.map((row) => ({

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isCalculation } from './coordination/domains.js';
 import { examIssueKinds } from './exams/vocabulary.js';
 import { issueKinds } from './faculty/vocabulary.js';
+import { settledReasons } from './students/vocabulary.js';
 
 // The answers of the status endpoint (status-endpoint.ts), declared once:
 // the endpoint builds them (status-view.ts) and the
@@ -98,6 +99,18 @@ const attentionView = z.object({
     items: z.array(z.object({ course: text, label: text, link: text })),
   }),
   stale: z.array(z.object({ flow: text, lastAt: maybeText, name: text })),
+  // Students whose Moodle account a person has to pick or confirm.
+  students: z.object({
+    count,
+    items: z.array(
+      z.object({
+        index: text,
+        link: text,
+        name: text,
+        reason: z.enum(settledReasons),
+      }),
+    ),
+  }),
   // Names on recent theses that match no staff member or alias.
   theses: z.object({
     count,

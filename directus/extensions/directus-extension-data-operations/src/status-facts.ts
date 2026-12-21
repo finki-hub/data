@@ -124,6 +124,7 @@ export const attentionTotal = (status: StatusView): number =>
   status.attention.unmatched.count +
   status.attention.faculty.count +
   status.attention.exams.count +
+  status.attention.students.count +
   status.attention.lookalikes.count +
   status.attention.gaps.count +
   status.attention.theses.count;

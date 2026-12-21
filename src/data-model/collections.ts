@@ -12,6 +12,7 @@ import { mappingCollections } from './mapping-collections.js';
 import { moodleCollections } from './moodle-collections.js';
 import { operationsCollections } from './operations-collections.js';
 import { referenceCollections } from './reference-collections.js';
+import { studentCollections } from './student-collections.js';
 import { teachingCollections } from './teaching-collections.js';
 import { thesisCollections } from './thesis-collections.js';
 
@@ -19,7 +20,8 @@ import { thesisCollections } from './thesis-collections.js';
 // content and reference lists the workbook import fills first, the bot
 // content, then the collections that link them, the Moodle collections
 // with their pattern mappings, the operations bookkeeping, the timetable
-// teaching data, the exam schedules, the theses and the faculty structure.
+// teaching data, the exam schedules, the theses, the faculty structure and
+// the students' Moodle accounts.
 export const dataModelCollections: readonly ModelCollection[] = [
   ...contentCollections,
   ...referenceCollections,
@@ -33,6 +35,7 @@ export const dataModelCollections: readonly ModelCollection[] = [
   ...examCollections,
   ...thesisCollections,
   ...facultyCollections,
+  ...studentCollections,
 ];
 
 export const dataModelCollectionKeys: readonly ModelCollectionKey[] =

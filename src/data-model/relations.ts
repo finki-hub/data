@@ -11,6 +11,7 @@ import { examKeys } from './exam-collections.js';
 import { facultyKeys } from './faculty-collections.js';
 import { degreeProgramKeys } from './generation-collections.js';
 import { mappingKeys } from './mapping-collections.js';
+import { studentKeys } from './student-collections.js';
 import { teachingKeys } from './teaching-collections.js';
 import { thesisKeys } from './thesis-collections.js';
 
@@ -250,4 +251,5 @@ export const compositeKeys: readonly CompositeKey[] = [
   ...thesisKeys,
   ...facultyKeys,
   ...degreeProgramKeys,
+  ...studentKeys,
 ];

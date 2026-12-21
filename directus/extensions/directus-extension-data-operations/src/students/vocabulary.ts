@@ -1,0 +1,55 @@
+// The vocabularies of the student links, declared once: the data model
+// (src/data-model/student-collections.ts), the matcher and Needs attention
+// read them from here. Pure: it imports nothing.
+
+// How a student's account was found: set by hand, the only account with
+// the name, the account of the name whose years fit, the one whose courses
+// fit the programme of the index number when the years fit several, or
+// the one account with a similar name whose years fit.
+export const linkMethods = [
+  'manual',
+  'name',
+  'name_and_year',
+  'name_and_courses',
+  'similar_name',
+] as const;
+
+export type LinkMethod = (typeof linkMethods)[number];
+
+// Why a student has no account yet. Needs attention lists the reasons a
+// person can settle (`settledReasons`), not `no_account` or `manual_none`.
+export const attentionReasons = [
+  // Several accounts carry the student's name and no year hint tells them
+  // apart.
+  'ambiguous',
+  // An account carries the name, but its years point to someone else.
+  'years_disagree',
+  // Only accounts with a similar name, none of them clearly the student's.
+  'similar_only',
+  // A manual link names an account number no Moodle user carries.
+  'manual_missing',
+  // A manual link names the account of another student's manual link.
+  'manual_conflict',
+  // No account carries the name or one like it.
+  'no_account',
+] as const;
+
+export type AttentionReason = (typeof attentionReasons)[number];
+
+export const settledReasons = [
+  'ambiguous',
+  'years_disagree',
+  'similar_only',
+  'manual_missing',
+  'manual_conflict',
+] as const satisfies readonly AttentionReason[];
+
+// Every state of a student's row: linked, marked by hand as having no
+// account, or waiting for a person.
+export const studentMatchStates = [
+  ...linkMethods,
+  'manual_none',
+  ...attentionReasons,
+] as const;
+
+export type StudentMatchState = (typeof studentMatchStates)[number];
