@@ -198,6 +198,8 @@ test("the Moodle users, the students' links and the operations stay private", as
     'moodle_users',
     'student_moodle_links',
     'student_moodle_overrides',
+    'master_thesis_students',
+    'master_thesis_student_overrides',
     'data_operations',
   ]) {
     const { status } = await anonymous(`/items/${collection}?limit=1`);

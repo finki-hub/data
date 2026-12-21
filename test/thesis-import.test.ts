@@ -29,6 +29,12 @@ import {
   unmatchedNamesSql,
 } from '../directus/extensions/directus-extension-data-operations/src/theses/sql.js';
 import {
+  clearThesisStudentsSql,
+  thesisStudentOverridesSql,
+  thesisStudentRecordsSql,
+  thesisStudentThesesSql,
+} from '../directus/extensions/directus-extension-data-operations/src/theses/student-rebuild.js';
+import {
   bachelorTable,
   masterTable,
 } from '../directus/extensions/directus-extension-data-operations/src/theses/vocabulary.js';
@@ -180,6 +186,12 @@ describe('the thesis import', () => {
       insertCommitteeSql(bachelorTable),
       clearCommitteeSql(masterTable),
       insertCommitteeSql(masterTable),
+      thesisLockSql,
+      openGuardSql('master_thesis_students'),
+      thesisStudentThesesSql,
+      thesisStudentRecordsSql,
+      thesisStudentOverridesSql,
+      clearThesisStudentsSql,
       unmatchedNamesSql,
     ]);
     expect(thesisRows(transactions[0]?.[5])).toEqual([

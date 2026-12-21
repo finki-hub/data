@@ -2,6 +2,7 @@ import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
 import { studentMatchStates } from '../../directus/extensions/directus-extension-data-operations/src/students/vocabulary.js';
+import { thesisStudentStates } from '../../directus/extensions/directus-extension-data-operations/src/theses/student-vocabulary.js';
 import { studentTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
@@ -27,6 +28,17 @@ const stateChoices = labelledChoices(studentMatchStates, {
   similar_name: 'Similar name and year',
   similar_only: 'Similar names only',
   years_disagree: 'Years disagree',
+});
+
+const thesisStateChoices = labelledChoices(thesisStudentStates, {
+  ambiguous: 'Several students',
+  index: 'Index number',
+  manual: 'Set by hand',
+  manual_none: 'No student (by hand)',
+  name: 'Name only',
+  name_and_year: 'Name and year',
+  no_student: 'No student',
+  similar_name: 'Similar name and year',
 });
 
 export const studentCollections: readonly ModelCollection[] = [
@@ -112,6 +124,79 @@ export const studentCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 50,
   },
+  // The student of each master's thesis: the one its index number names,
+  // or, for the older theses FINKI's sheet gives only by name, the student
+  // of the name whose index year fits the defence. Rebuilt with the theses.
+  {
+    collection: 'master_thesis_students',
+    displayTemplate: '{{thesis.student_name}}: {{match}}',
+    fields: [
+      // No alias on the thesis: master_theses is public, the link private.
+      m2o('thesis', 'master_theses', {
+        ...rebuilt,
+        label: 'Thesis',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: '{{student_name}} - {{title}}',
+      }),
+      m2o('student', 'students', {
+        ...rebuilt,
+        alias: {
+          field: 'master_theses',
+          fields: ['thesis', 'match'],
+          label: "Master's theses",
+          readOnly: true,
+          template: '{{thesis.title}}',
+        },
+        label: 'Student',
+        note: 'Empty while the thesis waits for a person, or no student record carries the name.',
+        template: studentTemplate,
+      }),
+      enumField('match', thesisStateChoices, {
+        ...rebuilt,
+        label: 'Match',
+        note: "How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence (Name only: the one student of the name, whose year does not fit, often their bachelor's index number).",
+        nullable: false,
+      }),
+      scalar('candidates', 'text', {
+        ...rebuilt,
+        label: 'Candidates',
+        note: 'The students that could be the one, with their index number and group. Add a manual thesis student to settle it.',
+      }),
+    ],
+    hidden: false,
+    icon: 'school',
+    label: {
+      plural: 'Thesis students',
+      singular: 'Thesis student',
+    },
+    singleton: false,
+    sort: 51,
+  },
+  {
+    collection: 'master_thesis_student_overrides',
+    displayTemplate: '{{student_name}}',
+    fields: [
+      scalar('student_name', 'string', {
+        label: 'Student name',
+        note: "As the master's thesis gives it; every thesis of the name, in any word order.",
+        nullable: false,
+      }),
+      m2o('student', 'students', {
+        label: 'Student',
+        note: 'Empty: no student record is theirs.',
+        template: studentTemplate,
+      }),
+    ],
+    hidden: false,
+    icon: 'person_add',
+    label: {
+      plural: 'Manual thesis students',
+      singular: 'Manual thesis student',
+    },
+    singleton: false,
+    sort: 52,
+  },
 ];
 
 // One row per student in each, applied by the schema-constraints
@@ -134,5 +219,23 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'unique',
     name: 'student_moodle_overrides_student_unique',
+  },
+  {
+    collection: 'master_thesis_students',
+    columns: ['thesis'],
+    kind: 'unique',
+    name: 'master_thesis_students_thesis_unique',
+  },
+  {
+    collection: 'master_thesis_students',
+    columns: ['student'],
+    kind: 'index',
+    name: 'master_thesis_students_student_index',
+  },
+  {
+    collection: 'master_thesis_student_overrides',
+    columns: ['student_name'],
+    kind: 'unique',
+    name: 'master_thesis_student_overrides_name_unique',
   },
 ];

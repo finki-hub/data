@@ -151,6 +151,11 @@ const remainingNotes = [
   "student_moodle_links.score: How well the account's years fit the index number: up to 5 when the year it was made and the year its course history starts both match.",
   "student_moodle_links.candidates: The accounts that could be the student's, best first. Add a manual link to settle it.",
   'student_moodle_overrides.moodle_id: The number at the end of the profile link on courses.finki.ukim.mk (profile.php?id=…). Empty: the student has no account.',
+  'master_thesis_students.student: Empty while the thesis waits for a person, or no student record carries the name.',
+  "master_thesis_students.match: How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence (Name only: the one student of the name, whose year does not fit, often their bachelor's index number).",
+  'master_thesis_students.candidates: The students that could be the one, with their index number and group. Add a manual thesis student to settle it.',
+  "master_thesis_student_overrides.student_name: As the master's thesis gives it; every thesis of the name, in any word order.",
+  'master_thesis_student_overrides.student: Empty: no student record is theirs.',
 ];
 
 // Every Studio name, note and template of the model and the presentation,

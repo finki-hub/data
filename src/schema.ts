@@ -163,6 +163,8 @@ export type ModelCollectionKey =
   | 'institutes'
   | 'master_theses'
   | 'master_thesis_staff'
+  | 'master_thesis_student_overrides'
+  | 'master_thesis_students'
   | 'moodle_counted_lines'
   | 'moodle_course_entries'
   | 'moodle_course_mappings'

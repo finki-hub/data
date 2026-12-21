@@ -189,6 +189,15 @@ LIMIT ?`;
 // students first (the six-digit numbers start with the enrollment year, and
 // come before the older and external numberings). Bindings: the reasons as
 // JSON, the list limit.
+// The master's theses several students could be the student of, newest
+// defence first. Binding: the list limit.
+const thesisStudentsSql = `SELECT l.id, t.student_name, t.year, COUNT(*) OVER () AS total
+FROM master_thesis_students l
+JOIN master_theses t ON t.id = l.thesis
+WHERE l.match = 'ambiguous'
+ORDER BY t.year DESC NULLS LAST, t.student_name, l.id
+LIMIT ?`;
+
 const studentLinksSql = `SELECT l.id, l.match, s.index_number, s.name, COUNT(*) OVER () AS total
 FROM student_moodle_links l
 JOIN students s ON s.id = l.student
@@ -264,6 +273,13 @@ const examIssueRow = z.object({
   total,
 });
 
+const thesisStudentRow = z.object({
+  id,
+  student_name: z.string().nullable(),
+  total,
+  year: z.number().int().nullable(),
+});
+
 const studentLinkRow = z.object({
   id,
   index_number: z.string(),
@@ -311,6 +327,9 @@ export const readAttention = async (
   ).rows;
   const studentLinks = resultRows(studentLinkRow).parse(
     await sql.raw(studentLinksSql, [JSON.stringify(settledReasons), limit]),
+  ).rows;
+  const thesisStudents = resultRows(thesisStudentRow).parse(
+    await sql.raw(thesisStudentsSql, [limit]),
   ).rows;
   const imports = resultRows(staleRow).parse(
     await sql.raw(staleSql, [
@@ -374,6 +393,14 @@ export const readAttention = async (
         link: itemPage(row.collection, row.id),
         name: row.name,
         theses: row.theses,
+      })),
+    },
+    thesisStudents: {
+      count: thesisStudents[0]?.total ?? 0,
+      items: thesisStudents.map((row) => ({
+        link: itemPage('master_thesis_students', row.id),
+        name: row.student_name ?? '',
+        year: row.year,
       })),
     },
     unmatched: {

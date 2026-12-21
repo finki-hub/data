@@ -55,6 +55,9 @@ const studentReasonLabels = {
   years_disagree: 'Years disagree',
 };
 const manualLinksPage = collectionPage('student_moodle_overrides');
+const manualThesisStudentsPage = collectionPage(
+  'master_thesis_student_overrides',
+);
 const kindLabels = {
   exam: 'Exam',
   exam_room: 'Exam room',
@@ -254,6 +257,39 @@ const kindLabels = {
         class="note"
       >
         {{ moreText(attention.exams) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.thesisStudents.count > 0"
+      class="group"
+      data-check="thesis-students"
+    >
+      <h4>
+        Master's theses to give a student ({{ attention.thesisStudents.count }})
+      </h4>
+      <p class="note">
+        Older master's theses FINKI's sheet gives only by name, where several
+        students of the name could be the one. Each row lists the candidates
+        with their index number and group. Add the student (or none) in
+        <router-link :to="manualThesisStudentsPage"
+          >Manual thesis students</router-link
+        >.
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.thesisStudents.items"
+          :key="item.link"
+        >
+          <span class="kind">{{ item.year ?? 'No date' }}</span>
+          <router-link :to="item.link">{{ item.name }}</router-link>
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.thesisStudents)"
+        class="note"
+      >
+        {{ moreText(attention.thesisStudents) }}
       </p>
     </div>
 

@@ -194,7 +194,7 @@ const keyOf = (words: readonly string[]): string =>
 // The key two spellings of one name share: its words in any order.
 export const nameKey = (name: string): string => keyOf(nameWords(name));
 
-const looseWord = (word: string): string =>
+export const looseWord = (word: string): string =>
   letters(word)
     .map((letter) => looseLetters[letter] ?? letter)
     .join('');

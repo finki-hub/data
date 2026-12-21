@@ -116,6 +116,13 @@ const attentionView = z.object({
     count,
     items: z.array(z.object({ link: text, name: text, theses: count })),
   }),
+  // Master's theses several students could be the student of.
+  thesisStudents: z.object({
+    count,
+    items: z.array(
+      z.object({ link: text, name: text, year: z.number().int().nullable() }),
+    ),
+  }),
   unmatched: z.object({
     count,
     items: z.array(

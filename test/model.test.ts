@@ -130,6 +130,7 @@ describe('studio metadata', () => {
       'academic_calendar',
       'faculty_import_issues',
       'student_moodle_links',
+      'master_thesis_students',
     ]);
 
     // The history lines are the one source among them: Studio edits their
