@@ -617,18 +617,20 @@ A student who enrolled after the thesis is never its student.
   words but for spelling, a word more or less (a married name) or one typo
   has a fitting year, or is the only such student who enrolled before the
   thesis.
-- **Several students**: more than one fits. Needs attention lists the
-  master's theses, with the candidates on the row; **Manual thesis
-  students** (`master_thesis_student_overrides`) settles every master's
-  thesis of a name: a student, or none.
+- **Several students**: more than one fits. Needs attention lists these
+  theses, master's first, with the candidates on the row; **Manual master
+  thesis students** (`master_thesis_student_overrides`) and **Manual
+  bachelor thesis students** (`bachelor_thesis_student_overrides`) settle
+  every thesis of a name: a student, or none.
 - **No student**: no student record carries the name, or every one of the
   name enrolled after the thesis (mostly master's defences of 2012 to
   2016, before the student list's groups).
 
 The thesis import rebuilds the rows with the theses, and an edit of a
-student or a manual thesis student rebuilds them again. The three
+student or a manual thesis student rebuilds them again. The four
 collections are private; the theses themselves stay as their sources give
-them.
+them. Search shows each result's theses under its index number, and its CSV
+export has them in a Theses column, for users who may read them.
 
 ## The Data operations dashboard
 

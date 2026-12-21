@@ -212,7 +212,7 @@ export const studentCollections: readonly ModelCollection[] = [
       scalar('candidates', 'text', {
         ...rebuilt,
         label: 'Candidates',
-        note: 'The students that could be the one, with their index number and group.',
+        note: 'The students that could be the one, with their index number and group. Add a manual bachelor thesis student to settle it.',
       }),
     ],
     hidden: false,
@@ -242,11 +242,37 @@ export const studentCollections: readonly ModelCollection[] = [
     hidden: false,
     icon: 'person_add',
     label: {
-      plural: 'Manual thesis students',
-      singular: 'Manual thesis student',
+      plural: 'Manual master thesis students',
+      singular: 'Manual master thesis student',
     },
     singleton: false,
     sort: 52,
+  },
+  // The student of every bachelor's thesis of a name, set by hand: the
+  // bachelor's and master's index numbers of a person are two records.
+  {
+    collection: 'bachelor_thesis_student_overrides',
+    displayTemplate: '{{student_name}}',
+    fields: [
+      scalar('student_name', 'string', {
+        label: 'Student name',
+        note: "As the bachelor's thesis gives it; every thesis of the name, in any word order.",
+        nullable: false,
+      }),
+      m2o('student', 'students', {
+        label: 'Student',
+        note: 'Empty: no student record is theirs.',
+        template: studentTemplate,
+      }),
+    ],
+    hidden: false,
+    icon: 'person_add',
+    label: {
+      plural: 'Manual bachelor thesis students',
+      singular: 'Manual bachelor thesis student',
+    },
+    singleton: false,
+    sort: 54,
   },
 ];
 
@@ -294,6 +320,12 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'index',
     name: 'bachelor_thesis_students_student_index',
+  },
+  {
+    collection: 'bachelor_thesis_student_overrides',
+    columns: ['student_name'],
+    kind: 'unique',
+    name: 'bachelor_thesis_student_overrides_name_unique',
   },
   {
     collection: 'master_thesis_student_overrides',

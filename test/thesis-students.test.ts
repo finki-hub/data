@@ -257,6 +257,7 @@ describe("the student of a master's thesis", () => {
     expect(thesisStudentInputs).toEqual([
       'students',
       'master_thesis_student_overrides',
+      'bachelor_thesis_student_overrides',
     ]);
   });
 });

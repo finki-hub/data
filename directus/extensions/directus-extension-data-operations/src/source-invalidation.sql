@@ -13,15 +13,16 @@
 -- degree_programs, degree_program_courses, degree_program_slots,
 -- course_accreditation_staff, doctoral_dissertations,
 -- student_moodle_overrides, master_thesis_student_overrides,
--- moodle_history_memberships, course_enrollments, moodle_counted_lines,
--- timetables, timetable_lessons, course_teaching, timetable_slots,
--- timetable_slot_staff, timetable_slot_courses, bachelor_theses,
--- bachelor_thesis_staff, master_theses, master_thesis_staff,
--- master_thesis_students, bachelor_thesis_students, institutes,
--- faculty_body_members, institute_members, faculty_centers,
--- faculty_import_issues, partners, academic_calendar, exams, exam_courses,
--- exam_rooms, exam_import_issues, student_moodle_links, moodle_import_rows,
--- data_operations, data_operation_matches, directus_*) carry no trigger.
+-- bachelor_thesis_student_overrides, moodle_history_memberships,
+-- course_enrollments, moodle_counted_lines, timetables, timetable_lessons,
+-- course_teaching, timetable_slots, timetable_slot_staff,
+-- timetable_slot_courses, bachelor_theses, bachelor_thesis_staff,
+-- master_theses, master_thesis_staff, master_thesis_students,
+-- bachelor_thesis_students, institutes, faculty_body_members,
+-- institute_members, faculty_centers, faculty_import_issues, partners,
+-- academic_calendar, exams, exam_courses, exam_rooms, exam_import_issues,
+-- student_moodle_links, moodle_import_rows, data_operations,
+-- data_operation_matches, directus_*) carry no trigger.
 --
 -- Invalidation is per table and marks whole domains: an UPDATE that moves
 -- a mapping to another course or year, and any DELETE, marks the domain,

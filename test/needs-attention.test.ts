@@ -129,8 +129,20 @@ describe('Needs attention', () => {
         },
       ],
       thesisStudents: [
-        { id: 12, student_name: 'Ана Анова', total: '2', year: 2_014 },
-        { id: 13, student_name: 'Марко Марков', total: '2', year: null },
+        {
+          id: 12,
+          kind: 'master',
+          student_name: 'Ана Анова',
+          total: '2',
+          year: 2_014,
+        },
+        {
+          id: 13,
+          kind: 'bachelor',
+          student_name: 'Марко Марков',
+          total: '2',
+          year: null,
+        },
       ],
       theses: [
         {
@@ -224,12 +236,14 @@ describe('Needs attention', () => {
         count: 2,
         items: [
           {
+            kind: 'master',
             link: '/content/master_thesis_students/12',
             name: 'Ана Анова',
             year: 2_014,
           },
           {
-            link: '/content/master_thesis_students/13',
+            kind: 'bachelor',
+            link: '/content/bachelor_thesis_students/13',
             name: 'Марко Марков',
             year: null,
           },

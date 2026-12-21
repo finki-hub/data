@@ -189,13 +189,21 @@ LIMIT ?`;
 // students first (the six-digit numbers start with the enrollment year, and
 // come before the older and external numberings). Bindings: the reasons as
 // JSON, the list limit.
-// The master's theses several students could be the student of, newest
-// defence first. Binding: the list limit.
-const thesisStudentsSql = `SELECT l.id, t.student_name, t.year, COUNT(*) OVER () AS total
-FROM master_thesis_students l
-JOIN master_theses t ON t.id = l.thesis
-WHERE l.match = 'ambiguous'
-ORDER BY t.year DESC NULLS LAST, t.student_name, l.id
+// The theses several students could be the student of, master's first,
+// newest first. Binding: the list limit.
+const thesisStudentsSql = `SELECT id, kind, student_name, year, COUNT(*) OVER () AS total
+FROM (
+  SELECT l.id, 'master' AS kind, t.student_name, t.year
+  FROM master_thesis_students l
+  JOIN master_theses t ON t.id = l.thesis
+  WHERE l.match = 'ambiguous'
+  UNION ALL
+  SELECT l.id, 'bachelor', t.student_name, t.year
+  FROM bachelor_thesis_students l
+  JOIN bachelor_theses t ON t.id = l.thesis
+  WHERE l.match = 'ambiguous'
+) a
+ORDER BY kind = 'master' DESC, year DESC NULLS LAST, student_name, id
 LIMIT ?`;
 
 const studentLinksSql = `SELECT l.id, l.match, s.index_number, s.name, COUNT(*) OVER () AS total
@@ -275,6 +283,7 @@ const examIssueRow = z.object({
 
 const thesisStudentRow = z.object({
   id,
+  kind: z.enum(['bachelor', 'master']),
   student_name: z.string().nullable(),
   total,
   year: z.number().int().nullable(),
@@ -398,7 +407,8 @@ export const readAttention = async (
     thesisStudents: {
       count: thesisStudents[0]?.total ?? 0,
       items: thesisStudents.map((row) => ({
-        link: itemPage('master_thesis_students', row.id),
+        kind: row.kind,
+        link: itemPage(`${row.kind}_thesis_students`, row.id),
         name: row.student_name ?? '',
         year: row.year,
       })),

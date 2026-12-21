@@ -22,9 +22,9 @@ import {
 type Table = {
   readonly kind: ThesisKind;
   readonly links: string;
-  // The manual thesis students apply to master's theses only: a student's
-  // bachelor's and master's index numbers are two records.
-  readonly manual: boolean;
+  // The manual thesis students of the kind: a student's bachelor's and
+  // master's index numbers are two records.
+  readonly overrides: string;
   readonly theses: string;
 };
 
@@ -32,13 +32,13 @@ export const thesisStudentTables: readonly Table[] = [
   {
     kind: masterThesisKind,
     links: 'master_thesis_students',
-    manual: true,
+    overrides: 'master_thesis_student_overrides',
     theses: 'master_theses',
   },
   {
     kind: bachelorThesisKind,
     links: 'bachelor_thesis_students',
-    manual: false,
+    overrides: 'bachelor_thesis_student_overrides',
     theses: 'bachelor_theses',
   },
 ];
@@ -66,8 +66,9 @@ JOIN "academic_years" y ON y."id" = cl."academic_year"
 WHERE co."degree_cycle" = 'second' AND y."label" ~ '^[0-9]{4}'
 GROUP BY sl."student"`;
 
-export const thesisStudentOverridesSql = `SELECT "student_name" AS "name", "student"
-FROM "master_thesis_student_overrides"`;
+export const thesisStudentOverridesSql = ({ overrides }: Table): string =>
+  `SELECT "student_name" AS "name", "student"
+FROM "${overrides}"`;
 
 export const clearThesisStudentsSql = ({ links }: Table): string =>
   `DELETE FROM "${links}"`;
@@ -159,17 +160,19 @@ export const rebuildThesisStudents = async (
   await run(client, thesisLockSql);
   await openGuard(client, 'master_thesis_students');
   const students = await readStudents(client);
-  const overrides = overrideRows.parse(
-    await rowsOf(client, thesisStudentOverridesSql),
-  );
   let theses = 0;
   let found = 0;
   for (const table of thesisStudentTables) {
-    const links = matchThesisStudents(
-      thesisRows.parse(await rowsOf(client, thesisStudentThesesSql(table))),
-      students,
-      { kind: table.kind, overrides: table.manual ? overrides : [] },
+    const rows = thesisRows.parse(
+      await rowsOf(client, thesisStudentThesesSql(table)),
     );
+    const overrides = overrideRows.parse(
+      await rowsOf(client, thesisStudentOverridesSql(table)),
+    );
+    const links = matchThesisStudents(rows, students, {
+      kind: table.kind,
+      overrides,
+    });
     await run(client, clearThesisStudentsSql(table));
     if (links.length > 0)
       await run(client, insertThesisStudentsSql(table), [json(links)]);

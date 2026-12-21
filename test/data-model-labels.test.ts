@@ -633,9 +633,12 @@ const englishLabels: readonly string[] = [
   'bachelor_thesis_students.student: Student',
   'bachelor_thesis_students.match: Match',
   'bachelor_thesis_students.candidates: Candidates',
-  'master_thesis_student_overrides: Manual thesis students / Manual thesis student',
+  'master_thesis_student_overrides: Manual master thesis students / Manual master thesis student',
   'master_thesis_student_overrides.student_name: Student name',
   'master_thesis_student_overrides.student: Student',
+  'bachelor_thesis_student_overrides: Manual bachelor thesis students / Manual bachelor thesis student',
+  'bachelor_thesis_student_overrides.student_name: Student name',
+  'bachelor_thesis_student_overrides.student: Student',
 ];
 
 // The label of every scraper field, as `<field>: <label>` in declaration

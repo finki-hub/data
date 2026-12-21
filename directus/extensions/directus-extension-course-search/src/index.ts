@@ -28,9 +28,23 @@ const personSchema = z.object({
   Courses: z.string().nullish(),
   'Courses Count': z.number().nullish(),
   matched: z.array(z.string()).default([]),
-  // The students linked to the account: index number and group.
+  // The students linked to the account: index number, group and theses.
   students: z
-    .array(z.object({ group: z.string(), index: z.string() }))
+    .array(
+      z.object({
+        group: z.string(),
+        index: z.string(),
+        theses: z
+          .array(
+            z.object({
+              kind: z.enum(['bachelor', 'master']),
+              title: z.string(),
+              year: z.number().nullable(),
+            }),
+          )
+          .default([]),
+      }),
+    )
     .default([]),
 });
 const resultsSchema = z.object({

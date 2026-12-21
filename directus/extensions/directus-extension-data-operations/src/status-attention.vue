@@ -58,6 +58,10 @@ const manualLinksPage = collectionPage('student_moodle_overrides');
 const manualThesisStudentsPage = collectionPage(
   'master_thesis_student_overrides',
 );
+const manualBachelorThesisStudentsPage = collectionPage(
+  'bachelor_thesis_student_overrides',
+);
+const thesisKindLabels = { bachelor: "Bachelor's", master: "Master's" };
 const kindLabels = {
   exam: 'Exam',
   exam_room: 'Exam room',
@@ -265,15 +269,17 @@ const kindLabels = {
       class="group"
       data-check="thesis-students"
     >
-      <h4>
-        Master's theses to give a student ({{ attention.thesisStudents.count }})
-      </h4>
+      <h4>Theses to give a student ({{ attention.thesisStudents.count }})</h4>
       <p class="note">
-        Older master's theses FINKI's sheet gives only by name, where several
-        students of the name could be the one. Each row lists the candidates
-        with their index number and group. Add the student (or none) in
+        Theses known only by name, where several students of the name could be
+        the one. Each row lists the candidates with their index number and
+        group. Add the student (or none) in
         <router-link :to="manualThesisStudentsPage"
-          >Manual thesis students</router-link
+          >Manual master thesis students</router-link
+        >
+        or
+        <router-link :to="manualBachelorThesisStudentsPage"
+          >Manual bachelor thesis students</router-link
         >.
       </p>
       <ul>
@@ -281,7 +287,10 @@ const kindLabels = {
           v-for="item in attention.thesisStudents.items"
           :key="item.link"
         >
-          <span class="kind">{{ item.year ?? 'No date' }}</span>
+          <span class="kind"
+            >{{ thesisKindLabels[item.kind] }},
+            {{ item.year ?? 'no date' }}</span
+          >
           <router-link :to="item.link">{{ item.name }}</router-link>
         </li>
       </ul>

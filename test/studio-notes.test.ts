@@ -156,9 +156,11 @@ const remainingNotes = [
   'master_thesis_students.candidates: The students that could be the one, with their index number and group. Add a manual thesis student to settle it.',
   'bachelor_thesis_students.student: Empty while several students fit, or no student record carries the name.',
   "bachelor_thesis_students.match: How the student was found: the thesis's index number, or the name with the index number's year 2 to 10 years before the submission; a student with another bachelor's thesis of their own is not its student.",
-  'bachelor_thesis_students.candidates: The students that could be the one, with their index number and group.',
+  'bachelor_thesis_students.candidates: The students that could be the one, with their index number and group. Add a manual bachelor thesis student to settle it.',
   "master_thesis_student_overrides.student_name: As the master's thesis gives it; every thesis of the name, in any word order.",
   'master_thesis_student_overrides.student: Empty: no student record is theirs.',
+  "bachelor_thesis_student_overrides.student_name: As the bachelor's thesis gives it; every thesis of the name, in any word order.",
+  'bachelor_thesis_student_overrides.student: Empty: no student record is theirs.',
 ];
 
 // Every Studio name, note and template of the model and the presentation,

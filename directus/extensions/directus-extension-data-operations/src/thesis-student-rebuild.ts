@@ -18,6 +18,7 @@ import { rebuildThesisStudents } from './theses/student-rebuild.js';
 export const thesisStudentInputs = [
   'students',
   'master_thesis_student_overrides',
+  'bachelor_thesis_student_overrides',
 ] as const;
 
 export const registerThesisStudentRebuild = (
