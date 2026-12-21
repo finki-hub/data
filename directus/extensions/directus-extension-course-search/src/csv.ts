@@ -1,3 +1,5 @@
+import type { StudentOf } from './students.js';
+
 import { splitHistory } from './history.js';
 
 // The matching users as a CSV file for a spreadsheet: a byte order mark so
@@ -11,11 +13,14 @@ export type ExportRow = {
   readonly Name: string;
   readonly Profile_new?: null | string | undefined;
   readonly Profile_old?: null | string | undefined;
+  readonly students: readonly StudentOf[];
 };
 
 const header = [
   'Name',
   'Mail',
+  'Index number',
+  'Group',
   'Moodle profile (new)',
   'Moodle profile (old)',
   'Courses count',
@@ -38,6 +43,8 @@ export const toCsv = (rows: readonly ExportRow[]): string =>
     ...rows.map((row) => [
       row.Name,
       row.Mail,
+      row.students.map(({ index }) => index).join('\n'),
+      row.students.map(({ group }) => group).join('\n'),
       row.Profile_new,
       row.Profile_old,
       row['Courses Count'],

@@ -28,6 +28,9 @@
       server, Discord bot) not running, or not healthy where it has a check
     - the bachelors or masters API serving a list read over a day ago (the
       FINKI site behind it has been down that long)
+    - student Moodle links the student link rebuild has fallen behind on
+      for two checks in a row (a count only: the links are private), and
+      their catching up
     - a chat-bot conversation whose last message is still the user's after
       15 minutes (an answer that never arrived), each posted once
 
@@ -471,6 +474,43 @@ def check_moodle(state: dict) -> list[str]:
     ]
 
 
+# Students the student link rebuild has not caught up with: one without a
+# row, or one whose manual link its row does not follow. Counts only: the
+# links are private, so the alert names no one.
+STUDENT_LINKS_BEHIND = """
+select (select count(*) from students s
+        where not exists (select 1 from student_moodle_links l
+                          where l.student = s.id))
+     + (select count(*) from student_moodle_overrides o
+        join student_moodle_links l on l.student = o.student
+        where l.match not like 'manual%')
+"""
+
+
+def check_student_links(state: dict) -> list[str]:
+    """Student Moodle links the rebuild has left behind, once they stay
+    behind on two checks in a row (a rebuild runs seconds after an edit),
+    and again when they catch up."""
+    try:
+        behind = int(sql(STUDENT_LINKS_BEHIND) or 0)
+    except subprocess.CalledProcessError:
+        return []  # not installed yet
+    previous = state.get("student_links_behind", 0)
+    state["student_links_behind"] = behind
+    alerted = state.get("student_links_alerted", False)
+    if behind and previous and not alerted:
+        state["student_links_alerted"] = True
+        return [
+            f"⚠️ **Student Moodle links are out of date**: {behind} students "
+            "wait for the student link rebuild. Look for \"Student link "
+            "rebuild failed\" in the Directus log."
+        ]
+    if not behind and alerted:
+        state["student_links_alerted"] = False
+        return ["✅ Student Moodle links are up to date again"]
+    return []
+
+
 def watch() -> None:
     first_run = not STATE.exists()
     state = {} if first_run else json.loads(STATE.read_text())
@@ -497,6 +537,7 @@ def watch() -> None:
         *check_stack(state),
         *check_thesis_apis(state),
         *check_unanswered(state),
+        *check_student_links(state),
     ]
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state))

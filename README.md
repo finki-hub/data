@@ -121,7 +121,12 @@ leaves out staff and outside mail addresses (an account without a visible
 address stays: most are students who hide it), and **Active in** a year
 keeps the users with a Moodle course counted for that academic year. By
 course, **Has these courses in that year** asks the same of every required
-course. The main collections:
+course. The name field also takes an index number or its start (`2210`
+finds every index number starting with it), and **Group** keeps the
+accounts of the students of one group (the enrollment year, or Стари and
+Екстерни), both through Student Moodle links (below). Each result names the
+index number and group of the students linked to it, and the CSV export
+carries them. The main collections:
 
 - **Courses** (`courses`): name, English name (the official one from FINKI's
   English subject pages, published as `name-en`), abbreviation, tags,
@@ -552,6 +557,11 @@ The rows are rebuilt after every write to a student or a manual link, after
 the counts of a new Moodle snapshot complete (Data / Process pending), and
 when Directus starts; only the rows that changed are written (**Changed**).
 The database refuses every other write. Both collections are private.
+When the rebuild falls behind (a student without a row, or a manual link
+its row does not follow) on two alert checks in a row, `deploy/alerts.py`
+posts how many students wait, without naming them, and posts again when the
+rows catch up. The Search bookmark finds a student's account by index
+number and shows the index numbers of its results.
 
 ## The Data operations dashboard
 

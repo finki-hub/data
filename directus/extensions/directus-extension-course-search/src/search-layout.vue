@@ -10,6 +10,10 @@ import SearchResults from './search-results.vue';
 defineOptions({ inheritAttrs: false });
 const { controller } = defineProps<{ controller: SearchController }>();
 
+function changeGroup(event: Event) {
+  controller.setGroup((event.target as HTMLSelectElement).value);
+}
+
 function changeInYear(event: Event) {
   controller.setInYear((event.target as HTMLInputElement).checked);
 }
@@ -50,12 +54,12 @@ function changeYear(event: Event) {
         class="name-search"
         aria-labelledby="name-label"
       >
-        <h3 id="name-label">Name</h3>
+        <h3 id="name-label">Name or index number</h3>
         <v-input
           :model-value="controller.name"
           :nullable="false"
           :maxlength="nameLength"
-          placeholder="First name, last name or both, in Cyrillic or Latin, or a mail address"
+          placeholder="First name, last name or both, in Cyrillic or Latin, a mail address or an index number"
           aria-labelledby="name-label"
           @update:model-value="controller.setName"
           ><template #append><v-icon name="search" /></template
@@ -101,6 +105,22 @@ function changeYear(event: Event) {
           />Students</label
         >
         <label
+          >Group
+          <select
+            :value="controller.group"
+            @change="changeGroup"
+          >
+            <option value="">any group</option>
+            <option
+              v-for="group in controller.groups"
+              :key="group"
+              :value="group"
+            >
+              {{ group }}
+            </option>
+          </select></label
+        >
+        <label
           >Active in
           <select
             :value="controller.year"
@@ -125,9 +145,11 @@ function changeYear(event: Event) {
         >
         <p>
           Students leaves out staff and outside mail addresses; an account
-          without a visible address stays. Active in a year means a Moodle
-          course counted for that academic year; by course, Has these courses in
-          that year asks the same of every course in Has all these courses.
+          without a visible address stays. Group keeps the accounts linked to a
+          student of that group: the year of enrollment, which the index
+          number's first two digits tell. Active in a year means a Moodle course
+          counted for that academic year; by course, Has these courses in that
+          year asks the same of every course in Has all these courses.
         </p>
       </fieldset>
 
@@ -159,6 +181,19 @@ function changeYear(event: Event) {
           class="retry"
           type="button"
           @click="controller.loadCourses"
+        >
+          Retry
+        </button></v-notice
+      >
+      <v-notice
+        v-if="controller.groupsError"
+        key="v-notice-groups"
+        type="warning"
+        >{{ controller.groupsError }}
+        <button
+          class="retry"
+          type="button"
+          @click="controller.loadGroups"
         >
           Retry
         </button></v-notice
