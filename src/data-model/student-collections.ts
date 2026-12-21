@@ -36,6 +36,7 @@ const thesisStateChoices = labelledChoices(thesisStudentStates, {
   manual: 'Set by hand',
   manual_none: 'No student (by hand)',
   name: 'Name only',
+  name_and_courses: "Name, year and master's courses",
   name_and_year: 'Name and year',
   no_student: 'No student',
   similar_name: 'Similar name and year',
@@ -155,7 +156,7 @@ export const studentCollections: readonly ModelCollection[] = [
       enumField('match', thesisStateChoices, {
         ...rebuilt,
         label: 'Match',
-        note: "How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence (Name only: the one student of the name, whose year does not fit, often their bachelor's index number).",
+        note: "How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence, master's courses in Moodle telling several apart (Name only: the one student of the name who enrolled before the defence, often by their bachelor's index number).",
         nullable: false,
       }),
       scalar('candidates', 'text', {
@@ -167,11 +168,59 @@ export const studentCollections: readonly ModelCollection[] = [
     hidden: false,
     icon: 'school',
     label: {
-      plural: 'Thesis students',
-      singular: 'Thesis student',
+      plural: 'Master thesis students',
+      singular: 'Master thesis student',
     },
     singleton: false,
     sort: 51,
+  },
+  // The student of each bachelor's thesis: the one its index number names,
+  // else the student of the name who enrolled 2 to 10 years before it.
+  {
+    collection: 'bachelor_thesis_students',
+    displayTemplate: '{{thesis.student_name}}: {{match}}',
+    fields: [
+      // No alias on the thesis: bachelor_theses is public, the link private.
+      m2o('thesis', 'bachelor_theses', {
+        ...rebuilt,
+        label: 'Thesis',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: '{{student_name}} - {{title}}',
+      }),
+      m2o('student', 'students', {
+        ...rebuilt,
+        alias: {
+          field: 'bachelor_theses',
+          fields: ['thesis', 'match'],
+          label: "Bachelor's theses",
+          readOnly: true,
+          template: '{{thesis.title}}',
+        },
+        label: 'Student',
+        note: 'Empty while several students fit, or no student record carries the name.',
+        template: studentTemplate,
+      }),
+      enumField('match', thesisStateChoices, {
+        ...rebuilt,
+        label: 'Match',
+        note: "How the student was found: the thesis's index number, or the name with the index number's year 2 to 10 years before the submission.",
+        nullable: false,
+      }),
+      scalar('candidates', 'text', {
+        ...rebuilt,
+        label: 'Candidates',
+        note: 'The students that could be the one, with their index number and group.',
+      }),
+    ],
+    hidden: false,
+    icon: 'school',
+    label: {
+      plural: 'Bachelor thesis students',
+      singular: 'Bachelor thesis student',
+    },
+    singleton: false,
+    sort: 53,
   },
   {
     collection: 'master_thesis_student_overrides',
@@ -231,6 +280,18 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'index',
     name: 'master_thesis_students_student_index',
+  },
+  {
+    collection: 'bachelor_thesis_students',
+    columns: ['thesis'],
+    kind: 'unique',
+    name: 'bachelor_thesis_students_thesis_unique',
+  },
+  {
+    collection: 'bachelor_thesis_students',
+    columns: ['student'],
+    kind: 'index',
+    name: 'bachelor_thesis_students_student_index',
   },
   {
     collection: 'master_thesis_student_overrides',

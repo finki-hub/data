@@ -5,25 +5,70 @@ import type { SqlClient } from '../coordination/sql-port.js';
 import { json, openGuard, run } from '../coordination/sql-run.js';
 import { thesisLockSql } from './sql.js';
 import { thesisStudentMethods } from './student-vocabulary.js';
-import { matchThesisStudents } from './students.js';
+import {
+  bachelorThesisKind,
+  masterThesisKind,
+  matchThesisStudents,
+  type StudentRecord,
+  type ThesisKind,
+} from './students.js';
 
-// The rebuild of master_thesis_students: every master's thesis with its
-// student, rewritten whole, since the thesis import replaces the theses
-// and their ids with them. It runs inside the thesis import and after an
-// edit of a student or a manual thesis student (thesis-student-rebuild.ts).
+// The rebuild of master_thesis_students and bachelor_thesis_students:
+// every thesis with its student, rewritten whole, since the thesis import
+// replaces the theses and their ids with them. It runs inside the thesis
+// import and after an edit of a student or a manual thesis student
+// (thesis-student-rebuild.ts).
 
-export const thesisStudentThesesSql = `SELECT "id", "student_index" AS "index", "student_name" AS "name", "year"
-FROM "master_theses"`;
+type Table = {
+  readonly kind: ThesisKind;
+  readonly links: string;
+  // The manual thesis students apply to master's theses only: a student's
+  // bachelor's and master's index numbers are two records.
+  readonly manual: boolean;
+  readonly theses: string;
+};
+
+export const thesisStudentTables: readonly Table[] = [
+  {
+    kind: masterThesisKind,
+    links: 'master_thesis_students',
+    manual: true,
+    theses: 'master_theses',
+  },
+  {
+    kind: bachelorThesisKind,
+    links: 'bachelor_thesis_students',
+    manual: false,
+    theses: 'bachelor_theses',
+  },
+];
+
+export const thesisStudentThesesSql = ({ theses }: Table): string =>
+  `SELECT "id", "student_index" AS "index", "student_name" AS "name", "year"
+FROM "${theses}"`;
 
 export const thesisStudentRecordsSql = `SELECT "id", "index_number" AS "index", "name", "source_group" AS "group"
 FROM "students"`;
 
+// The academic years (by their first year) each linked student's Moodle
+// account took a second-cycle course in, as the counts counted it.
+export const thesisStudentMasterYearsSql = `SELECT sl."student", array_agg(DISTINCT left(y."label", 4)::integer) AS "years"
+FROM "student_moodle_links" sl
+JOIN "moodle_history_memberships" m ON m."moodle_user" = sl."moodle_user"
+JOIN "moodle_counted_lines" cl ON cl."entry" = m."entry"
+JOIN "courses" co ON co."id" = cl."course"
+JOIN "academic_years" y ON y."id" = cl."academic_year"
+WHERE co."degree_cycle" = 'second' AND y."label" ~ '^[0-9]{4}'
+GROUP BY sl."student"`;
+
 export const thesisStudentOverridesSql = `SELECT "student_name" AS "name", "student"
 FROM "master_thesis_student_overrides"`;
 
-export const clearThesisStudentsSql = 'DELETE FROM "master_thesis_students"';
+export const clearThesisStudentsSql = ({ links }: Table): string =>
+  `DELETE FROM "${links}"`;
 
-export const insertThesisStudentsSql = `INSERT INTO "master_thesis_students" ("thesis", "student", "match", "candidates")
+export const insertThesisStudentsSql = ({ links }: Table): string =>
+  `INSERT INTO "${links}" ("thesis", "student", "match", "candidates")
 SELECT r."thesis", r."student", r."match", r."candidates"
 FROM json_to_recordset(?::json) AS r("thesis" integer, "student" integer, "match" text, "candidates" text)`;
 
@@ -45,6 +90,10 @@ const studentRows = z.array(
   }),
 );
 
+const yearRows = z.array(
+  z.object({ student: z.number().int(), years: z.array(z.number().int()) }),
+);
+
 const overrideRows = z.array(
   z.object({ name: z.string(), student: z.number().int().nullable() }),
 );
@@ -56,24 +105,52 @@ export type ThesisStudentSummary = {
 
 const linked = new Set<string>(thesisStudentMethods);
 
+// The rows a statement reads.
+const rowsOf = async (
+  client: SqlClient,
+  sql: string,
+): Promise<readonly unknown[]> => {
+  const { rows } = await run(client, sql);
+  return rows;
+};
+
+const readStudents = async (client: SqlClient): Promise<StudentRecord[]> => {
+  const records = studentRows.parse(
+    await rowsOf(client, thesisStudentRecordsSql),
+  );
+  const years = new Map(
+    yearRows
+      .parse(await rowsOf(client, thesisStudentMasterYearsSql))
+      .map(({ student, years: taken }) => [student, taken]),
+  );
+  return records.map((record) => ({
+    ...record,
+    masterYears: years.get(record.id) ?? [],
+  }));
+};
+
 export const rebuildThesisStudents = async (
   client: SqlClient,
 ): Promise<ThesisStudentSummary> => {
   await run(client, thesisLockSql);
   await openGuard(client, 'master_thesis_students');
-  const theses = await run(client, thesisStudentThesesSql);
-  const students = await run(client, thesisStudentRecordsSql);
-  const overrides = await run(client, thesisStudentOverridesSql);
-  const links = matchThesisStudents(
-    thesisRows.parse(theses.rows),
-    studentRows.parse(students.rows),
-    overrideRows.parse(overrides.rows),
+  const students = await readStudents(client);
+  const overrides = overrideRows.parse(
+    await rowsOf(client, thesisStudentOverridesSql),
   );
-  await run(client, clearThesisStudentsSql);
-  if (links.length > 0)
-    await run(client, insertThesisStudentsSql, [json(links)]);
-  return {
-    linked: links.filter(({ match }) => linked.has(match)).length,
-    theses: links.length,
-  };
+  let theses = 0;
+  let found = 0;
+  for (const table of thesisStudentTables) {
+    const links = matchThesisStudents(
+      thesisRows.parse(await rowsOf(client, thesisStudentThesesSql(table))),
+      students,
+      { kind: table.kind, overrides: table.manual ? overrides : [] },
+    );
+    await run(client, clearThesisStudentsSql(table));
+    if (links.length > 0)
+      await run(client, insertThesisStudentsSql(table), [json(links)]);
+    theses += links.length;
+    found += links.filter(({ match }) => linked.has(match)).length;
+  }
+  return { linked: found, theses };
 };

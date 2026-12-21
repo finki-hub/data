@@ -131,6 +131,7 @@ export type ModelCollectionKey =
   | 'anto_quotes'
   | 'bachelor_theses'
   | 'bachelor_thesis_staff'
+  | 'bachelor_thesis_students'
   | 'course_accreditation_staff'
   | 'course_aliases'
   | 'course_curricula'

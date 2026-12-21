@@ -1,17 +1,21 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  bachelorThesisKind,
   matchThesisStudents,
   type StudentRecord,
 } from '../directus/extensions/directus-extension-data-operations/src/theses/students.js';
 import { thesisStudentInputs } from '../directus/extensions/directus-extension-data-operations/src/thesis-student-rebuild.js';
 
+// Two students of one name, enrolled the same year.
+const jovana = 'Јована Јовановска';
+
 const students: StudentRecord[] = [
   { group: '2021', id: 1, index: '211001', name: 'Петров Марко' },
   { group: '2016', id: 2, index: '161001', name: 'Ана Анова' },
   { group: '2012', id: 3, index: '121001', name: 'Ана Анова' },
-  { group: '2019', id: 4, index: '191001', name: 'Јована Јовановска' },
-  { group: '2019', id: 5, index: '191002', name: 'Јована Јовановска' },
+  { group: '2019', id: 4, index: '191001', name: jovana },
+  { group: '2019', id: 5, index: '191002', name: jovana },
   { group: 'Стари', id: 6, index: '9994', name: 'Стојан Стојанов' },
   { group: '2020', id: 7, index: '201001', name: 'Ѓорѓи Ѓорѓиевски' },
 ];
@@ -46,10 +50,7 @@ describe("the student of a master's thesis", () => {
 
   test('leaves several fitting students to a person, listing them', () => {
     expect(
-      matchThesisStudents(
-        [thesis(3, 'Јована Јовановска', { year: 2_022 })],
-        students,
-      ),
+      matchThesisStudents([thesis(3, jovana, { year: 2_022 })], students),
     ).toEqual([
       {
         candidates:
@@ -94,18 +95,72 @@ describe("the student of a master's thesis", () => {
     expect(
       matchThesisStudents(
         [
-          thesis(7, 'Јована Јовановска', { year: 2_022 }),
+          thesis(7, jovana, { year: 2_022 }),
           thesis(8, 'Ана Анова', { year: 2_018 }),
         ],
         students,
-        [
-          { name: 'Јовановска Јована', student: 5 },
-          { name: 'Ана Анова', student: null },
-        ],
+        {
+          overrides: [
+            { name: 'Јовановска Јована', student: 5 },
+            { name: 'Ана Анова', student: null },
+          ],
+        },
       ),
     ).toEqual([
       { candidates: null, match: 'manual', student: 5, thesis: 7 },
       { candidates: null, match: 'manual_none', student: null, thesis: 8 },
+    ]);
+  });
+
+  test("takes the one of several who took master's courses before the defence", () => {
+    const taking = students.map((student) =>
+      student.id === 5 ? { ...student, masterYears: [2_020] } : student,
+    );
+
+    expect(
+      matchThesisStudents([thesis(9, jovana, { year: 2_022 })], taking),
+    ).toEqual([
+      {
+        candidates:
+          '191001 Јована Јовановска (2019)\n191002 Јована Јовановска (2019)',
+        match: 'name_and_courses',
+        student: 5,
+        thesis: 9,
+      },
+    ]);
+  });
+
+  test('never takes a student who enrolled after the thesis', () => {
+    // Марко enrolled in 2021: not the student of a 2015 thesis.
+    expect(
+      matchThesisStudents(
+        [thesis(10, 'Марко Петров', { year: 2_015 })],
+        students,
+      ),
+    ).toEqual([
+      {
+        candidates: '211001 Петров Марко (2021)',
+        match: 'no_student',
+        student: null,
+        thesis: 10,
+      },
+    ]);
+  });
+
+  test("gives a bachelor's thesis its student by index, or by a longer year window", () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(11, 'Марко Петров', { index: '211001', year: 2_025 }),
+          thesis(12, 'Ана Анова', { index: '999999', year: 2_017 }),
+        ],
+        students,
+        { kind: bachelorThesisKind },
+      ),
+    ).toEqual([
+      { candidates: null, match: 'index', student: 1, thesis: 11 },
+      // 2016 is a year before: too close for a bachelor's thesis; 2012 fits.
+      { candidates: null, match: 'name_and_year', student: 3, thesis: 12 },
     ]);
   });
 

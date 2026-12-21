@@ -94,8 +94,8 @@ const derivedCollection = (collection: string): boolean =>
 
 describe('target collections', () => {
   test('declares every collection exactly once, the imported content first', () => {
-    expect(dataModelCollectionKeys).toHaveLength(64);
-    expect(new Set(dataModelCollectionKeys).size).toBe(64);
+    expect(dataModelCollectionKeys).toHaveLength(65);
+    expect(new Set(dataModelCollectionKeys).size).toBe(65);
     expect(dataModelCollectionKeys.slice(0, 10)).toEqual([
       'courses',
       'staff',
@@ -332,6 +332,8 @@ describe('domain keys', () => {
       'unique student_moodle_overrides (student)',
       'unique master_thesis_students (thesis)',
       'index master_thesis_students (student)',
+      'unique bachelor_thesis_students (thesis)',
+      'index bachelor_thesis_students (student)',
       'unique master_thesis_student_overrides (student_name)',
     ]);
 
@@ -714,6 +716,7 @@ describe('relations and aliases', () => {
       'students.moodle_link',
       'moodle_users.student_links',
       'students.master_theses',
+      'students.bachelor_theses',
     ]);
     expect(
       aliases.filter(({ derived, readOnly }) => derived !== readOnly),
@@ -746,6 +749,7 @@ describe('relations and aliases', () => {
       'council_memberships',
       'moodle_link',
       'master_theses',
+      'bachelor_theses',
     ]);
     expect(
       aliasesFor('moodle_course_entries').map(({ alias }) => alias.field),
