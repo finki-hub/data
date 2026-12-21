@@ -11,12 +11,13 @@ import { z } from 'zod';
 
 import type { MatchMode } from './criteria.js';
 
+import { useCourseOptions } from './course-options.js';
 import { failureText } from './failure-text.js';
 import { pageSize } from './limits.js';
 import { nameWords } from './name-match.js';
 import { useNameQuery } from './name-query.js';
 import CourseSearch from './search-layout.vue';
-import { useYears } from './year-list.js';
+import { useGroups, useYears } from './year-list.js';
 
 const personSchema = z.object({
   id: z.union([z.string(), z.number()]),
@@ -27,12 +28,15 @@ const personSchema = z.object({
   Courses: z.string().nullish(),
   'Courses Count': z.number().nullish(),
   matched: z.array(z.string()).default([]),
+  // The students linked to the account: index number and group.
+  students: z
+    .array(z.object({ group: z.string(), index: z.string() }))
+    .default([]),
 });
 const resultsSchema = z.object({
   data: z.array(personSchema),
   total: z.number().int().min(0),
 });
-const optionsSchema = z.object({ data: z.array(z.string()) });
 
 export type Person = z.infer<typeof personSchema>;
 
@@ -47,6 +51,10 @@ export type SearchController = {
   readonly page: number;
   readonly sort: 'Name' | 'Courses Count' | '-Courses Count';
   readonly students: boolean;
+  // The group a linked student must be of; empty for any group.
+  readonly group: string;
+  readonly groups: string[];
+  readonly groupsError: string | null;
   // The academic year a user must be active in; empty for any year.
   readonly year: string;
   // By course, the required courses only in that year.
@@ -69,6 +77,7 @@ export type SearchController = {
   readonly reset: () => void;
   readonly loadCourses: () => Promise<void>;
   readonly loadYears: () => Promise<void>;
+  readonly loadGroups: () => Promise<void>;
   readonly search: () => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly setMatch: (match: MatchMode) => void;
@@ -78,6 +87,7 @@ export type SearchController = {
   readonly setPage: (page: number) => void;
   readonly setSort: (sort: SearchController['sort']) => void;
   readonly setStudents: (students: boolean) => void;
+  readonly setGroup: (group: string) => void;
   readonly setYear: (year: string) => void;
   readonly setInYear: (inYear: boolean) => void;
 };
@@ -96,22 +106,22 @@ const layout = defineLayout({
     // A changed name starts again at page 1.
     const { apply: applyName, name, query: nameQuery, set } = useNameQuery();
     const exclude = ref<string[]>([]);
-    const courses = ref<string[]>([]);
     const people = ref<Person[]>([]);
     const page = ref(1);
     const sort = ref<SearchController['sort']>('Name');
     const students = ref(false);
+    const group = ref('');
     const year = ref('');
     const inYear = ref(false);
     const total = ref(0);
     const loading = ref(false);
-    const loadingCourses = ref(false);
     const error = ref<string | null>(null);
-    const coursesError = ref<string | null>(null);
     const supported = computed(() => props.collection === 'moodle_users');
+    const courseList = useCourseOptions(api, supported, match);
+    const { courses, loadCourses } = courseList;
     const yearList = useYears(api, supported);
+    const groupList = useGroups(api, supported);
     let resultsRequest: AbortController | undefined;
-    let optionsRequest: AbortController | undefined;
     const criteria = computed(() => ({
       match: match.value,
       name: nameQuery.value,
@@ -119,32 +129,11 @@ const layout = defineLayout({
       exclude: exclude.value,
       sort: sort.value,
       students: students.value,
+      ...(group.value && { group: group.value }),
       ...(year.value && { inYear: inYear.value, year: year.value }),
       search: props.search,
       filter: props.filter,
     }));
-
-    const loadCourses = async (): Promise<void> => {
-      if (!supported.value) return;
-      optionsRequest?.abort();
-      const request = new AbortController();
-      optionsRequest = request;
-      loadingCourses.value = true;
-      coursesError.value = null;
-      try {
-        const response = await api.get<unknown>(
-          '/finki-hub-course-history/options',
-          { params: { match: match.value }, signal: request.signal },
-        );
-        if (!request.signal.aborted)
-          courses.value = optionsSchema.parse(response.data).data;
-      } catch (error_) {
-        if (request.signal.aborted) return;
-        coursesError.value = failureText('Course list', error_);
-      } finally {
-        if (!request.signal.aborted) loadingCourses.value = false;
-      }
-    };
 
     const search = async (): Promise<void> => {
       if (!supported.value) return;
@@ -179,13 +168,22 @@ const layout = defineLayout({
       include.value = [];
       exclude.value = [];
       students.value = false;
+      group.value = '';
       year.value = '';
       inYear.value = false;
       page.value = 1;
     };
 
+    const loadLists = async (): Promise<void> => {
+      await Promise.all([
+        loadCourses(),
+        yearList.loadYears(),
+        groupList.loadGroups(),
+      ]);
+    };
+
     const refresh = async (): Promise<void> => {
-      await Promise.all([loadCourses(), yearList.loadYears(), search()]);
+      await Promise.all([loadLists(), search()]);
     };
 
     // A change of the criteria starts again at page 1; any change searches.
@@ -197,11 +195,12 @@ const layout = defineLayout({
       { deep: true },
     );
     watch([criteria, page], search, { deep: true, immediate: true });
-    onMounted(() => Promise.all([loadCourses(), yearList.loadYears()]));
+    onMounted(loadLists);
     onBeforeUnmount(() => {
       resultsRequest?.abort();
-      optionsRequest?.abort();
+      courseList.cancelCourses();
       yearList.cancelYears();
+      groupList.cancelGroups();
     });
 
     return {
@@ -217,18 +216,22 @@ const layout = defineLayout({
         page,
         sort,
         students,
+        group,
+        groups: groupList.groups,
+        groupsError: groupList.groupsError,
         year,
         inYear,
         years: yearList.years,
         total,
         loading,
-        loadingCourses,
+        loadingCourses: courseList.loadingCourses,
         error,
-        coursesError,
+        coursesError: courseList.coursesError,
         yearsError: yearList.yearsError,
         supported,
         loadCourses,
         loadYears: yearList.loadYears,
+        loadGroups: groupList.loadGroups,
         search,
         reset,
         refresh,
@@ -261,6 +264,10 @@ const layout = defineLayout({
           applyName();
           students.value = value;
         },
+        setGroup: (value: string) => {
+          applyName();
+          group.value = value;
+        },
         setYear: (value: string) => {
           applyName();
           year.value = value;
@@ -277,6 +284,7 @@ const layout = defineLayout({
               exclude.value.length >
               0 ||
             students.value ||
+            group.value !== '' ||
             year.value !== '',
         ),
         // The page header's own criteria that narrow the search too.

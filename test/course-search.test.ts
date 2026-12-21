@@ -677,13 +677,17 @@ describe('CSV export', () => {
         matched: ['Алгоритми'],
         Name: 'Ана Петрова',
         Profile_new: 'https://profiles.example/new',
+        students: [
+          { group: '2022', index: '221001' },
+          { group: 'Стари', index: '9994' },
+        ],
       },
     ]);
 
     expect(csv).toBe(
       [
-        '\u{FEFF}"Name","Mail","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"',
-        '"Ана Петрова","","https://profiles.example/new","","2","Алгоритми","Алгоритми\nБази ""1"""',
+        '\u{FEFF}"Name","Mail","Index number","Group","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"',
+        '"Ана Петрова","","221001\n9994","2022\nСтари","https://profiles.example/new","","2","Алгоритми","Алгоритми\nБази ""1"""',
         '',
       ].join('\r\n'),
     );
@@ -691,10 +695,16 @@ describe('CSV export', () => {
 
   test('keeps a spreadsheet from reading a cell as a formula', () => {
     const [, row] = toCsv([
-      { Courses: '-A\n@B', Mail: '+1', matched: [], Name: '=HYPERLINK("x")' },
+      {
+        Courses: '-A\n@B',
+        Mail: '+1',
+        matched: [],
+        Name: '=HYPERLINK("x")',
+        students: [],
+      },
     ]).split('\r\n', 2);
 
-    expect(row).toBe(`"'=HYPERLINK(""x"")","'+1","","","","","'-A\n@B"`);
+    expect(row).toBe(`"'=HYPERLINK(""x"")","'+1","","","","","","","'-A\n@B"`);
   });
 
   test('takes the search criteria without a page', () => {

@@ -90,6 +90,12 @@ function toggleSort() {
               class="email"
               >{{ person.Mail }}</span
             >
+            <span
+              v-for="student in person.students"
+              :key="student.index"
+              class="student"
+              >Index {{ student.index }} · {{ student.group }}</span
+            >
           </td>
           <td class="profiles">
             <a
@@ -211,7 +217,8 @@ a {
 a:hover {
   text-decoration: underline;
 }
-.email {
+.email,
+.student {
   display: block;
   margin-block-start: 4px;
   font-size: 13px;

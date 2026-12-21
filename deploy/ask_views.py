@@ -158,7 +158,8 @@ def psql(sql: str) -> str:
         ["docker", "exec", "-i", "directus-db-1", "psql", "-U", "directus", "-d",
          "directus", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-AtF", "\t"],
         input=sql, capture_output=True, text=True, check=True, timeout=120,
-    ).stdout.strip()
+    # Only the newlines: a last row ending in an empty field keeps its tab.
+    ).stdout.rstrip("\n")
 
 
 def rows(sql: str) -> list[list[str]]:

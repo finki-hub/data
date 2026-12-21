@@ -1,4 +1,9 @@
-import type { Accountability, Filter, Query } from '@directus/types';
+import type {
+  Accountability,
+  ApiExtensionContext,
+  Filter,
+  Query,
+} from '@directus/types';
 
 import { defineEndpoint } from '@directus/extensions-sdk';
 import { z } from 'zod';
@@ -30,6 +35,15 @@ import {
   yearNames,
 } from './narrowing.js';
 import { newestFirst } from './option-order.js';
+import {
+  groupCondition,
+  groupNames,
+  indexMatchIds,
+  isIndexQuery,
+  type StudentOf,
+  studentsOf,
+  withStudents,
+} from './students.js';
 
 declare global {
   namespace Express {
@@ -76,6 +90,7 @@ type CourseSearchQuery = {
 type SearchCriteria = {
   readonly exclude: readonly string[];
   readonly filter?: Filter | null | undefined;
+  readonly group?: null | string | undefined;
   readonly include: readonly string[];
   readonly inYear?: boolean;
   readonly match?: MatchMode;
@@ -152,6 +167,7 @@ export const buildSearchQuery = (
         ...(criteria.filter ? [criteria.filter] : []),
         ...(ids ? [{ id: { _in: [...ids] } }] : []),
         ...(criteria.students ? [studentsOnlyCondition] : []),
+        ...(criteria.group ? [groupCondition(criteria.group)] : []),
         ...(criteria.year ? [activeInYearCondition(criteria.year)] : []),
         ...criteria.include.map(required),
         ...criteria.exclude.map(excluded),
@@ -248,6 +264,7 @@ const exportRows = z.array(
       Name: z.string(),
       Profile_new: z.string().nullish(),
       Profile_old: z.string().nullish(),
+      students: z.array(z.object({ group: z.string(), index: z.string() })),
     })
     .loose(),
 );
@@ -268,8 +285,59 @@ export const acceptCriteria = <T extends Criteria>(
     : { problem: invalidCriteria('filter', pathProblem) };
 };
 
+// Index numbers in Search: the users an index number picks and the
+// students of each result, read with the caller's access.
+const studentLookups = ({
+  getSchema,
+  services,
+}: Pick<ApiExtensionContext, 'getSchema' | 'services'>) => {
+  // A reader of the students' links, or undefined where they are not
+  // installed (Search then finds and shows no index numbers).
+  const linksReader = async (
+    accountability: Accountability | undefined,
+  ): Promise<Reader | undefined> => {
+    const schema = await getSchema();
+    if (!Object.hasOwn(schema.collections, 'student_moodle_links'))
+      return undefined;
+    const links = new services.ItemsService('student_moodle_links', {
+      accountability,
+      schema,
+    });
+    return (query) => links.readByQuery(query);
+  };
+
+  // The rows of a page or an export with the students linked to each.
+  const addStudents = async <T extends { readonly id?: unknown }>(
+    accountability: Accountability | undefined,
+    rows: readonly T[],
+  ): Promise<Array<T & { readonly students: readonly StudentOf[] }>> => {
+    const read = await linksReader(accountability);
+    const ids = rows.flatMap(({ id }) =>
+      typeof id === 'number' || typeof id === 'string' ? [id] : [],
+    );
+    return withStudents(
+      rows,
+      read === undefined ? new Map() : await studentsOf(read, ids),
+    );
+  };
+
+  // The users a name query picks: by index number when it is one (none
+  // where the links are not installed), by name otherwise.
+  const pickedIds = async (
+    accountability: Accountability | undefined,
+    users: Reader,
+    name: null | string | undefined,
+  ): Promise<Array<number | string> | undefined> => {
+    if (!isIndexQuery(name)) return nameMatchIds(users, name);
+    const read = await linksReader(accountability);
+    return read === undefined ? [] : indexMatchIds(read, name ?? '');
+  };
+  return { addStudents, pickedIds };
+};
+
 export default defineEndpoint((router, { env, getSchema, services }) => {
   const maxDepth = relationalDepthLimit(env);
+  const { addStudents, pickedIds } = studentLookups({ getSchema, services });
   router.use((request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
     if (!request.accountability?.user) {
@@ -314,6 +382,27 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
     }
   });
 
+  // The groups the Group list offers; none while the students' links are
+  // not installed.
+  router.get('/groups', async (request, response, next) => {
+    try {
+      const schema = await getSchema();
+      if (!Object.hasOwn(schema.collections, 'students')) {
+        response.json({ data: [] });
+        return;
+      }
+      const items = new services.ItemsService('students', {
+        accountability: request.accountability,
+        schema,
+      });
+      response.json({
+        data: await groupNames((query) => items.readByQuery(query)),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // The history lines of each required course in the criteria's year, or
   // undefined when the criteria do not ask for one.
   const readYearLines = async (
@@ -344,7 +433,8 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
       accountability,
       schema: await getSchema(),
     });
-    const ids = await nameMatchIds(
+    const ids = await pickedIds(
+      accountability,
       (nameQuery) => items.readByQuery(nameQuery),
       criteria.name,
     );
@@ -390,7 +480,10 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
         items.readByQuery({ ...query, aggregate: { count: ['id'] } }),
       ]);
       response.json({
-        data: withMatchedLines(rows, criteria),
+        data: await addStudents(
+          request.accountability,
+          withMatchedLines(rows, criteria),
+        ),
         total: countOf(counts),
       });
     } catch (error) {
@@ -425,7 +518,16 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
       response
         .type('text/csv; charset=utf-8')
         .attachment('moodle-users.csv')
-        .send(toCsv(exportRows.parse(withMatchedLines(rows, criteria))));
+        .send(
+          toCsv(
+            exportRows.parse(
+              await addStudents(
+                request.accountability,
+                withMatchedLines(rows, criteria),
+              ),
+            ),
+          ),
+        );
     } catch (error) {
       next(error);
     }

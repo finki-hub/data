@@ -29,6 +29,7 @@ const courseNames = z
 export const criteriaSchema = z.object({
   exclude: courseNames,
   filter: nativeFilter.nullish(),
+  group: z.string().min(1).max(yearLength).nullish(),
   include: courseNames,
   inYear: z.boolean().default(false),
   match: z.enum(matchModes).default('line'),
@@ -95,6 +96,12 @@ const namesReason = (issue: Issue): string => {
 const reasons: Readonly<Record<Field, (issue: Issue) => string>> = {
   exclude: namesReason,
   filter: filterReason,
+  group: (issue) => {
+    if (issue.code === 'too_small') return 'empty';
+    return issue.code === 'too_big'
+      ? `max ${String(yearLength)} characters`
+      : 'expected a group';
+  },
   include: namesReason,
   inYear: () => 'expected true or false',
   match: () => 'expected course or line',
