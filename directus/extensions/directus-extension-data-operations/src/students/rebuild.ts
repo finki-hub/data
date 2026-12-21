@@ -24,6 +24,7 @@ const studentRow = z.object({
   id: z.number().int(),
   index: z.string(),
   name: z.string(),
+  thesis_names: z.array(z.string()),
   thesis_year: z.number().int().nullable(),
 });
 
@@ -148,9 +149,12 @@ export const rebuildStudentLinks = async (
   const students = z
     .array(studentRow)
     .parse(studentResult.rows)
-    .map(({ thesis_year: thesisYear, ...row }): StudentRow => ({
-      ...row,
-      thesisYear,
+    .map((row): StudentRow => ({
+      id: row.id,
+      index: row.index,
+      name: row.name,
+      thesisNames: row.thesis_names,
+      thesisYear: row.thesis_year,
     }));
   const userResult = await run(client, moodleUsersSql);
   const users = z

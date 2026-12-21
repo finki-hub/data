@@ -27,6 +27,7 @@ import {
   graduationScore,
   learnGraduations,
 } from './graduations.js';
+import { keyOf, looseWord, nameKey, nameWords, similarNames } from './names.js';
 
 export type Candidate = {
   readonly accountYear: null | number;
@@ -87,6 +88,8 @@ export type StudentRow = {
   readonly id: number;
   readonly index: string;
   readonly name: string;
+  // The names on the bachelor's theses that carry the index number.
+  readonly thesisNames?: readonly string[];
   // The year of the bachelor's thesis that carries the index number.
   readonly thesisYear?: null | number;
 };
@@ -119,184 +122,26 @@ const courseMargin = 5;
 const masterCode = '9';
 const masterCourseYears = 4;
 
+// The programme codes of a student who studied before (a master's one, and
+// 0, whose students never have a bachelor's thesis), and the years from the
+// first course of the account of those studies to the later enrollment.
+const laterCodes: ReadonlySet<null | string> = new Set(['0', masterCode]);
+const earlierStudiesYears = 3;
+
 // The candidates a Needs attention row lists at most.
 const maxCandidates = 5;
 
-// The Latin spelling of Macedonian names, longest first.
-const latinDigraphs: ReadonlyArray<readonly [string, string]> = [
-  ['dzh', 'џ'],
-  ['dž', 'џ'],
-  ['gj', 'ѓ'],
-  ['kj', 'ќ'],
-  ['lj', 'љ'],
-  ['nj', 'њ'],
-  ['dz', 'ѕ'],
-  ['zh', 'ж'],
-  ['ch', 'ч'],
-  ['sh', 'ш'],
-];
-
-const latinLetters: Readonly<Record<string, string>> = {
-  a: 'а',
-  b: 'б',
-  c: 'ц',
-  ć: 'ќ',
-  č: 'ч',
-  d: 'д',
-  đ: 'ѓ',
-  e: 'е',
-  f: 'ф',
-  g: 'г',
-  h: 'х',
-  i: 'и',
-  j: 'ј',
-  k: 'к',
-  l: 'л',
-  m: 'м',
-  n: 'н',
-  o: 'о',
-  p: 'п',
-  q: 'к',
-  r: 'р',
-  s: 'с',
-  š: 'ш',
-  t: 'т',
-  u: 'у',
-  v: 'в',
-  w: 'в',
-  x: 'кс',
-  y: 'ј',
-  z: 'з',
-  ž: 'ж',
-};
-
-// The letters a typist swaps for their plain neighbour.
-const looseLetters: Readonly<Record<string, string>> = {
-  ѓ: 'г',
-  ѕ: 'з',
-  ќ: 'к',
-  љ: 'л',
-  њ: 'н',
-};
-
-const separators = /[-‐–.,\s]+/u;
 const sixDigits = /^\d{6}$/u;
-
-const byText = (a: string, b: string): number => a.localeCompare(b);
-
-const letters = (word: string): string[] => Array.from(word);
-
-const transliterate = (word: string): string => {
-  let text = word;
-  for (const [latin, cyrillic] of latinDigraphs) {
-    text = text.split(latin).join(cyrillic);
-  }
-  return letters(text)
-    .map((letter) => latinLetters[letter] ?? letter)
-    .join('');
-};
-
-// A name's words: lowercased, in Cyrillic, hyphens and dots as spaces.
-export const nameWords = (name: string): string[] =>
-  name
-    .toLowerCase()
-    .normalize('NFC')
-    .split(separators)
-    .filter((word) => word !== '')
-    .map(transliterate);
-
-const keyOf = (words: readonly string[]): string =>
-  words.toSorted(byText).join(' ');
-
-// The key two spellings of one name share: its words in any order.
-export const nameKey = (name: string): string => keyOf(nameWords(name));
-
-export const looseWord = (word: string): string =>
-  letters(word)
-    .map((letter) => looseLetters[letter] ?? letter)
-    .join('');
+const externalNumber = /^ext\d{3,}$/u;
 
 // The year of enrollment an index number tells: its first two digits when
 // it has the six of the current numbering.
 export const enrollmentYear = (index: string): null | number =>
   sixDigits.test(index) ? 2_000 + Number(index.slice(0, 2)) : null;
 
-// The edit distance of a and b.
-const editDistance = (a: string, b: string): number => {
-  const left = letters(a);
-  const right = letters(b);
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-  for (const [row, letter] of left.entries()) {
-    const current = [row + 1];
-    for (const [column, other] of right.entries()) {
-      current.push(
-        Math.min(
-          (previous[column + 1] ?? 0) + 1,
-          (current[column] ?? 0) + 1,
-          (previous[column] ?? 0) + (letter === other ? 0 : 1),
-        ),
-      );
-    }
-    previous = current;
-  }
-  return previous[right.length] ?? 0;
-};
-
-// One name holding all of the other's words (a second first name or
-// surname), the shorter of at least two words.
-const holdsWords = (
-  left: readonly string[],
-  right: readonly string[],
-): boolean => {
-  const [shorter, longer] =
-    left.length <= right.length ? [left, right] : [right, left];
-  return (
-    shorter.length >= 2 &&
-    shorter.length < longer.length &&
-    shorter.every((word) => longer.includes(word))
-  );
-};
-
-// The same words but one, off by a typo: one letter in a word of four to
-// six letters, two in a longer one.
-const oneTypo = (
-  left: readonly string[],
-  right: readonly string[],
-): boolean => {
-  if (left.length !== right.length || left.length < 2) {
-    return false;
-  }
-  const leftOnly = left.filter((word) => !right.includes(word));
-  const rightOnly = right.filter((word) => !left.includes(word));
-  const [one] = leftOnly;
-  const [other] = rightOnly;
-  if (
-    leftOnly.length !== 1 ||
-    rightOnly.length !== 1 ||
-    one === undefined ||
-    other === undefined
-  ) {
-    return false;
-  }
-  const shortest = Math.min(one.length, other.length);
-  return shortest >= 4 && editDistance(one, other) <= (shortest >= 7 ? 2 : 1);
-};
-
-// Two different names that may still be one person's: the same words but
-// for spelling (ѓ/г, ќ/к, љ/л...), one name holding the other's words,
-// or one word off by a typo.
-export const similarNames = (
-  a: readonly string[],
-  b: readonly string[],
-): boolean => {
-  const left = a.map(looseWord).toSorted(byText);
-  const right = b.map(looseWord).toSorted(byText);
-  return (
-    left.join(' ') === right.join(' ') ||
-    holdsWords(left, right) ||
-    oneTypo(left, right)
-  );
-};
+// The year an external number (ext22...) was given.
+const externalYear = (index: string): null | number =>
+  externalNumber.test(index) ? 2_000 + Number(index.slice(3, 5)) : null;
 
 type Account = MoodleUserRow & {
   readonly accountYear: null | number;
@@ -434,12 +279,20 @@ class Ledger {
 }
 
 // Manual links first: they take their student and account out of the
-// matching, and a student marked as having no account stays unlinked.
+// matching, and a student marked as having no account stays unlinked. Two
+// index numbers of one name and different years can share an account: one
+// person's bachelor's and master's studies.
 const applyManual = (
-  ledger: Ledger,
+  { ledger, students }: { ledger: Ledger; students: readonly Student[] },
   manual: readonly ManualLink[],
   users: readonly MoodleUserRow[],
 ): void => {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const samePerson = (left: number, right: number): boolean => {
+    const one = byId.get(left);
+    const other = byId.get(right);
+    return one?.key === other?.key && one?.year !== other?.year;
+  };
   const byMoodleId = new Map(
     users
       .filter((user) => user.moodleId !== null)
@@ -451,7 +304,13 @@ const applyManual = (
       continue;
     }
     const user = byMoodleId.get(entry.moodleId);
-    if (user === undefined || ledger.users.has(user.id)) {
+    const taken =
+      user !== undefined &&
+      ledger.links.some(
+        ({ moodleUser, student }) =>
+          moodleUser === user.id && !samePerson(student, entry.student),
+      );
+    if (user === undefined || taken) {
       ledger.wait({
         candidates: [],
         reason: user === undefined ? 'manual_missing' : 'manual_conflict',
@@ -656,31 +515,81 @@ const assignmentOf = (
   return { pairs, total };
 };
 
+// The external students still open, by the year of their number: after the
+// others of the name, since an exchange student can have both an external
+// and a regular number, and the regular one takes the account.
+const matchExternal = (
+  ledger: Ledger,
+  named: readonly Student[],
+  sameName: readonly Account[],
+): void => {
+  const open = named
+    .filter(({ id }) => !ledger.students.has(id))
+    .map((student) => ({
+      ...student,
+      year: student.year ?? externalYear(student.index),
+    }));
+  const free = sameName.filter(({ id }) => !ledger.users.has(id));
+  const chosen = pairToLink(pairsOf(open, free));
+  if (
+    chosen !== undefined &&
+    chosen.score >= yearLead &&
+    externalYear(chosen.student.index) !== null
+  ) {
+    ledger.link({
+      method: 'name_and_year',
+      moodleUser: chosen.account.id,
+      score: chosen.score,
+      student: chosen.student.id,
+    });
+  }
+};
+
+type Contenders = {
+  readonly free: readonly Account[];
+  readonly open: readonly Student[];
+};
+
 // The students of one name still open and the free accounts whose years fit
-// one of them.
+// one of them, apart where no account fits both: namesakes of other years
+// do not hold each other up.
 const contenders = (
   ledger: Ledger,
   named: readonly Student[],
   sameName: readonly Account[],
-): { free: Account[]; open: Student[] } => {
-  const open = named.filter((student) => !ledger.students.has(student.id));
-  const free = sameName.filter(
-    (account) =>
-      !ledger.users.has(account.id) &&
-      open.some((student) => yearScore(student.year, account) >= yearLead),
-  );
-  return { free, open };
+): Contenders[] => {
+  const waiting = named.filter((student) => !ledger.students.has(student.id));
+  let groups: Contenders[] = waiting.map((student) => ({
+    free: [],
+    open: [student],
+  }));
+  for (const account of sameName) {
+    if (ledger.users.has(account.id)) {
+      continue;
+    }
+    const fits = ({ open }: Contenders): boolean =>
+      open.some((student) => yearScore(student.year, account) >= yearLead);
+    const joined = groups.filter(fits);
+    if (joined.length > 0) {
+      groups = [
+        ...groups.filter((group) => !joined.includes(group)),
+        {
+          free: [...joined.flatMap(({ free }) => free), account],
+          open: joined.flatMap(({ open }) => open),
+        },
+      ];
+    }
+  }
+  return groups;
 };
 
-// The students of one name the years left open, as many as the free
-// accounts whose years fit one of them: linked when one assignment of the
-// accounts fits their programmes and theses clearly better than every other.
+// Students of one name the years left open, as many as the free accounts
+// whose years fit them: linked when one assignment of the accounts fits
+// their programmes and theses clearly better than every other.
 const matchByCourses = (
   { learned, ledger }: { learned: Learned; ledger: Ledger },
-  named: readonly Student[],
-  sameName: readonly Account[],
+  { free, open }: Contenders,
 ): void => {
-  const { free, open } = contenders(ledger, named, sameName);
   if (
     open.length < 2 ||
     open.length > maxCourseGroup ||
@@ -765,6 +674,92 @@ const learnedOf = (
       })),
     ),
   };
+};
+
+// A master's student without an account of their own, by the only account of
+// the name from years before, shared with the student record of those earlier
+// studies if it has one: likely the same person, not proven. Of the master's
+// students with their own account over half have such an older one too, of
+// the bachelor's students 4%. Not when two bachelor's students of the name
+// could be its holder.
+const matchEarlierAccount = (
+  ledger: Ledger,
+  named: readonly Student[],
+  sameName: readonly Account[],
+): void => {
+  for (const student of named) {
+    const { code, id, year } = student;
+    if (ledger.students.has(id) || !laterCodes.has(code) || year === null) {
+      continue;
+    }
+    const older = sameName.filter(
+      ({ firstYear }) =>
+        firstYear !== null && firstYear <= year - earlierStudiesYears,
+    );
+    const [account] = older;
+    const start = account?.firstYear ?? null;
+    if (older.length !== 1 || account === undefined || start === null) {
+      continue;
+    }
+    const holders = named.filter(
+      (other) =>
+        !laterCodes.has(other.code) &&
+        other.year !== null &&
+        other.year >= start - 1,
+    );
+    if (holders.length <= 1) {
+      ledger.link({
+        method: 'earlier_account',
+        moodleUser: account.id,
+        score: yearScore(year, account),
+        student: id,
+      });
+    }
+  }
+};
+
+// A student whose surname changed: the bachelor's thesis under their index
+// number carries the other one, and so can the account. The two names share
+// a word, or the thesis has someone else's index number. Linked when one
+// free account carries the thesis's name, its years fit, and no other
+// student has a claim to it.
+const matchThesisName = (
+  ledger: Ledger,
+  students: readonly Student[],
+  accountsByKey: ReadonlyMap<number | string, readonly Account[]>,
+): void => {
+  const pairs = students
+    .filter(({ id }) => !ledger.students.has(id))
+    .flatMap((student) => {
+      const keys = new Set(
+        (student.thesisNames ?? [])
+          .filter((name) =>
+            nameWords(name).some((word) => student.words.includes(word)),
+          )
+          .map(nameKey),
+      );
+      keys.delete(student.key);
+      const free = [...keys]
+        .flatMap((key) => accountsByKey.get(key) ?? [])
+        .filter(({ id }) => !ledger.users.has(id));
+      return pairsOf([student], free);
+    });
+  const ofStudent = groupBy(pairs, ({ student }) => student.id);
+  const ofAccount = groupBy(pairs, ({ account }) => account.id);
+  for (const { account, score, student } of pairs) {
+    if (
+      score >= yearLead &&
+      ofStudent.get(student.id)?.length === 1 &&
+      ofAccount.get(account.id)?.length === 1
+    ) {
+      ledger.link({
+        method: 'thesis_name',
+        moodleUser: account.id,
+        score,
+        student: student.id,
+      });
+    }
+  }
 };
 
 // The free accounts by each of their loose words.
@@ -889,8 +884,8 @@ export const matchStudents = (
   manual: readonly ManualLink[] = [],
 ): MatchResult => {
   const ledger = new Ledger();
-  applyManual(ledger, manual, userRows);
   const students = prepareStudents(studentRows);
+  applyManual({ ledger, students }, manual, userRows);
   const studentsByKey = groupBy(students, ({ key }) => key);
   const accounts = prepareAccounts(userRows, studentsByKey);
   const accountsByKey = groupBy(accounts, ({ key }) => key);
@@ -904,9 +899,18 @@ export const matchStudents = (
     matchByMasterCourses(ledger, named, sameName);
     // The rest of the name by elimination.
     if (ledger.links.length > linked) matchName(ledger, named, sameName);
-    matchByCourses({ learned, ledger }, named, sameName);
+    for (const group of contenders(ledger, named, sameName)) {
+      matchByCourses({ learned, ledger }, group);
+    }
+    matchExternal(ledger, named, sameName);
+    // Those still waiting, without the accounts linked since.
+    matchName(ledger, named, sameName);
   }
+  matchThesisName(ledger, students, accountsByKey);
   matchSimilar(ledger, students, accounts);
+  for (const [key, named] of studentsByKey) {
+    matchEarlierAccount(ledger, named, accountsByKey.get(key) ?? []);
+  }
   return {
     attention: ledger.attention
       .values()

@@ -4,14 +4,18 @@
 
 // How a student's account was found: set by hand, the only account with
 // the name, the account of the name whose years fit, the one whose courses
-// fit the programme of the index number when the years fit several, or
-// the one account with a similar name whose years fit.
+// fit the programme of the index number when the years fit several, the
+// one with the surname on the student's bachelor's thesis, the one account
+// with a similar name whose years fit, or a master's student's account of
+// their earlier studies (likely, not proven).
 export const linkMethods = [
   'manual',
   'name',
   'name_and_year',
   'name_and_courses',
+  'thesis_name',
   'similar_name',
+  'earlier_account',
 ] as const;
 
 export type LinkMethod = (typeof linkMethods)[number];

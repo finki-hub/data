@@ -17,6 +17,7 @@ const rebuilt = { readOnly: true } as const;
 
 const stateChoices = labelledChoices(studentMatchStates, {
   ambiguous: 'Several accounts',
+  earlier_account: 'Name, account of earlier studies (likely)',
   manual: 'Linked by hand',
   manual_conflict: 'Manual link taken',
   manual_missing: 'Manual link not found',
@@ -27,6 +28,7 @@ const stateChoices = labelledChoices(studentMatchStates, {
   no_account: 'No account',
   similar_name: 'Similar name and year',
   similar_only: 'Similar names only',
+  thesis_name: 'Name on the thesis (changed surname)',
   years_disagree: 'Years disagree',
 });
 

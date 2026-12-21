@@ -1,10 +1,10 @@
+import { enrollmentYear } from '../students/match.js';
 import {
-  enrollmentYear,
   looseWord,
   nameKey,
   nameWords,
   similarNames,
-} from '../students/match.js';
+} from '../students/names.js';
 import { type ThesisStudentState } from './student-vocabulary.js';
 
 // The student of each thesis. The thesis systems give the index number of

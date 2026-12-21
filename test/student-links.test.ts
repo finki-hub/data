@@ -6,11 +6,13 @@ import {
   enrollmentYear,
   matchStudents,
   type MoodleUserRow,
-  nameKey,
-  similarNames,
   type StudentRow,
   yearScore,
 } from '../directus/extensions/directus-extension-data-operations/src/students/match.js';
+import {
+  nameKey,
+  similarNames,
+} from '../directus/extensions/directus-extension-data-operations/src/students/names.js';
 import {
   candidateLine,
   studentLinkRows,
@@ -398,6 +400,138 @@ describe('matching students to Moodle accounts', () => {
     expect(attention).toEqual([
       { candidates: [], reason: 'no_account', student: 2 },
     ]);
+  });
+
+  test('links a changed surname by the name on the thesis', () => {
+    const { students, users } = cohort();
+    const { links } = matchStudents(
+      [
+        ...students,
+        {
+          id: 1,
+          index: '221710',
+          name: 'Маја Трајкова',
+          thesisNames: ['Маја Петрова'],
+        },
+        // The thesis has someone else's index number: no word in common.
+        {
+          id: 2,
+          index: '221711',
+          name: 'Весна Лазовска',
+          thesisNames: ['Зоран Арсов'],
+        },
+        // The account's years are not the student's.
+        {
+          id: 3,
+          index: '221712',
+          name: 'Ива Кочова',
+          thesisNames: ['Ива Манева'],
+        },
+      ],
+      [
+        ...users,
+        user(91, 'Петрова Маја', [3_082, 2_022]),
+        user(92, 'Зоран Арсов', [3_083, 2_022]),
+        user(93, 'Ива Манева', [1_084, 2_020]),
+      ],
+    );
+
+    expect(links.filter(({ student }) => student < 10)).toEqual([
+      { method: 'thesis_name', moodleUser: 91, score: 5, student: 1 },
+    ]);
+  });
+
+  test("shares the account of earlier studies with a master's student", () => {
+    const { students, users } = cohort();
+    const { attention, links } = matchStudents(
+      [
+        ...students,
+        { id: 1, index: '201720', name: 'Јана Белева' },
+        { id: 2, index: '249001', name: 'Јана Белева' },
+        // Two bachelor's students could hold the one account.
+        { id: 3, index: '201721', name: 'Ема Динева' },
+        { id: 4, index: '221721', name: 'Ема Динева' },
+        { id: 5, index: '249002', name: 'Ема Динева' },
+        // A bachelor's student never shares one.
+        { id: 6, index: '241001', name: 'Нико Русев' },
+      ],
+      [
+        ...users,
+        user(91, 'Јана Белева', [1_090, 2_020]),
+        user(92, 'Ема Динева', [1_091, 2_020]),
+        user(93, 'Нико Русев', [1_092, 2_020]),
+      ],
+    );
+
+    expect(
+      links
+        .filter(({ student }) => student < 10)
+        .map(({ method, moodleUser, student }) => [
+          student,
+          moodleUser,
+          method,
+        ]),
+    ).toEqual([
+      [1, 91, 'name_and_year'],
+      [2, 91, 'earlier_account'],
+      [3, 92, 'name_and_year'],
+    ]);
+    expect(attention.map(({ student }) => student)).not.toContain(2);
+  });
+
+  test('gives an external number the account the regular one leaves', () => {
+    const { students, users } = cohort();
+    const { links } = matchStudents(
+      [
+        ...students,
+        { id: 1, index: '221730', name: 'Ерен Кара' },
+        { id: 2, index: 'ext220009', name: 'Ерен Кара' },
+        { id: 3, index: 'ext220010', name: 'Сила Демир' },
+        { id: 4, index: '201730', name: 'Сила Демир' },
+      ],
+      [
+        ...users,
+        user(91, 'Ерен Кара', [3_093, 2_022]),
+        user(92, 'Сила Демир', [3_094, 2_022]),
+        user(93, 'Сила Демир', [1_094, 2_020]),
+      ],
+    );
+
+    expect(
+      links
+        .filter(({ student }) => student < 10)
+        .map(({ moodleUser, student }) => [student, moodleUser]),
+    ).toEqual([
+      [1, 91],
+      [3, 92],
+      [4, 93],
+    ]);
+  });
+
+  test('lets two index numbers of one name share an account by hand', () => {
+    const { students, users } = cohort();
+    const { attention, links } = matchStudents(
+      [
+        ...students,
+        { id: 1, index: '201740', name: 'Лука Митов' },
+        { id: 2, index: '221740', name: 'Митов Лука' },
+      ],
+      [...users, user(91, 'Лука Митов', [1_095, 2_020])],
+      [
+        { moodleId: 1_095, student: 1 },
+        { moodleId: 1_095, student: 2 },
+      ],
+    );
+
+    expect(
+      links
+        .filter(({ student }) => student < 10)
+        .map(({ moodleUser, student }) => [student, moodleUser]),
+    ).toEqual([
+      [1, 91],
+      [2, 91],
+    ]);
+    expect(attention).toEqual([]);
   });
 
   test('never links a staff account, and reports a manual link it cannot keep', () => {
