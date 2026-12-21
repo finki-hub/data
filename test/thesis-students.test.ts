@@ -125,6 +125,52 @@ describe("the student of a master's thesis", () => {
     ]);
   });
 
+  test('keeps the student of the index number over a manual one of the name', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(24, jovana, { index: '191001', year: 2_022 }),
+          thesis(25, jovana, { index: '0191002', year: 2_022 }),
+          thesis(26, jovana, { index: '999999', year: 2_022 }),
+        ],
+        students,
+        {
+          kind: bachelorThesisKind,
+          overrides: [{ name: jovana, student: null }],
+        },
+      ),
+    ).toEqual([
+      { candidates: null, match: 'index', student: 4, thesis: 24 },
+      { candidates: null, match: 'index', student: 5, thesis: 25 },
+      { candidates: null, match: 'manual_none', student: null, thesis: 26 },
+    ]);
+  });
+
+  test('lets a manual student correct an index number of another name', () => {
+    // 211001 is Марко Петров; 191001 shares only the first name.
+    const theses = [
+      thesis(27, jovana, { index: '211001', year: 2_025 }),
+      thesis(28, 'Јована Петрова', { index: '191001', year: 2_025 }),
+    ];
+    const byIndex = [
+      { candidates: null, match: 'index', student: 1, thesis: 27 },
+      { candidates: null, match: 'index', student: 4, thesis: 28 },
+    ];
+
+    expect(matchThesisStudents(theses, students)).toEqual(byIndex);
+    expect(
+      matchThesisStudents(theses, students, {
+        overrides: [
+          { name: jovana, student: 5 },
+          { name: 'Јована Петрова', student: null },
+        ],
+      }),
+    ).toEqual([
+      { candidates: null, match: 'manual', student: 5, thesis: 27 },
+      byIndex[1],
+    ]);
+  });
+
   test("takes the one of several who took master's courses before the defence", () => {
     const taking = students.map((student) =>
       student.id === 5 ? { ...student, masterYears: [2_020] } : student,

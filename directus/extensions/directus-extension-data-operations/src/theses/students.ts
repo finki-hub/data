@@ -89,8 +89,9 @@ export type ThesisStudentLink = {
   readonly thesis: number;
 };
 
-// A student settled by hand for every thesis of a name; a null student is
-// "no student record".
+// A student settled by hand for every thesis of a name whose index number
+// finds no student who shares a word of it; a null student is "no student
+// record".
 export type ThesisStudentOverride = {
   readonly name: string;
   readonly student: null | number;
@@ -403,9 +404,28 @@ const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
       });
 };
 
+// Whether the student shares a word of the thesis's name, letters loosened:
+// a changed surname leaves the first name, a wrong index number nothing.
+const sharesName = (student: Student, name: null | string): boolean => {
+  const words = new Set(student.words.map(looseWord));
+  return nameWords(name ?? '').some((word) => words.has(looseWord(word)));
+};
+
+// The index number the thesis gives, else the student settled by hand for
+// its name, else by name. A manual one never takes a namesake's thesis that
+// gives their own index number, but does take one whose index number is of
+// a student sharing no word of the name.
 const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   const key = nameKey(thesis.name ?? '');
-  if (key !== '' && lookup.overrides.has(key)) {
+  const indexed =
+    thesis.index === null
+      ? undefined
+      : (lookup.byIndex.get(thesis.index) ??
+        lookup.byIndex.get(thesis.index.replace(leadingZeros, '')));
+  const settled = key !== '' && lookup.overrides.has(key);
+  if (indexed && (!settled || sharesName(indexed, thesis.name)))
+    return link(thesis, 'index', { student: indexed });
+  if (settled) {
     const id = lookup.overrides.get(key) ?? null;
     return {
       candidates: null,
@@ -414,12 +434,6 @@ const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
       thesis: thesis.id,
     };
   }
-  const indexed =
-    thesis.index === null
-      ? undefined
-      : (lookup.byIndex.get(thesis.index) ??
-        lookup.byIndex.get(thesis.index.replace(leadingZeros, '')));
-  if (indexed) return link(thesis, 'index', { student: indexed });
   return key === '' ? link(thesis, 'no_student') : byName(lookup, thesis);
 };
 
