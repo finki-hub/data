@@ -16,6 +16,15 @@ const count = z.number().int().nonnegative();
 const revision = z.number().int().nullable();
 
 // A domain as the coordinator reports it; `current` is shown as idle.
+// The kinds of an unmatched name in Needs attention.
+export const unmatchedKinds = [
+  'exam',
+  'exam_room',
+  'room',
+  'subject',
+  'teacher',
+] as const;
+
 export const domainStates = [
   'current',
   'pending',
@@ -98,7 +107,7 @@ const attentionView = z.object({
     count,
     items: z.array(
       z.object({
-        kind: z.enum(['exam', 'room', 'subject', 'teacher']),
+        kind: z.enum(unmatchedKinds),
         link: text,
         name: text,
       }),
