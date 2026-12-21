@@ -14,7 +14,13 @@ import { type ThesisStudentState } from './student-vocabulary.js';
 // against the year of the thesis: a master's index number is given a year
 // or a few before the defence, a bachelor's a few more before the
 // submission. A student who enrolled after the thesis is never its
-// student. Pure.
+// student, nor is one whose own bachelor's thesis rules it out. Pure.
+
+export type OwnThesis = {
+  readonly id: number;
+  readonly mentor: null | string;
+  readonly year: null | number;
+};
 
 export type StudentRecord = {
   readonly group: string;
@@ -24,6 +30,8 @@ export type StudentRecord = {
   // took a second-cycle course in; empty without one.
   readonly masterYears?: readonly number[];
   readonly name: string;
+  // The bachelor's theses that carry the student's index number.
+  readonly theses?: readonly OwnThesis[];
 };
 
 // The years an index number of the kind is given before its thesis.
@@ -33,11 +41,17 @@ export type ThesisKind = {
   // Whether master's courses in the years before the thesis tell
   // students of one name apart.
   readonly masterCourses: boolean;
+  // Which of a student's own bachelor's theses rule them out: one
+  // submitted after a master's defence (they had not graduated), or any
+  // other one for a bachelor's thesis (they have theirs). A master's
+  // thesis also takes the student whose bachelor's mentor mentored it.
+  readonly ownTheses: 'later' | 'other';
 };
 
 export type ThesisRow = {
   readonly id: number;
   readonly index: null | string;
+  readonly mentor?: null | string;
   readonly name: null | string;
   // The year of the defence; null until it is set.
   readonly year: null | number;
@@ -47,12 +61,14 @@ export const masterThesisKind: ThesisKind = {
   earliest: 1,
   latest: 4,
   masterCourses: true,
+  ownTheses: 'later',
 };
 
 export const bachelorThesisKind: ThesisKind = {
   earliest: 2,
   latest: 10,
   masterCourses: false,
+  ownTheses: 'other',
 };
 
 // The years before a defence the master's courses of its student fall in.
@@ -97,6 +113,23 @@ const fits = (kind: ThesisKind, student: Student, year: null | number) => {
 const possible = (student: Student, year: null | number): boolean => {
   const gap = gapOf(student, year);
   return gap === null || gap >= 1;
+};
+
+// Ruled out by a bachelor's thesis of their own.
+const ruledOut = (kind: ThesisKind, student: Student, thesis: ThesisRow) =>
+  (student.theses ?? []).some((own) =>
+    kind.ownTheses === 'other'
+      ? own.id !== thesis.id
+      : own.year !== null && thesis.year !== null && own.year > thesis.year,
+  );
+
+// Their bachelor's thesis had the master's thesis's mentor.
+const sameMentor = (student: Student, thesis: ThesisRow): boolean => {
+  const mentor = nameKey(thesis.mentor ?? '');
+  return (
+    mentor !== '' &&
+    (student.theses ?? []).some((own) => nameKey(own.mentor ?? '') === mentor)
+  );
 };
 
 // Took a master's course in the years before the defence.
@@ -182,58 +215,101 @@ const link = (
 });
 
 // Several students who could be the one: the only one of them with
-// master's courses before the defence (for a master's thesis), else a
-// person settles it.
+// master's courses before the defence, else the only one whose bachelor's
+// thesis had its mentor (a master's thesis; a hint, marked as such), else
+// a person settles it.
 const settleSeveral = (
   lookup: Lookup,
   thesis: ThesisRow,
   students: readonly Student[],
 ): ThesisStudentLink => {
-  const taking = lookup.kind.masterCourses
+  const master = lookup.kind.masterCourses;
+  const taking = master
     ? students.filter((student) => tookMasterCourses(student, thesis.year))
     : [];
   const [only] = taking;
-  return taking.length === 1 && only
-    ? link(thesis, 'name_and_courses', { candidates: students, student: only })
+  if (taking.length === 1 && only)
+    return link(thesis, 'name_and_courses', {
+      candidates: students,
+      student: only,
+    });
+  const mentored = master
+    ? students.filter((student) => sameMentor(student, thesis))
+    : [];
+  const [hinted] = mentored;
+  return mentored.length === 1 && hinted
+    ? link(thesis, 'name_and_mentor', { candidates: students, student: hinted })
     : link(thesis, 'ambiguous', { candidates: students });
 };
 
-// By a similar name: the one whose year fits.
+// One student left of several once their own theses rule the rest out,
+// else as settleSeveral settles them; a single one found as `match`.
+const settle = (
+  lookup: Lookup,
+  thesis: ThesisRow,
+  {
+    match,
+    students,
+  }: { match: ThesisStudentState; students: readonly Student[] },
+): null | ThesisStudentLink => {
+  const left = students.filter(
+    (student) => !ruledOut(lookup.kind, student, thesis),
+  );
+  const [one] = left;
+  if (left.length === 0 || !one) return null;
+  if (left.length > 1) return settleSeveral(lookup, thesis, left);
+  return students.length > 1
+    ? link(thesis, 'name_and_theses', { candidates: students, student: one })
+    : link(thesis, match, {
+        candidates: match === 'similar_name' ? students : [],
+        student: one,
+      });
+};
+
+// By a similar name: the one whose year fits, else the only one who
+// enrolled before the thesis (a typo, a married name).
 const bySimilarName = (
   lookup: Lookup,
   thesis: ThesisRow,
 ): ThesisStudentLink => {
-  const similar = similarStudents(lookup, thesis.name ?? '').filter((student) =>
+  const similar = similarStudents(lookup, thesis.name ?? '');
+  const fitting = similar.filter((student) =>
     fits(lookup.kind, student, thesis.year),
   );
-  const [like] = similar;
-  if (similar.length === 1 && like)
-    return link(thesis, 'similar_name', { candidates: similar, student: like });
-  return similar.length > 1
-    ? settleSeveral(lookup, thesis, similar)
-    : link(thesis, 'no_student');
+  const fitted = settle(lookup, thesis, {
+    match: 'similar_name',
+    students: fitting,
+  });
+  if (fitted) return fitted;
+  const before = similar.filter(
+    (student) =>
+      possible(student, thesis.year) && !ruledOut(lookup.kind, student, thesis),
+  );
+  const [like] = before;
+  return before.length === 1 && like
+    ? link(thesis, 'similar_name', { candidates: before, student: like })
+    : link(thesis, 'no_student', { candidates: similar });
 };
 
 // By name: the one student of the name whose year fits, else the one who
-// enrolled before the thesis at all, else the one with a similar name
-// whose year fits. Students of the name who all enrolled after the thesis
-// are not its student.
+// enrolled before the thesis at all, else by a similar name. Students of
+// the name who all enrolled after the thesis are not its student.
 const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   const named = lookup.byKey.get(nameKey(thesis.name ?? '')) ?? [];
   if (named.length === 0) return bySimilarName(lookup, thesis);
   const fitting = named.filter((student) =>
     fits(lookup.kind, student, thesis.year),
   );
-  const [only] = fitting;
-  if (fitting.length === 1 && only)
-    return link(thesis, 'name_and_year', { student: only });
-  if (fitting.length > 1) return settleSeveral(lookup, thesis, fitting);
+  const fitted = settle(lookup, thesis, {
+    match: 'name_and_year',
+    students: fitting,
+  });
+  if (fitted) return fitted;
   const before = named.filter((student) => possible(student, thesis.year));
-  const [one] = before;
-  if (before.length === 1 && one) return link(thesis, 'name', { student: one });
-  return before.length > 1
-    ? settleSeveral(lookup, thesis, before)
-    : link(thesis, 'no_student', { candidates: named });
+  return (
+    settle(lookup, thesis, { match: 'name', students: before }) ??
+    link(thesis, 'no_student', { candidates: named })
+  );
 };
 
 const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {

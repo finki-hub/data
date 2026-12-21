@@ -44,8 +44,13 @@ export const thesisStudentTables: readonly Table[] = [
 ];
 
 export const thesisStudentThesesSql = ({ theses }: Table): string =>
-  `SELECT "id", "student_index" AS "index", "student_name" AS "name", "year"
+  `SELECT "id", "student_index" AS "index", "student_name" AS "name", "year", "mentor"
 FROM "${theses}"`;
+
+// The bachelor's theses that carry a student's index number.
+export const thesisStudentOwnThesesSql = `SELECT s."id" AS "student", b."id", b."year", b."mentor"
+FROM "bachelor_theses" b
+JOIN "students" s ON s."index_number" = b."student_index"`;
 
 export const thesisStudentRecordsSql = `SELECT "id", "index_number" AS "index", "name", "source_group" AS "group"
 FROM "students"`;
@@ -76,7 +81,17 @@ const thesisRows = z.array(
   z.object({
     id: z.number().int(),
     index: z.string().nullable(),
+    mentor: z.string().nullable(),
     name: z.string().nullable(),
+    year: z.number().int().nullable(),
+  }),
+);
+
+const ownThesisRows = z.array(
+  z.object({
+    id: z.number().int(),
+    mentor: z.string().nullable(),
+    student: z.number().int(),
     year: z.number().int().nullable(),
   }),
 );
@@ -123,9 +138,18 @@ const readStudents = async (client: SqlClient): Promise<StudentRecord[]> => {
       .parse(await rowsOf(client, thesisStudentMasterYearsSql))
       .map(({ student, years: taken }) => [student, taken]),
   );
+  const theses = Map.groupBy(
+    ownThesisRows.parse(await rowsOf(client, thesisStudentOwnThesesSql)),
+    ({ student }) => student,
+  );
   return records.map((record) => ({
     ...record,
     masterYears: years.get(record.id) ?? [],
+    theses: (theses.get(record.id) ?? []).map(({ id, mentor, year }) => ({
+      id,
+      mentor,
+      year,
+    })),
   }));
 };
 

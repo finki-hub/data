@@ -37,9 +37,11 @@ const thesisStateChoices = labelledChoices(thesisStudentStates, {
   manual_none: 'No student (by hand)',
   name: 'Name only',
   name_and_courses: "Name, year and master's courses",
+  name_and_mentor: "Name and bachelor's mentor (a hint)",
+  name_and_theses: 'Name, the others ruled out by their theses',
   name_and_year: 'Name and year',
   no_student: 'No student',
-  similar_name: 'Similar name and year',
+  similar_name: 'Similar name',
 });
 
 export const studentCollections: readonly ModelCollection[] = [
@@ -156,7 +158,7 @@ export const studentCollections: readonly ModelCollection[] = [
       enumField('match', thesisStateChoices, {
         ...rebuilt,
         label: 'Match',
-        note: "How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence, master's courses in Moodle telling several apart (Name only: the one student of the name who enrolled before the defence, often by their bachelor's index number).",
+        note: "How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence; several are told apart by master's courses in Moodle, their own bachelor's theses, or (a hint only) their bachelor's mentor. Name only: the one student of the name who enrolled before the defence, often by their bachelor's index number.",
         nullable: false,
       }),
       scalar('candidates', 'text', {
@@ -204,7 +206,7 @@ export const studentCollections: readonly ModelCollection[] = [
       enumField('match', thesisStateChoices, {
         ...rebuilt,
         label: 'Match',
-        note: "How the student was found: the thesis's index number, or the name with the index number's year 2 to 10 years before the submission.",
+        note: "How the student was found: the thesis's index number, or the name with the index number's year 2 to 10 years before the submission; a student with another bachelor's thesis of their own is not its student.",
         nullable: false,
       }),
       scalar('candidates', 'text', {
