@@ -109,8 +109,9 @@ TIMETABLE_STALE_SECONDS = 26 * 3600
 THESES_STALE_SECONDS = 26 * 3600
 # The daily faculty structure import runs at 05:30; every success sets imported_at.
 FACULTY_STALE_SECONDS = 26 * 3600
-# The daily exam schedule import runs at 05:15; every success stamps the
-# exams it read again.
+# The daily exam schedule import runs at 05:15; every run that gets to
+# write stamps the exams it read again (a session it could not read is an
+# exam import issue instead).
 EXAMS_STALE_SECONDS = 26 * 3600
 
 
@@ -262,8 +263,9 @@ def check_thesis_names(state: dict) -> list[str]:
 def check_exam_issues(state: dict) -> list[str]:
     """What the last exam import could not read, each posted once. The
     first check records the ones already there silently."""
-    rows = sql("select kind || ': ' || coalesce(detail, '') "
-               "from exam_import_issues order by kind, detail")
+    # One line each: a detail's line breaks (an error message's) folded.
+    rows = sql("select kind || ': ' || regexp_replace(coalesce(detail, ''), "
+               "'\\s+', ' ', 'g') from exam_import_issues order by 1")
     issues = rows.splitlines() if rows else []
     baseline = "exam_issues" not in state
     known = set(state.get("exam_issues", []))
@@ -274,7 +276,7 @@ def check_exam_issues(state: dict) -> list[str]:
     labels = {"schedule": "announced schedule", "session_file": "session file"}
     lines = []
     for issue in new[:10]:
-        kind, detail = issue.split(": ", 1)
+        kind, _, detail = issue.partition(": ")
         lines.append(f"- {labels.get(kind, kind)}: {detail}")
     more = f"\n- and {len(new) - 10} more" if len(new) > 10 else ""
     return [
