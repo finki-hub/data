@@ -23,6 +23,7 @@ import {
 import { toCsv } from '../directus/extensions/directus-extension-course-search/src/csv.js';
 import {
   buildSearchQuery,
+  exportRows,
   nameMatchIds,
 } from '../directus/extensions/directus-extension-course-search/src/endpoint.js';
 import { failureText } from '../directus/extensions/directus-extension-course-search/src/failure-text.js';
@@ -668,6 +669,29 @@ const answered = (status: number, errors?: unknown) => ({
 });
 
 describe('CSV export', () => {
+  test("keeps each student's theses for the Theses column", () => {
+    const [row] = exportRows.parse([
+      {
+        matched: [],
+        Name: 'Ана Петрова',
+        students: [
+          {
+            group: '2022',
+            index: '221001',
+            theses: [{ kind: 'master', title: 'Магистерска', year: 2_026 }],
+          },
+        ],
+      },
+    ]);
+
+    expect(row?.students[0]?.theses).toEqual([
+      { kind: 'master', title: 'Магистерска', year: 2_026 },
+    ]);
+    expect(toCsv(row === undefined ? [] : [row])).toContain(
+      "Master's thesis: Магистерска (2026)",
+    );
+  });
+
   test('quotes every cell, keeps the history lines and starts with a BOM', () => {
     const csv = toCsv([
       {

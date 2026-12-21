@@ -17,6 +17,7 @@ import { pageSize } from './limits.js';
 import { nameWords } from './name-match.js';
 import { useNameQuery } from './name-query.js';
 import CourseSearch from './search-layout.vue';
+import { studentOfSchema } from './students.js';
 import { useGroups, useYears } from './year-list.js';
 
 const personSchema = z.object({
@@ -29,23 +30,7 @@ const personSchema = z.object({
   'Courses Count': z.number().nullish(),
   matched: z.array(z.string()).default([]),
   // The students linked to the account: index number, group and theses.
-  students: z
-    .array(
-      z.object({
-        group: z.string(),
-        index: z.string(),
-        theses: z
-          .array(
-            z.object({
-              kind: z.enum(['bachelor', 'master']),
-              title: z.string(),
-              year: z.number().nullable(),
-            }),
-          )
-          .default([]),
-      }),
-    )
-    .default([]),
+  students: z.array(studentOfSchema).default([]),
 });
 const resultsSchema = z.object({
   data: z.array(personSchema),

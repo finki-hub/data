@@ -36,6 +36,22 @@ const indexPattern = /^(?:ext)?\d{2,}$/iu;
 export const isIndexQuery = (query: null | string | undefined): boolean =>
   indexPattern.test((query ?? '').trim());
 
+// A student as Search answers it, with their theses; the page and the
+// export both read it.
+export const studentOfSchema = z.object({
+  group: z.string(),
+  index: z.string(),
+  theses: z
+    .array(
+      z.object({
+        kind: z.enum(['bachelor', 'master']),
+        title: z.string(),
+        year: z.number().nullable(),
+      }),
+    )
+    .default([]),
+});
+
 // Directus's error for a read the user's permissions do not allow.
 export const isForbidden = (error: unknown): boolean =>
   typeof error === 'object' &&
