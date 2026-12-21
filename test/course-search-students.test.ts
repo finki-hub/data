@@ -104,12 +104,21 @@ describe('Search by student', () => {
   });
 
   test('offers the groups newest year first, then the others', async () => {
-    await expect(groupNames(readGroups)).resolves.toEqual([
+    const queries: Query[] = [];
+    const read = async (query: Query) => {
+      queries.push(query);
+      return readGroups();
+    };
+
+    await expect(groupNames(read)).resolves.toEqual([
       '2026',
       '2022',
       '2011',
       'Екстерни',
       'Стари',
+    ]);
+    expect(queries).toEqual([
+      { aggregate: { count: ['id'] }, group: ['source_group'], limit: -1 },
     ]);
   });
 });

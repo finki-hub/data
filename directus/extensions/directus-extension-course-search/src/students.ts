@@ -118,7 +118,8 @@ export const groupNames = async (read: Reader): Promise<string[]> => {
     .parse(
       await read({
         aggregate: { count: ['id'] },
-        groupBy: ['source_group'],
+        // ItemsService's name for REST's groupBy.
+        group: ['source_group'],
         limit: -1,
       }),
     )
