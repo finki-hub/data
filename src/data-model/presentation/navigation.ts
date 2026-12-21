@@ -85,6 +85,7 @@ export const folders: readonly Folder[] = [
       'student_moodle_links',
       'student_moodle_overrides',
       'master_thesis_students',
+      'bachelor_thesis_students',
       'master_thesis_student_overrides',
     ],
   }),
