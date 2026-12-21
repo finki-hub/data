@@ -8,6 +8,7 @@ import {
   installPublicAccess,
   mcpAccess,
   publicReads,
+  viewerReads,
 } from '../src/data-model/access.js';
 import { dataModelCollectionKeys } from '../src/data-model/collections.js';
 
@@ -31,6 +32,7 @@ const fakeDirectus = (state: {
   readonly fields?: Readonly<Record<string, readonly string[]>>;
   readonly mcpPolicy: null | string;
   readonly readable: Readonly<Record<string, readonly string[]>>;
+  readonly viewerPolicy?: string;
 }) => {
   const calls: Call[] = [];
   const request: DirectusRequest = (path, init) => {
@@ -43,6 +45,11 @@ const fakeDirectus = (state: {
     }
     if (path.startsWith('/access')) {
       return Promise.resolve([{ policy: 'public-policy' }]);
+    }
+    if (path.startsWith('/policies') && path.includes('Viewer')) {
+      return Promise.resolve(
+        state.viewerPolicy === undefined ? [] : [{ id: state.viewerPolicy }],
+      );
     }
     if (path.startsWith('/policies')) {
       return Promise.resolve(
@@ -189,5 +196,43 @@ describe('the public and MCP read permissions', () => {
     ]);
     expect(summary.updated).toEqual(['public courses', 'mcp courses']);
     expect(summary.created).toEqual([]);
+  });
+
+  test('keeps the Viewer policy reading every collection of the model', async () => {
+    const all = installedReads.map(({ collection }) => collection);
+    const { calls, request } = fakeDirectus({
+      fields: { exams: ['id'] },
+      mcpPolicy: 'mcp-policy',
+      readable: {
+        'mcp-policy': all,
+        'public-policy': all,
+        'viewer-policy': dataModelCollectionKeys.filter(
+          (key) => key !== 'students',
+        ),
+      },
+      viewerPolicy: 'viewer-policy',
+    });
+
+    const summary = await installPublicAccess(request);
+
+    expect(viewerReads.map(({ collection }) => collection)).toEqual(
+      dataModelCollectionKeys,
+    );
+    expect(summary.created).toEqual(['viewer students']);
+    expect(summary.updated).toContain('viewer exams');
+    expect(writes(calls).at(-1)).toEqual({
+      body: [
+        {
+          action: 'read',
+          collection: 'students',
+          fields: ['*'],
+          permissions: {},
+          policy: 'viewer-policy',
+          validation: {},
+        },
+      ],
+      method: 'POST',
+      path: '/permissions',
+    });
   });
 });

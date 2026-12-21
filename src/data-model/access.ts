@@ -4,6 +4,7 @@ import type { DirectusRequest } from '../directus-request.js';
 import type { ModelCollectionKey } from '../schema.js';
 
 import { examScheduleFolder } from '../../directus/extensions/directus-extension-data-operations/src/exams/links.js';
+import { dataModelCollectionKeys } from './collections.js';
 
 // Who may read what without signing in: the public policy and the MCP
 // read-only policy (the role of the MCP server's static token) read exactly
@@ -166,6 +167,17 @@ export const mcpAccess = {
   role: 'MCP',
 } as const;
 
+// The policy of the people who may read every collection in the app but
+// change nothing. It is made by hand (its users sign in with SSO); setup
+// only keeps it reading every collection of the model, so a collection
+// added later is never missing from it.
+export const viewerAccess = { policy: 'Viewer' } as const;
+
+// What the Viewer policy reads: every field of every collection.
+export const viewerReads: readonly PublicRead[] = dataModelCollectionKeys.map(
+  (collection) => ({ collection, fields: '*' }),
+);
+
 export type AccessInstallSummary = {
   readonly created: readonly string[];
   readonly skipped: readonly string[];
@@ -263,20 +275,40 @@ const permissionOf = (policy: string, read: InstalledRead) => ({
   validation: {},
 });
 
-// Creates every missing public and MCP read permission, and brings the
-// fields of an existing one up to the declared list (a field the model
-// gains, such as an alias, is readable once setup has run).
+// Creates every missing public, MCP and Viewer read permission, and brings
+// the fields of an existing one up to the declared list (a field the model
+// gains, such as an alias, is readable once setup has run). A project
+// without a Viewer policy is left without one.
 export const installPublicAccess = async (
   request: DirectusRequest,
 ): Promise<AccessInstallSummary> => {
   const created: string[] = [];
   const skipped: string[] = [];
   const updated: string[] = [];
-  const policies = [
-    { label: 'public', policy: await publicPolicy(request) },
-    { label: 'mcp', policy: await mcpPolicy(request, created) },
+  const viewer = await firstId(
+    request,
+    `/policies?fields=id&limit=1&filter[name][_eq]=${encodeURIComponent(viewerAccess.policy)}`,
+  );
+  const policies: Array<{
+    readonly label: string;
+    readonly policy: string;
+    readonly reads: readonly InstalledRead[];
+  }> = [
+    {
+      label: 'public',
+      policy: await publicPolicy(request),
+      reads: installedReads,
+    },
+    {
+      label: 'mcp',
+      policy: await mcpPolicy(request, created),
+      reads: installedReads,
+    },
+    ...(viewer === undefined
+      ? []
+      : [{ label: 'viewer', policy: viewer, reads: viewerReads }]),
   ];
-  for (const { label, policy } of policies) {
+  for (const { label, policy, reads } of policies) {
     const existing = new Map(
       permissionRows
         .parse(
@@ -286,10 +318,8 @@ export const installPublicAccess = async (
         )
         .map((row) => [row.collection, row]),
     );
-    const missing = installedReads.filter(
-      ({ collection }) => !existing.has(collection),
-    );
-    for (const read of installedReads) {
+    const missing = reads.filter(({ collection }) => !existing.has(collection));
+    for (const read of reads) {
       const row = existing.get(read.collection);
       if (row === undefined) {
         created.push(`${label} ${read.collection}`);

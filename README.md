@@ -810,6 +810,11 @@ update the tests that pin it, run `npm test`, then deploy and run setup.
 A new public field also needs adding to the Public policy's read
 permission on the instance.
 
+Setup keeps the **Viewer** policy (read-only Studio users, who sign in with
+SSO; made by hand) reading every field of every collection of the model, so
+a new collection needs nothing more. A project without a policy of that
+name is left alone.
+
 A collection's role in the coordinator (content, source of a calculation,
 derived, staging or status) is declared once in
 `coordination/collection-roles.ts`; after changing it, run
