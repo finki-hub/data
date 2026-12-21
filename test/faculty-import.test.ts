@@ -666,7 +666,7 @@ const answers = (overrides: Record<string, string> = {}) => {
   };
   const json = (url: string): Promise<unknown> => {
     requested.push(url);
-    if (url.startsWith(repositorySite)) {
+    if (url.startsWith(`${repositorySite}/`)) {
       return Promise.resolve(repositoryAnswer);
     }
     return Promise.resolve(url.includes('/media?') ? mediaList : kadarList);
