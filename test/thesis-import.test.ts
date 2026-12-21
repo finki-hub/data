@@ -194,9 +194,9 @@ describe('the thesis import', () => {
       thesisStudentRecordsSql,
       thesisStudentMasterYearsSql,
       thesisStudentOwnThesesSql,
-      thesisStudentOverridesSql,
       ...thesisStudentTables.flatMap((table) => [
         thesisStudentThesesSql(table),
+        thesisStudentOverridesSql(table),
         clearThesisStudentsSql(table),
       ]),
       unmatchedNamesSql,

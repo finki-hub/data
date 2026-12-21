@@ -1,4 +1,4 @@
-import type { StudentOf } from './students.js';
+import type { StudentOf, ThesisOf } from './students.js';
 
 import { splitHistory } from './history.js';
 
@@ -16,11 +16,20 @@ export type ExportRow = {
   readonly students: readonly StudentOf[];
 };
 
+const kindNames = { bachelor: "Bachelor's", master: "Master's" } as const;
+
+// A thesis as one line: its kind, title and year.
+export const thesisLabel = ({ kind, title, year }: ThesisOf): string => {
+  const when = year === null ? '' : ` (${String(year)})`;
+  return `${kindNames[kind]} thesis: ${title}${when}`;
+};
+
 const header = [
   'Name',
   'Mail',
   'Index number',
   'Group',
+  'Theses',
   'Moodle profile (new)',
   'Moodle profile (old)',
   'Courses count',
@@ -45,6 +54,9 @@ export const toCsv = (rows: readonly ExportRow[]): string =>
       row.Mail,
       row.students.map(({ index }) => index).join('\n'),
       row.students.map(({ group }) => group).join('\n'),
+      row.students
+        .flatMap(({ theses = [] }) => theses.map(thesisLabel))
+        .join('\n'),
       row.Profile_new,
       row.Profile_old,
       row['Courses Count'],

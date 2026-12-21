@@ -678,7 +678,14 @@ describe('CSV export', () => {
         Name: 'Ана Петрова',
         Profile_new: 'https://profiles.example/new',
         students: [
-          { group: '2022', index: '221001' },
+          {
+            group: '2022',
+            index: '221001',
+            theses: [
+              { kind: 'bachelor', title: 'Дипломска', year: 2_025 },
+              { kind: 'master', title: 'Магистерска', year: null },
+            ],
+          },
           { group: 'Стари', index: '9994' },
         ],
       },
@@ -686,8 +693,8 @@ describe('CSV export', () => {
 
     expect(csv).toBe(
       [
-        '\u{FEFF}"Name","Mail","Index number","Group","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"',
-        '"Ана Петрова","","221001\n9994","2022\nСтари","https://profiles.example/new","","2","Алгоритми","Алгоритми\nБази ""1"""',
+        '\u{FEFF}"Name","Mail","Index number","Group","Theses","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"',
+        '"Ана Петрова","","221001\n9994","2022\nСтари","Bachelor\'s thesis: Дипломска (2025)\nMaster\'s thesis: Магистерска","https://profiles.example/new","","2","Алгоритми","Алгоритми\nБази ""1"""',
         '',
       ].join('\r\n'),
     );
@@ -704,7 +711,9 @@ describe('CSV export', () => {
       },
     ]).split('\r\n', 2);
 
-    expect(row).toBe(`"'=HYPERLINK(""x"")","'+1","","","","","","","'-A\n@B"`);
+    expect(row).toBe(
+      `"'=HYPERLINK(""x"")","'+1","","","","","","","","'-A\n@B"`,
+    );
   });
 
   test('takes the search criteria without a page', () => {

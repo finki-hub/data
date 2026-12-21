@@ -94,8 +94,8 @@ const derivedCollection = (collection: string): boolean =>
 
 describe('target collections', () => {
   test('declares every collection exactly once, the imported content first', () => {
-    expect(dataModelCollectionKeys).toHaveLength(65);
-    expect(new Set(dataModelCollectionKeys).size).toBe(65);
+    expect(dataModelCollectionKeys).toHaveLength(66);
+    expect(new Set(dataModelCollectionKeys).size).toBe(66);
     expect(dataModelCollectionKeys.slice(0, 10)).toEqual([
       'courses',
       'staff',
@@ -334,6 +334,7 @@ describe('domain keys', () => {
       'index master_thesis_students (student)',
       'unique bachelor_thesis_students (thesis)',
       'index bachelor_thesis_students (student)',
+      'unique bachelor_thesis_student_overrides (student_name)',
       'unique master_thesis_student_overrides (student_name)',
     ]);
 

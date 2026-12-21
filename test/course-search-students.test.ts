@@ -5,6 +5,7 @@ import { buildSearchQuery } from '../directus/extensions/directus-extension-cour
 import {
   groupNames,
   indexMatchIds,
+  isForbidden,
   isIndexQuery,
   studentsOf,
   withStudents,
@@ -17,6 +18,20 @@ const readGroups = async () =>
     count: { id: 1 },
     source_group,
   }));
+
+// One account linked to student 7.
+const readLinked = async () => [
+  {
+    moodle_user: 3,
+    student: { id: 7, index_number: '221001', source_group: '2022' },
+  },
+];
+
+// Student 7's bachelor's thesis, and another student's.
+const readBachelor = async () => [
+  { student: 7, thesis: { title: 'Дипломска', year: 2_025 } },
+  { student: 8, thesis: { title: 'Друга', year: 2_024 } },
+];
 
 describe('Search by student', () => {
   test('reads digits, or ext and digits, as an index number', () => {
@@ -84,7 +99,7 @@ describe('Search by student', () => {
         ? [
             {
               moodle_user: 3,
-              student: { index_number: '221001', source_group: '2022' },
+              student: { id: 7, index_number: '221001', source_group: '2022' },
             },
           ]
         : [];
@@ -98,9 +113,55 @@ describe('Search by student', () => {
       { moodle_user: { _in: [501] } },
     ]);
     expect(withStudents([{ id: 3 }, { id: 4 }], students)).toEqual([
-      { id: 3, students: [{ group: '2022', index: '221001' }] },
+      { id: 3, students: [{ group: '2022', index: '221001', theses: [] }] },
       { id: 4, students: [] },
     ]);
+  });
+
+  test("gives each student their theses, bachelor's first, and none to a reader it lacks", async () => {
+    const queries: Query[] = [];
+    const master = async (query: Query) => {
+      queries.push(query);
+      return [{ student: 7, thesis: { title: 'Магистерска', year: 2_026 } }];
+    };
+
+    const students = await studentsOf(readLinked, [3], {
+      bachelor: readBachelor,
+      master,
+    });
+
+    expect(queries).toEqual([
+      {
+        fields: ['student', 'thesis.title', 'thesis.year'],
+        filter: { student: { _in: [7] } },
+        limit: -1,
+        sort: ['thesis.year'],
+      },
+    ]);
+    expect(students.get('3')?.[0]?.theses).toEqual([
+      { kind: 'bachelor', title: 'Дипломска', year: 2_025 },
+      { kind: 'master', title: 'Магистерска', year: 2_026 },
+    ]);
+    await expect(studentsOf(readLinked, [3], { master })).resolves.toEqual(
+      new Map([
+        [
+          '3',
+          [
+            {
+              group: '2022',
+              index: '221001',
+              theses: [{ kind: 'master', title: 'Магистерска', year: 2_026 }],
+            },
+          ],
+        ],
+      ]),
+    );
+  });
+
+  test('reads a forbidden read as Directus raises it', () => {
+    expect(isForbidden({ code: 'FORBIDDEN', status: 403 })).toBeTruthy();
+    expect(isForbidden(new Error('boom'))).toBe(false);
+    expect(isForbidden(null)).toBe(false);
   });
 
   test('offers the groups newest year first, then the others', async () => {

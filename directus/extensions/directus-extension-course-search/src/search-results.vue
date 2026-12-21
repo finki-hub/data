@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import type { Person, SearchController } from './index.js';
 
 import { countText } from './count-text.js';
+import { thesisLabel } from './csv.js';
 import { profileUrl, splitHistory } from './history.js';
 
 const { people, sort } = defineProps<{
@@ -90,12 +91,20 @@ function toggleSort() {
               class="email"
               >{{ person.Mail }}</span
             >
-            <span
+            <template
               v-for="student in person.students"
               :key="student.index"
-              class="student"
-              >Index {{ student.index }} · {{ student.group }}</span
             >
+              <span class="student"
+                >Index {{ student.index }} · {{ student.group }}</span
+              >
+              <span
+                v-for="thesis in student.theses"
+                :key="`${thesis.kind}-${thesis.title}`"
+                class="student thesis"
+                >{{ thesisLabel(thesis) }}</span
+              >
+            </template>
           </td>
           <td class="profiles">
             <a
@@ -216,6 +225,9 @@ a {
 }
 a:hover {
   text-decoration: underline;
+}
+.thesis {
+  overflow-wrap: anywhere;
 }
 .email,
 .student {

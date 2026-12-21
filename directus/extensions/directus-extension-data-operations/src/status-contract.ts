@@ -120,7 +120,12 @@ const attentionView = z.object({
   thesisStudents: z.object({
     count,
     items: z.array(
-      z.object({ link: text, name: text, year: z.number().int().nullable() }),
+      z.object({
+        kind: z.enum(['bachelor', 'master']),
+        link: text,
+        name: text,
+        year: z.number().int().nullable(),
+      }),
     ),
   }),
   unmatched: z.object({

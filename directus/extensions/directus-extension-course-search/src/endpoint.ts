@@ -39,9 +39,11 @@ import {
   groupCondition,
   groupNames,
   indexMatchIds,
+  isForbidden,
   isIndexQuery,
   type StudentOf,
   studentsOf,
+  type ThesisReaders,
   withStudents,
 } from './students.js';
 
@@ -306,6 +308,35 @@ const studentLookups = ({
     return (query) => links.readByQuery(query);
   };
 
+  // A reader of each kind's thesis students that the user may read: a
+  // user without the permission sees no theses rather than a failed
+  // search.
+  const thesisReaders = async (
+    accountability: Accountability | undefined,
+  ): Promise<ThesisReaders> => {
+    const schema = await getSchema();
+    const readers: ThesisReaders = {};
+    for (const [kind, collection] of [
+      ['bachelor', 'bachelor_thesis_students'],
+      ['master', 'master_thesis_students'],
+    ] as const) {
+      if (!Object.hasOwn(schema.collections, collection)) continue;
+      const items = new services.ItemsService(collection, {
+        accountability,
+        schema,
+      });
+      readers[kind] = async (query) => {
+        try {
+          return await items.readByQuery(query);
+        } catch (error) {
+          if (isForbidden(error)) return [];
+          throw error;
+        }
+      };
+    }
+    return readers;
+  };
+
   // The rows of a page or an export with the students linked to each.
   const addStudents = async <T extends { readonly id?: unknown }>(
     accountability: Accountability | undefined,
@@ -317,7 +348,9 @@ const studentLookups = ({
     );
     return withStudents(
       rows,
-      read === undefined ? new Map() : await studentsOf(read, ids),
+      read === undefined
+        ? new Map()
+        : await studentsOf(read, ids, await thesisReaders(accountability)),
     );
   };
 

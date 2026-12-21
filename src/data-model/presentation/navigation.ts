@@ -87,6 +87,7 @@ export const folders: readonly Folder[] = [
       'master_thesis_students',
       'bachelor_thesis_students',
       'master_thesis_student_overrides',
+      'bachelor_thesis_student_overrides',
     ],
   }),
   sidebarFolder({

@@ -175,6 +175,7 @@ const collectionRoles = [
   content('doctoral_dissertations'),
   content('student_moodle_overrides'),
   content('master_thesis_student_overrides'),
+  content('bachelor_thesis_student_overrides'),
   {
     caseLast: true,
     collection: 'academic_years',
@@ -265,7 +266,7 @@ const collectionRoles = [
   {
     collection: 'bachelor_thesis_students',
     guard: {
-      hint: 'Source: bachelor_theses, students; rebuilt by Data / Import theses and after an edit of a student',
+      hint: 'Source: bachelor_theses, students, bachelor_thesis_student_overrides; rebuilt by Data / Import theses and after an edit of a student or a manual thesis student',
       writer: 'thesis_writer',
       writtenBy: 'thesis import',
     },
