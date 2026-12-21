@@ -265,6 +265,7 @@ const englishLabels: readonly string[] = [
   'students.source_group: Group',
   'students.council_memberships: Council memberships',
   'students.moodle_link: Moodle account',
+  "students.master_theses: Master's theses",
   'course_equivalencies: Equivalencies / Equivalency',
   'course_equivalencies.course: Course',
   'course_equivalencies.members: Members',
@@ -621,6 +622,14 @@ const englishLabels: readonly string[] = [
   'student_moodle_overrides: Manual Moodle links / Manual Moodle link',
   'student_moodle_overrides.student: Student',
   'student_moodle_overrides.moodle_id: Profile number',
+  'master_thesis_students: Thesis students / Thesis student',
+  'master_thesis_students.thesis: Thesis',
+  'master_thesis_students.student: Student',
+  'master_thesis_students.match: Match',
+  'master_thesis_students.candidates: Candidates',
+  'master_thesis_student_overrides: Manual thesis students / Manual thesis student',
+  'master_thesis_student_overrides.student_name: Student name',
+  'master_thesis_student_overrides.student: Student',
 ];
 
 // The label of every scraper field, as `<field>: <label>` in declaration

@@ -30,6 +30,7 @@ const fakeSql = (answers: {
   readonly stale: readonly unknown[];
   readonly students?: readonly unknown[];
   readonly theses?: readonly unknown[];
+  readonly thesisStudents?: readonly unknown[];
   readonly unmatched: readonly unknown[];
 }) => {
   const calls: Array<{ bindings: unknown; sql: string }> = [];
@@ -44,6 +45,9 @@ const fakeSql = (answers: {
       }
       if (statement.includes('thesis_names')) {
         return Promise.resolve({ rows: answers.theses ?? [] });
+      }
+      if (statement.includes('master_thesis_students')) {
+        return Promise.resolve({ rows: answers.thesisStudents ?? [] });
       }
       if (statement.includes('student_moodle_links')) {
         return Promise.resolve({ rows: answers.students ?? [] });
@@ -123,6 +127,10 @@ describe('Needs attention', () => {
           name: 'Theses',
           stale: false,
         },
+      ],
+      thesisStudents: [
+        { id: 12, student_name: 'Ана Анова', total: '2', year: 2_014 },
+        { id: 13, student_name: 'Марко Марков', total: '2', year: null },
       ],
       theses: [
         {
@@ -212,6 +220,21 @@ describe('Needs attention', () => {
           },
         ],
       },
+      thesisStudents: {
+        count: 2,
+        items: [
+          {
+            link: '/content/master_thesis_students/12',
+            name: 'Ана Анова',
+            year: 2_014,
+          },
+          {
+            link: '/content/master_thesis_students/13',
+            name: 'Марко Марков',
+            year: null,
+          },
+        ],
+      },
       unmatched: {
         count: 1,
         items: [
@@ -230,6 +253,7 @@ describe('Needs attention', () => {
         '["ambiguous","years_disagree","similar_only","manual_missing","manual_conflict"]',
         attentionListLimit,
       ],
+      [attentionListLimit],
       [staleAfterHours, staleAfterHours, staleAfterHours, staleAfterHours],
     ]);
     // A course left uncounted on purpose, and an uncounted line of an
@@ -272,6 +296,8 @@ describe('Needs attention', () => {
     expect(calls[6]?.sql).toContain(
       'ORDER BY length(s.index_number) = 6 DESC, s.index_number DESC',
     );
+    // Only the theses several students could be the student of.
+    expect(calls[7]?.sql).toContain("WHERE l.match = 'ambiguous'");
   });
 });
 
@@ -287,6 +313,7 @@ describe('Needs attention, empty and totalled', () => {
       stale: [],
       students: { count: 0, items: [] },
       theses: { count: 0, items: [] },
+      thesisStudents: { count: 0, items: [] },
       unmatched: { count: 0, items: [] },
     });
   });
@@ -301,6 +328,7 @@ describe('Needs attention, empty and totalled', () => {
         stale: [{ flow: 'Data / Import theses', lastAt: null, name: 'Theses' }],
         students: { count: 7, items: [] },
         theses: { count: 6, items: [] },
+        thesisStudents: { count: 2, items: [] },
         unmatched: { count: 3, items: [] },
       },
       domains: [
@@ -321,7 +349,7 @@ describe('Needs attention, empty and totalled', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(30);
+    expect(attentionTotal(status)).toBe(32);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

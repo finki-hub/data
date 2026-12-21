@@ -360,6 +360,7 @@ const viewOf = () =>
       lookalikes: { count: 0, items: [] },
       stale: [],
       students: { count: 0, items: [] },
+      thesisStudents: { count: 0, items: [] },
       theses: { count: 0, items: [] },
       unmatched: { count: 0, items: [] },
     },

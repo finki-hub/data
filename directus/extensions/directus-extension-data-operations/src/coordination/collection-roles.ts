@@ -174,6 +174,7 @@ const collectionRoles = [
   content('course_accreditation_staff'),
   content('doctoral_dissertations'),
   content('student_moodle_overrides'),
+  content('master_thesis_student_overrides'),
   {
     caseLast: true,
     collection: 'academic_years',
@@ -250,6 +251,17 @@ const collectionRoles = [
   thesisDerived('bachelor_thesis_staff'),
   thesisDerived('master_theses'),
   thesisDerived('master_thesis_staff'),
+  // The thesis import writes it with the theses; an edit of a student or a
+  // manual thesis student rebuilds it (thesis-student-rebuild.ts).
+  {
+    collection: 'master_thesis_students',
+    guard: {
+      hint: 'Source: master_theses, students, master_thesis_student_overrides; rebuilt by Data / Import theses and after an edit of a student or a manual thesis student',
+      writer: 'thesis_writer',
+      writtenBy: 'thesis import',
+    },
+    role: 'derived',
+  },
   // The faculty structure import writes all four, and the photo, biography
   // and council flag of staff (columns of a hand-kept table, which Studio
   // does not offer for editing).

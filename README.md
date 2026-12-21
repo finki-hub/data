@@ -586,6 +586,34 @@ posts how many students wait, without naming them, and posts again when the
 rows catch up. The Search bookmark finds a student's account by index
 number and shows the index numbers of its results.
 
+## Master's theses' students
+
+**Thesis students** (`master_thesis_students`, People) gives every
+master's thesis its student. The thesis system names its own theses'
+students by index number (**Index number**); FINKI's sheet of the older
+theses, which masters-api merges in, names them only by name. Those are
+matched to a student by name, in any word order and either script, with
+the year of the index number against the year of the defence: a master's
+index number is given 1 to 4 years before it.
+
+- **Name and year**: the one student of the name whose index year fits.
+- **Name only**: the one student of the name, whose year does not fit:
+  often their bachelor's index number, the master's one missing from the
+  student list.
+- **Similar name and year**: no student carries the name, but one with the
+  same words but for spelling, a word more or less or one typo has a
+  fitting year.
+- **Several students**: more than one fits; Needs attention lists them,
+  with the candidates on the row. **Manual thesis students**
+  (`master_thesis_student_overrides`) settles every thesis of a name: a
+  student, or none.
+- **No student**: no student record carries the name (mostly defences of
+  2012 to 2016, before the student list's groups).
+
+The thesis import rebuilds the rows with the theses, and an edit of a
+student or a manual thesis student rebuilds them again. Both collections
+are private; the thesis itself stays as its source gives it.
+
 ## The Data operations dashboard
 
 **Insights → Data operations** starts with **Needs attention**, the data
@@ -595,6 +623,8 @@ that is not linked up yet, each row linking to where it is fixed:
   schedule import when it has not succeeded for 26 hours;
 - schedules of finki.ukim.mk the exam import could not take, and exam
   sessions whose file it could not read;
+- master's theses several students could be the student of (see
+  [Master's theses' students](#masters-theses-students));
 - students whose Moodle account the names and years could not settle,
   newest first, each linking to its row with the candidate accounts (see
   [Students' Moodle accounts](#students-moodle-accounts));

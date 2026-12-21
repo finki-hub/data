@@ -128,6 +128,8 @@ describe('navigation', () => {
         'students',
         'student_moodle_links',
         'student_moodle_overrides',
+        'master_thesis_students',
+        'master_thesis_student_overrides',
       ],
       folder_teaching: [
         'course_teaching',

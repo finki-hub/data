@@ -1,0 +1,118 @@
+import { describe, expect, test } from 'vitest';
+
+import {
+  matchThesisStudents,
+  type StudentRecord,
+} from '../directus/extensions/directus-extension-data-operations/src/theses/students.js';
+import { thesisStudentInputs } from '../directus/extensions/directus-extension-data-operations/src/thesis-student-rebuild.js';
+
+const students: StudentRecord[] = [
+  { group: '2021', id: 1, index: '211001', name: 'Петров Марко' },
+  { group: '2016', id: 2, index: '161001', name: 'Ана Анова' },
+  { group: '2012', id: 3, index: '121001', name: 'Ана Анова' },
+  { group: '2019', id: 4, index: '191001', name: 'Јована Јовановска' },
+  { group: '2019', id: 5, index: '191002', name: 'Јована Јовановска' },
+  { group: 'Стари', id: 6, index: '9994', name: 'Стојан Стојанов' },
+  { group: '2020', id: 7, index: '201001', name: 'Ѓорѓи Ѓорѓиевски' },
+];
+
+const thesis = (
+  id: number,
+  name: null | string,
+  {
+    index = null,
+    year = null,
+  }: { index?: null | string; year?: null | number },
+) => ({ id, index, name, year });
+
+describe("the student of a master's thesis", () => {
+  test('takes the index number the thesis gives', () => {
+    expect(
+      matchThesisStudents(
+        [thesis(1, 'Марко Петров', { index: '211001', year: 2_026 })],
+        students,
+      ),
+    ).toEqual([{ candidates: null, match: 'index', student: 1, thesis: 1 }]);
+  });
+
+  test('takes the student of the name whose index year fits the defence', () => {
+    // 2016 is two years before the defence; 2012 is six.
+    expect(
+      matchThesisStudents([thesis(2, 'Анова Ана', { year: 2_018 })], students),
+    ).toEqual([
+      { candidates: null, match: 'name_and_year', student: 2, thesis: 2 },
+    ]);
+  });
+
+  test('leaves several fitting students to a person, listing them', () => {
+    expect(
+      matchThesisStudents(
+        [thesis(3, 'Јована Јовановска', { year: 2_022 })],
+        students,
+      ),
+    ).toEqual([
+      {
+        candidates:
+          '191001 Јована Јовановска (2019)\n191002 Јована Јовановска (2019)',
+        match: 'ambiguous',
+        student: null,
+        thesis: 3,
+      },
+    ]);
+  });
+
+  test('takes the only student of the name when no year fits', () => {
+    expect(
+      matchThesisStudents(
+        [thesis(4, 'Стојан Стојанов', { year: 2_013 })],
+        students,
+      ),
+    ).toEqual([{ candidates: null, match: 'name', student: 6, thesis: 4 }]);
+  });
+
+  test('takes one similar name whose year fits, and nothing without one', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(5, 'Горги Горгиевски', { year: 2_023 }),
+          thesis(6, 'Никој Никого', { year: 2_023 }),
+        ],
+        students,
+      ),
+    ).toEqual([
+      {
+        candidates: '201001 Ѓорѓи Ѓорѓиевски (2020)',
+        match: 'similar_name',
+        student: 7,
+        thesis: 5,
+      },
+      { candidates: null, match: 'no_student', student: null, thesis: 6 },
+    ]);
+  });
+
+  test('lets a manual student settle every thesis of the name', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(7, 'Јована Јовановска', { year: 2_022 }),
+          thesis(8, 'Ана Анова', { year: 2_018 }),
+        ],
+        students,
+        [
+          { name: 'Јовановска Јована', student: 5 },
+          { name: 'Ана Анова', student: null },
+        ],
+      ),
+    ).toEqual([
+      { candidates: null, match: 'manual', student: 5, thesis: 7 },
+      { candidates: null, match: 'manual_none', student: null, thesis: 8 },
+    ]);
+  });
+
+  test('rebuilds after an edit of a student or a manual thesis student', () => {
+    expect(thesisStudentInputs).toEqual([
+      'students',
+      'master_thesis_student_overrides',
+    ]);
+  });
+});

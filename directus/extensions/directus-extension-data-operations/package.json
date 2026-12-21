@@ -30,6 +30,7 @@
       { "type": "hook", "name": "finki-hub-teaching-rebuild", "source": "src/teaching-rebuild.ts" },
       { "type": "operation", "name": "finki-hub-thesis-import", "source": { "app": "src/thesis-import-app.ts", "api": "src/thesis-import.ts" } },
       { "type": "hook", "name": "finki-hub-thesis-rebuild", "source": "src/thesis-rebuild.ts" },
+      { "type": "hook", "name": "finki-hub-thesis-student-rebuild", "source": "src/thesis-student-rebuild.ts" },
       { "type": "operation", "name": "finki-hub-exam-import", "source": { "app": "src/exam-import-app.ts", "api": "src/exam-import.ts" } },
       { "type": "hook", "name": "finki-hub-exam-rebuild", "source": "src/exam-rebuild.ts" },
       { "type": "hook", "name": "finki-hub-student-link-rebuild", "source": "src/student-link-rebuild.ts" },

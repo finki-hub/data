@@ -18,6 +18,7 @@ import {
   thesisLockSql,
   unmatchedNamesSql,
 } from './sql.js';
+import { rebuildThesisStudents } from './student-rebuild.js';
 import {
   bachelorTable,
   masterTable,
@@ -169,6 +170,8 @@ export const runThesisImport = async (
       await run(client, insertThesesSql(thesis), [json(values)]);
     }
     const committee = await rebuildCommittee(client);
+    // The new theses' ids: their students again.
+    await rebuildThesisStudents(client);
     const unmatched = await run(client, unmatchedNamesSql);
     return {
       bachelors: bachelors.length,
