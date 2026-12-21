@@ -32,6 +32,7 @@ import {
   clearThesisStudentsSql,
   thesisStudentMasterYearsSql,
   thesisStudentOverridesSql,
+  thesisStudentOwnThesesSql,
   thesisStudentRecordsSql,
   thesisStudentTables,
   thesisStudentThesesSql,
@@ -192,6 +193,7 @@ describe('the thesis import', () => {
       openGuardSql('master_thesis_students'),
       thesisStudentRecordsSql,
       thesisStudentMasterYearsSql,
+      thesisStudentOwnThesesSql,
       thesisStudentOverridesSql,
       ...thesisStudentTables.flatMap((table) => [
         thesisStudentThesesSql(table),

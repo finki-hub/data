@@ -25,9 +25,19 @@ const thesis = (
   name: null | string,
   {
     index = null,
+    mentor = null,
     year = null,
-  }: { index?: null | string; year?: null | number },
-) => ({ id, index, name, year });
+  }: { index?: null | string; mentor?: null | string; year?: null | number },
+) => ({ id, index, mentor, name, year });
+
+// The two Јованас, the first with a bachelor's thesis of their own.
+const withThesis = (own: { mentor: string; year: number }) =>
+  students.map((student) =>
+    student.id === 4 ? { ...student, theses: [{ id: 50, ...own }] } : student,
+  );
+
+const jovanas =
+  '191001 Јована Јовановска (2019)\n191002 Јована Јовановска (2019)';
 
 describe("the student of a master's thesis", () => {
   test('takes the index number the thesis gives', () => {
@@ -161,6 +171,85 @@ describe("the student of a master's thesis", () => {
       { candidates: null, match: 'index', student: 1, thesis: 11 },
       // 2016 is a year before: too close for a bachelor's thesis; 2012 fits.
       { candidates: null, match: 'name_and_year', student: 3, thesis: 12 },
+    ]);
+  });
+
+  test("rules out a student whose own bachelor's thesis came after the defence", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(13, jovana, { year: 2_022 })],
+        withThesis({ mentor: 'Анастас Мишев', year: 2_023 }),
+      ),
+    ).toEqual([
+      {
+        candidates: jovanas,
+        match: 'name_and_theses',
+        student: 5,
+        thesis: 13,
+      },
+    ]);
+  });
+
+  test("takes, as a hint, the one whose bachelor's thesis had the mentor", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(14, jovana, { mentor: 'Мишев Анастас', year: 2_022 })],
+        withThesis({ mentor: 'Анастас Мишев', year: 2_021 }),
+      ),
+    ).toEqual([
+      {
+        candidates: jovanas,
+        match: 'name_and_mentor',
+        student: 4,
+        thesis: 14,
+      },
+    ]);
+  });
+
+  test('takes the one similar name enrolled before the thesis, outside the window', () => {
+    // A typo, and 2016 is nine years before.
+    expect(
+      matchThesisStudents(
+        [thesis(15, 'Ана Аннова', { year: 2_025 })],
+        students,
+      ),
+    ).toEqual([
+      {
+        candidates: '161001 Ана Анова (2016)\n121001 Ана Анова (2012)',
+        match: 'no_student',
+        student: null,
+        thesis: 15,
+      },
+    ]);
+    expect(
+      matchThesisStudents(
+        [thesis(16, 'Ѓорѓи Ѓорѓиевскии', { year: 2_026 })],
+        students,
+      ),
+    ).toEqual([
+      {
+        candidates: '201001 Ѓорѓи Ѓорѓиевски (2020)',
+        match: 'similar_name',
+        student: 7,
+        thesis: 16,
+      },
+    ]);
+  });
+
+  test("rules out a student with another bachelor's thesis of their own", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(17, jovana, { index: '999999', year: 2_023 })],
+        withThesis({ mentor: 'Анастас Мишев', year: 2_023 }),
+        { kind: bachelorThesisKind },
+      ),
+    ).toEqual([
+      {
+        candidates: jovanas,
+        match: 'name_and_theses',
+        student: 5,
+        thesis: 17,
+      },
     ]);
   });
 

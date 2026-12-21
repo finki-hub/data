@@ -600,15 +600,23 @@ to 4 years before the defence, a bachelor's 2 to 10 before the submission.
 A student who enrolled after the thesis is never its student.
 
 - **Name and year**: the one student of the name whose index year fits.
+- **Name, the others ruled out by their theses**: several fit, and the
+  bachelor's theses under their index numbers rule out all but one: one
+  submitted after the master's defence, or, for a bachelor's thesis, any
+  other bachelor's thesis of their own.
 - **Name, year and master's courses**: several fit, and only one of them
   took master's courses (second cycle, as the Moodle counts count them)
   in the years before the defence.
+- **Name and bachelor's mentor (a hint)**: several fit, and only one had
+  the master's thesis's mentor as their bachelor's mentor. Likely, not
+  proven: check these first if a match looks wrong.
 - **Name only**: the one student of the name who enrolled before the
   thesis, whose year does not fit: for a master's thesis often their
   bachelor's index number, the master's one missing from the student list.
-- **Similar name and year**: no student carries the name, but one with the
-  same words but for spelling, a word more or less or one typo has a
-  fitting year.
+- **Similar name**: no student carries the name, but one with the same
+  words but for spelling, a word more or less (a married name) or one typo
+  has a fitting year, or is the only such student who enrolled before the
+  thesis.
 - **Several students**: more than one fits. Needs attention lists the
   master's theses, with the candidates on the row; **Manual thesis
   students** (`master_thesis_student_overrides`) settles every master's

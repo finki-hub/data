@@ -5,13 +5,18 @@
 // How a thesis's student was found: by the index number the thesis gives,
 // set by hand, the only student of the name whose index year fits the
 // thesis, the one of several who took master's courses before the
-// defence, the only student of the name who enrolled before it, or the
-// only student with a similar name whose index year fits.
+// defence, the one of several left once their own bachelor's theses rule
+// the others out, the one of several whose bachelor's thesis had the
+// mentor (a hint), the only student of the name who enrolled before it,
+// or the only student with a similar name whose year fits or who enrolled
+// before it.
 export const thesisStudentMethods = [
   'index',
   'manual',
   'name_and_year',
   'name_and_courses',
+  'name_and_theses',
+  'name_and_mentor',
   'name',
   'similar_name',
 ] as const;
