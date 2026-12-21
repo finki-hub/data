@@ -36,6 +36,9 @@ const withThesis = (own: { mentor: string; year: number }) =>
     student.id === 4 ? { ...student, theses: [{ id: 50, ...own }] } : student,
   );
 
+// A mentor of a bachelor's thesis.
+const mishev = 'Анастас Мишев';
+
 const jovanas =
   '191001 Јована Јовановска (2019)\n191002 Јована Јовановска (2019)';
 
@@ -178,7 +181,7 @@ describe("the student of a master's thesis", () => {
     expect(
       matchThesisStudents(
         [thesis(13, jovana, { year: 2_022 })],
-        withThesis({ mentor: 'Анастас Мишев', year: 2_023 }),
+        withThesis({ mentor: mishev, year: 2_023 }),
       ),
     ).toEqual([
       {
@@ -194,7 +197,7 @@ describe("the student of a master's thesis", () => {
     expect(
       matchThesisStudents(
         [thesis(14, jovana, { mentor: 'Мишев Анастас', year: 2_022 })],
-        withThesis({ mentor: 'Анастас Мишев', year: 2_021 }),
+        withThesis({ mentor: mishev, year: 2_021 }),
       ),
     ).toEqual([
       {
@@ -240,7 +243,7 @@ describe("the student of a master's thesis", () => {
     expect(
       matchThesisStudents(
         [thesis(17, jovana, { index: '999999', year: 2_023 })],
-        withThesis({ mentor: 'Анастас Мишев', year: 2_023 }),
+        withThesis({ mentor: mishev, year: 2_023 }),
         { kind: bachelorThesisKind },
       ),
     ).toEqual([
@@ -250,6 +253,98 @@ describe("the student of a master's thesis", () => {
         student: 5,
         thesis: 17,
       },
+    ]);
+  });
+
+  // One person's bachelor's and master's records, and a later namesake.
+  const marija = 'Марија Јанева';
+  const degrees: StudentRecord[] = [
+    { group: '2013', id: 21, index: '131049', name: marija },
+    { group: '2017', id: 22, index: '179009', name: marija },
+    { group: '2021', id: 23, index: '215027', name: marija },
+  ];
+  const marijas =
+    '131049 Марија Јанева (2013)\n179009 Марија Јанева (2017)\n215027 Марија Јанева (2021)';
+
+  test("takes the master's student of the name for a master's thesis", () => {
+    // 2021 fits the year alone, but a bachelor's student wrote no master's.
+    expect(
+      matchThesisStudents([thesis(18, marija, { year: 2_022 })], degrees),
+    ).toEqual([
+      {
+        candidates: marijas,
+        match: 'name_and_degree',
+        student: 22,
+        thesis: 18,
+      },
+    ]);
+  });
+
+  test("never takes a master's student for a bachelor's thesis", () => {
+    // Both 2013 and 2017 fit 2020; the 2017 one is a master's student.
+    expect(
+      matchThesisStudents(
+        [thesis(19, marija, { index: '999999', year: 2_020 })],
+        degrees,
+        { kind: bachelorThesisKind },
+      ),
+    ).toEqual([
+      {
+        candidates: marijas,
+        match: 'name_and_degree',
+        student: 21,
+        thesis: 19,
+      },
+    ]);
+  });
+
+  test("keeps a master's thesis's bachelor's students when the name has no master's one", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(20, marija, { year: 2_016 })],
+        degrees.filter(({ id }) => id !== 22),
+      ),
+    ).toEqual([
+      { candidates: null, match: 'name_and_year', student: 21, thesis: 20 },
+    ]);
+  });
+
+  test('takes the index number a thesis pads with zeros', () => {
+    expect(
+      matchThesisStudents(
+        [thesis(21, 'Стојан Стојанов', { index: '009994', year: 2_016 })],
+        students,
+        { kind: bachelorThesisKind },
+      ),
+    ).toEqual([{ candidates: null, match: 'index', student: 6, thesis: 21 }]);
+  });
+
+  test("tells several apart by a bachelor's thesis in the year of the defence", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(22, jovana, { year: 2_023 })],
+        withThesis({ mentor: mishev, year: 2_023 }),
+      ),
+    ).toEqual([
+      {
+        candidates: jovanas,
+        match: 'name_and_theses',
+        student: 5,
+        thesis: 22,
+      },
+    ]);
+  });
+
+  test("keeps a lone student whose bachelor's thesis is of the defence's year", () => {
+    expect(
+      matchThesisStudents(
+        [thesis(23, jovana, { year: 2_023 })],
+        withThesis({ mentor: mishev, year: 2_023 }).filter(
+          ({ id }) => id !== 5,
+        ),
+      ),
+    ).toEqual([
+      { candidates: null, match: 'name_and_year', student: 4, thesis: 23 },
     ]);
   });
 

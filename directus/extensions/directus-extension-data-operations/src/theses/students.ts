@@ -14,7 +14,10 @@ import { type ThesisStudentState } from './student-vocabulary.js';
 // against the year of the thesis: a master's index number is given a year
 // or a few before the defence, a bachelor's a few more before the
 // submission. A student who enrolled after the thesis is never its
-// student, nor is one whose own bachelor's thesis rules it out. Pure.
+// student, nor is one whose own bachelor's thesis rules it out, and the
+// index number tells the degree: a master's thesis takes a master's
+// student of the name over a bachelor's one, and a bachelor's thesis never
+// takes a master's student. Pure.
 
 export type OwnThesis = {
   readonly id: number;
@@ -41,6 +44,9 @@ export type ThesisKind = {
   // Whether master's courses in the years before the thesis tell
   // students of one name apart.
   readonly masterCourses: boolean;
+  // Whether the thesis is a master's: its student holds a master's index
+  // number when one of the name could be theirs.
+  readonly masterDegree: boolean;
   // Which of a student's own bachelor's theses rule them out: one
   // submitted after a master's defence (they had not graduated), or any
   // other one for a bachelor's thesis (they have theirs). A master's
@@ -61,6 +67,7 @@ export const masterThesisKind: ThesisKind = {
   earliest: 1,
   latest: 4,
   masterCourses: true,
+  masterDegree: true,
   ownTheses: 'later',
 };
 
@@ -68,6 +75,7 @@ export const bachelorThesisKind: ThesisKind = {
   earliest: 2,
   latest: 10,
   masterCourses: false,
+  masterDegree: false,
   ownTheses: 'other',
 };
 
@@ -89,6 +97,13 @@ export type ThesisStudentOverride = {
 };
 
 const groupPattern = /^\d{4}$/u;
+
+// A master's index number: the year, then 9 (a bachelor's never has it).
+const masterIndexPattern = /^\d{2}9\d{3}$/u;
+
+// A thesis can pad an index number with zeros (00210); a student's has
+// none.
+const leadingZeros = /^0+(?=\d)/u;
 
 type Student = StudentRecord & {
   readonly words: readonly string[];
@@ -123,6 +138,13 @@ const ruledOut = (kind: ThesisKind, student: Student, thesis: ThesisRow) =>
       : own.year !== null && thesis.year !== null && own.year > thesis.year,
   );
 
+// Their bachelor's thesis was submitted in the year of the master's
+// defence: it tells several students apart, but rules out no lone one.
+const sameYear = (student: Student, thesis: ThesisRow): boolean =>
+  (student.theses ?? []).some(
+    (own) => own.year !== null && own.year === thesis.year,
+  );
+
 // Their bachelor's thesis had the master's thesis's mentor.
 const sameMentor = (student: Student, thesis: ThesisRow): boolean => {
   const mentor = nameKey(thesis.mentor ?? '');
@@ -130,6 +152,23 @@ const sameMentor = (student: Student, thesis: ThesisRow): boolean => {
     mentor !== '' &&
     (student.theses ?? []).some((own) => nameKey(own.mentor ?? '') === mentor)
   );
+};
+
+// The students of a name (or a similar one) who could hold the thesis's
+// degree: for a master's thesis, its master's students who enrolled before
+// it when there are any, else all; for a bachelor's thesis, never a
+// master's student.
+const ofDegree = (
+  kind: ThesisKind,
+  students: readonly Student[],
+  year: null | number,
+): readonly Student[] => {
+  const master = (student: Student) => masterIndexPattern.test(student.index);
+  if (!kind.masterDegree) return students.filter((student) => !master(student));
+  const masters = students.filter(
+    (student) => master(student) && possible(student, year),
+  );
+  return masters.length > 0 ? masters : students;
 };
 
 // Took a master's course in the years before the defence.
@@ -252,9 +291,14 @@ const settle = (
     students,
   }: { match: ThesisStudentState; students: readonly Student[] },
 ): null | ThesisStudentLink => {
-  const left = students.filter(
+  const allowed = students.filter(
     (student) => !ruledOut(lookup.kind, student, thesis),
   );
+  const earlier =
+    lookup.kind.ownTheses === 'later' && allowed.length > 1
+      ? allowed.filter((student) => !sameYear(student, thesis))
+      : [];
+  const left = earlier.length > 0 ? earlier : allowed;
   const [one] = left;
   if (left.length === 0 || !one) return null;
   if (left.length > 1) return settleSeveral(lookup, thesis, left);
@@ -268,11 +312,11 @@ const settle = (
 
 // By a similar name: the one whose year fits, else the only one who
 // enrolled before the thesis (a typo, a married name).
-const bySimilarName = (
+const bySimilarNameOf = (
   lookup: Lookup,
   thesis: ThesisRow,
+  similar: readonly Student[],
 ): ThesisStudentLink => {
-  const similar = similarStudents(lookup, thesis.name ?? '');
   const fitting = similar.filter((student) =>
     fits(lookup.kind, student, thesis.year),
   );
@@ -292,11 +336,13 @@ const bySimilarName = (
 };
 
 // By name: the one student of the name whose year fits, else the one who
-// enrolled before the thesis at all, else by a similar name. Students of
-// the name who all enrolled after the thesis are not its student.
-const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
-  const named = lookup.byKey.get(nameKey(thesis.name ?? '')) ?? [];
-  if (named.length === 0) return bySimilarName(lookup, thesis);
+// enrolled before the thesis at all. Students of the name who all
+// enrolled after the thesis are not its student.
+const byNameOf = (
+  lookup: Lookup,
+  thesis: ThesisRow,
+  named: readonly Student[],
+): ThesisStudentLink => {
   const fitting = named.filter((student) =>
     fits(lookup.kind, student, thesis.year),
   );
@@ -312,6 +358,51 @@ const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   );
 };
 
+// Found among the students of the thesis's degree. When the degree
+// changes the student found among them all, it is marked so; else the
+// link is the one found among them all.
+const byDegree = (
+  lookup: Lookup,
+  thesis: ThesisRow,
+  {
+    find,
+    students,
+  }: {
+    readonly find: (students: readonly Student[]) => ThesisStudentLink;
+    readonly students: readonly Student[];
+  },
+): ThesisStudentLink => {
+  const degree = ofDegree(lookup.kind, students, thesis.year);
+  if (degree.length === students.length) return find(students);
+  if (degree.length === 0)
+    return link(thesis, 'no_student', { candidates: students });
+  const found = find(degree);
+  const plain = find(students);
+  if (found.student === null || found.student === plain.student)
+    return found.student === null ? found : plain;
+  return {
+    ...found,
+    candidates: candidateText(students),
+    match: 'name_and_degree',
+  };
+};
+
+const bySimilarName = (lookup: Lookup, thesis: ThesisRow) =>
+  byDegree(lookup, thesis, {
+    find: (similar) => bySimilarNameOf(lookup, thesis, similar),
+    students: similarStudents(lookup, thesis.name ?? ''),
+  });
+
+const byName = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
+  const named = lookup.byKey.get(nameKey(thesis.name ?? '')) ?? [];
+  return named.length === 0
+    ? bySimilarName(lookup, thesis)
+    : byDegree(lookup, thesis, {
+        find: (students) => byNameOf(lookup, thesis, students),
+        students: named,
+      });
+};
+
 const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   const key = nameKey(thesis.name ?? '');
   if (key !== '' && lookup.overrides.has(key)) {
@@ -324,7 +415,10 @@ const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
     };
   }
   const indexed =
-    thesis.index === null ? undefined : lookup.byIndex.get(thesis.index);
+    thesis.index === null
+      ? undefined
+      : (lookup.byIndex.get(thesis.index) ??
+        lookup.byIndex.get(thesis.index.replace(leadingZeros, '')));
   if (indexed) return link(thesis, 'index', { student: indexed });
   return key === '' ? link(thesis, 'no_student') : byName(lookup, thesis);
 };

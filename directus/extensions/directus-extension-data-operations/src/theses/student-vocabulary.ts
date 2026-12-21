@@ -7,7 +7,8 @@
 // thesis, the one of several who took master's courses before the
 // defence, the one of several left once their own bachelor's theses rule
 // the others out, the one of several whose bachelor's thesis had the
-// mentor (a hint), the only student of the name who enrolled before it,
+// mentor (a hint), the one of the name who holds the thesis's degree (a
+// master's index number, or not one), the only student of the name who enrolled before it,
 // or the only student with a similar name whose year fits or who enrolled
 // before it.
 export const thesisStudentMethods = [
@@ -17,6 +18,7 @@ export const thesisStudentMethods = [
   'name_and_courses',
   'name_and_theses',
   'name_and_mentor',
+  'name_and_degree',
   'name',
   'similar_name',
 ] as const;
