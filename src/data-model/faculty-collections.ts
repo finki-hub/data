@@ -231,6 +231,7 @@ export const facultyCollections: readonly ModelCollection[] = [
           defences_page: 'Doctoral defences page',
           missing_syllabus: 'Missing syllabus page',
           partners_page: 'Partners page',
+          repository: 'UKIM repository',
           unmatched_person: 'Unmatched person',
         }),
         { ...imported, label: 'Kind', nullable: false },

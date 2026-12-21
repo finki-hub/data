@@ -51,11 +51,13 @@ import {
   flaggedSyllabiSql,
   insertBodyMembersSql,
   insertDefencesSql,
+  insertDissertationsSql,
   insertInstitutesSql,
   insertIssuesSql,
   insertPartnersSql,
   replaceCalendarSql,
   staffRefsSql,
+  storedDissertationsSql,
   syllabusLinksSql,
   updateLiteratureSql,
   updateProfilesSql,
@@ -98,6 +100,10 @@ const markup = /[<>]|&#/u;
 const missingDean = /no dean/u;
 const offSite = /not a page of the site/u;
 const site = 'https://finki.ukim.mk';
+const repositorySite = 'https://repository.ukim.mk';
+// A search answer of the repository: two of the faculty's dissertations
+// and one of another faculty.
+const repositoryAnswer: unknown = JSON.parse(fixture('repository-search.json'));
 const viceDeanTeaching = 'Продекан за настава';
 const softwareEngineering = 'Институт за софтверско инженерство';
 
@@ -400,6 +406,7 @@ const pagesOf = (): Pages => {
     kadar: parseKadarList(kadarList),
     partners: parsePartners(partnersPage),
     photos: parseMedia(mediaList),
+    repository: [],
   };
 };
 
@@ -659,6 +666,9 @@ const answers = (overrides: Record<string, string> = {}) => {
   };
   const json = (url: string): Promise<unknown> => {
     requested.push(url);
+    if (url.startsWith(`${repositorySite}/`)) {
+      return Promise.resolve(repositoryAnswer);
+    }
     return Promise.resolve(url.includes('/media?') ? mediaList : kadarList);
   };
   return {
@@ -667,6 +677,7 @@ const answers = (overrides: Record<string, string> = {}) => {
         requested.push('pause');
         return Promise.resolve();
       },
+      repository: repositorySite,
       site,
       source: { json, text },
     },
@@ -714,17 +725,23 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-8)).toBe(updateProfilesSql);
-    expect(sql.at(-7)).toBe(insertBodyMembersSql);
+    expect(sql.at(-10)).toBe(updateProfilesSql);
+    expect(sql.at(-9)).toBe(insertBodyMembersSql);
     // Only the first cycle lists events: the second keeps its own.
-    expect(sql.at(-6)).toBe(clearCalendarSql);
-    expect(log.at(-6)?.bindings).toEqual(['first']);
-    expect(sql.at(-5)).toBe(insertCalendarSql);
-    expect(sql.at(-4)).toBe(clearPartnersSql);
-    expect(sql.at(-3)).toBe(insertPartnersSql);
-    expect(sql.at(-2)).toBe(updateLiteratureSql);
-    expect(sql.at(-1)).toBe(insertDefencesSql);
+    expect(sql.at(-8)).toBe(clearCalendarSql);
+    expect(log.at(-8)?.bindings).toEqual(['first']);
+    expect(sql.at(-7)).toBe(insertCalendarSql);
+    expect(sql.at(-6)).toBe(clearPartnersSql);
+    expect(sql.at(-5)).toBe(insertPartnersSql);
+    expect(sql.at(-4)).toBe(updateLiteratureSql);
+    expect(sql.at(-3)).toBe(insertDefencesSql);
+    // The repository's dissertations are matched to the table after the
+    // defences were added to it.
+    expect(sql.at(-2)).toBe(storedDissertationsSql);
+    expect(sql.at(-1)).toBe(insertDissertationsSql);
     expect(summary.defences).toBe(1);
+    // The fake database answers every statement with one row affected.
+    expect(summary.dissertations).toEqual({ added: 1, filled: 0 });
 
     const calendar = log.find(({ sql: text }) => text === insertCalendarSql);
 

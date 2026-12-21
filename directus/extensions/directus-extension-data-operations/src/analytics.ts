@@ -38,6 +38,8 @@ export const countKeys = [
   'committee',
   'counted',
   'defences',
+  'dissertations_added',
+  'dissertations_filled',
   'exams',
   'failed',
   'fetched',

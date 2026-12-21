@@ -42,6 +42,16 @@ export const calendarTabs: Readonly<Record<string, CalendarCycle>> = {
   'vtor-ciklus-studii': 'second',
 };
 
+// The UKIM repository (DSpace), whose dissertation collections hold the
+// doctoral dissertations defended at the faculty, with their full text:
+// those before the Doctoral School and those of it. The faculty's own list
+// of defended dissertations starts in 2019.
+export const defaultRepositorySite = 'https://repository.ukim.mk';
+export const dissertationCollections = [
+  '94452d4b-9a55-4f49-8267-1d1bf3570cf1',
+  'f22c3bad-a210-4110-8553-bee9b40fcb8a',
+] as const;
+
 // The tiers of the partners, in the page's order, each with the class
 // suffix the page gives its group (`partners-group-supported-by`).
 export const partnerTiers = [
@@ -75,6 +85,7 @@ export const issueKinds = [
   'defences_page',
   'missing_syllabus',
   'partners_page',
+  'repository',
   'unmatched_person',
 ] as const;
 
@@ -96,6 +107,7 @@ export const bodyNames = {
   defences: 'Doctoral defences',
   institutes: 'Institutes',
   partners: 'Partners',
+  repository: 'UKIM repository',
 } as const;
 
 export type BodyName = (typeof bodyNames)[keyof typeof bodyNames];

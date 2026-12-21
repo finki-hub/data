@@ -183,8 +183,9 @@ export const thesisCollections: readonly ModelCollection[] = [
   }),
   // The doctoral dissertations defended at FCSE, kept by hand from the
   // faculty's list of defended dissertations and its defence
-  // announcements: no system lists them, and the older announcements name
-  // no mentor or program.
+  // announcements, with the ones the UKIM repository holds added by the
+  // faculty structure import: no one system lists them all, and the older
+  // sources name no mentor, program or day.
   {
     collection: 'doctoral_dissertations',
     displayTemplate: '{{student_name}} ({{year}})',
@@ -215,13 +216,25 @@ export const thesisCollections: readonly ModelCollection[] = [
       }),
       scalar('presented', 'string', {
         label: 'Defended',
-        note: 'YYYY-MM-DD.',
+        note: 'YYYY-MM-DD, or YYYY when only the year is known.',
         nullable: false,
       }),
       scalar('year', 'integer', {
         label: 'Year',
         note: 'The year it was defended, for grouping.',
         nullable: false,
+      }),
+      scalar('abstract', 'text', {
+        label: 'Abstract',
+        note: 'As the UKIM repository gives it.',
+      }),
+      scalar('repository', 'string', {
+        label: 'Repository page',
+        note: "The dissertation's page in the UKIM repository.",
+      }),
+      scalar('document', 'string', {
+        label: 'Document',
+        note: 'The full text (PDF) the UKIM repository serves.',
       }),
     ],
     hidden: false,

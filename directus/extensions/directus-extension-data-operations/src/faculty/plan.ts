@@ -8,6 +8,7 @@ import type {
   KadarEntry,
   Partner,
 } from './parse.js';
+import type { RepositoryDissertation } from './repository.js';
 
 import {
   matcherOf,
@@ -67,6 +68,10 @@ export type Pages = {
   readonly partners: readonly Partner[] | { readonly failed: string };
   // The photo address of each media id.
   readonly photos: ReadonlyMap<number, string>;
+  // The faculty's dissertations in the UKIM repository, or why it could not
+  // be read: then no dissertation is added or filled from it.
+  readonly repository:
+    readonly RepositoryDissertation[] | { readonly failed: string };
 };
 
 export type Plan = {
@@ -424,6 +429,17 @@ export const buildPlan = (
       email: null,
       kind: 'calendar_page',
       name: 'Academic calendar',
+      profile: null,
+    });
+  }
+
+  if ('failed' in pages.repository) {
+    issues.push({
+      body: bodyNames.repository,
+      detail: pages.repository.failed,
+      email: null,
+      kind: 'repository',
+      name: 'UKIM repository',
       profile: null,
     });
   }

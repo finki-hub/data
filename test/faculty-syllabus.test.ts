@@ -159,6 +159,7 @@ describe('readSyllabi', () => {
         paused.push('pause');
         return Promise.resolve();
       },
+      repository: site,
       site,
       source: { json: () => Promise.resolve([]), text },
     };
@@ -206,6 +207,7 @@ describe('readSyllabi', () => {
   test('lets an unexpected error through', async () => {
     const feed = {
       pause: () => Promise.resolve(),
+      repository: site,
       site,
       source: {
         json: () => Promise.resolve([]),

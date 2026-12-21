@@ -17,6 +17,8 @@ export const facultyRunSummary = (summary: FacultyImportSummary) => ({
     calendar: summary.calendar,
     centers: summary.centers,
     defences: summary.defences,
+    dissertations_added: summary.dissertations.added,
+    dissertations_filled: summary.dissertations.filled,
     institutes: summary.institutes,
     issues: summary.issues,
     members: summary.members,
@@ -27,7 +29,8 @@ export const facultyRunSummary = (summary: FacultyImportSummary) => ({
 
 // Imports the faculty structure and the staff profiles from the public
 // pages of finki.ukim.mk (FACULTY_SITE_URL overrides the site) and matches
-// the people to staff. Run by Data / Import faculty structure (daily and by
+// the people to staff, and the faculty's doctoral dissertations from the
+// UKIM repository. Run by Data / Import faculty structure (daily and by
 // hand).
 export default defineOperationApi({
   handler: (_options, { accountability, database, env, logger }) => {
