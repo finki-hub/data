@@ -6,13 +6,21 @@
 export const studentLinkLockSql =
   "SELECT pg_advisory_xact_lock(hashtext('finki_hub.student_link_writer'))";
 
-export const studentsSql = `SELECT "id", "index_number" AS "index", "name"
-FROM "students" ORDER BY "id"`;
+// Every student with the year of the first bachelor's thesis that carries
+// their index number, which a thesis can pad with zeros.
+export const studentsSql = `SELECT s."id", s."index_number" AS "index", s."name", t."year" AS "thesis_year"
+FROM "students" s
+LEFT JOIN (
+  SELECT ltrim("student_index", '0') AS "index", min("year") AS "year"
+  FROM "bachelor_theses" WHERE "student_index" IS NOT NULL GROUP BY 1
+) t ON t."index" = s."index_number"
+ORDER BY s."id"`;
 
 // Every Moodle user with its account number (courses.finki.ukim.mk, or
 // oldcourses when only that is known), the courses of its counted course
-// history, the first academic year of that history, and whether that year
-// holds a course of the first or second semester of a curriculum.
+// history, the first and last academic years of that history, the years
+// with a second-cycle course, and whether the first year holds a course of
+// the first or second semester of a curriculum.
 export const moodleUsersSql = `WITH lines AS (
   SELECT DISTINCT h."moodle_user", left(y."label", 4)::integer AS "year", c."course"
   FROM "moodle_history_memberships" h
@@ -21,7 +29,7 @@ export const moodleUsersSql = `WITH lines AS (
   WHERE y."label" ~ '^[0-9]{4}'
 ),
 first_years AS (
-  SELECT "moodle_user", min("year") AS "year", array_agg(DISTINCT "course") AS "courses"
+  SELECT "moodle_user", min("year") AS "year", max("year") AS "last_year", array_agg(DISTINCT "course") AS "courses"
   FROM lines GROUP BY "moodle_user"
 ),
 first_courses AS (
@@ -31,12 +39,20 @@ first_courses AS (
   JOIN "course_curricula" cc ON cc."course" = l."course"
   JOIN "curriculum_entries" e ON e."id" = cc."entry"
   GROUP BY l."moodle_user"
+),
+master_years AS (
+  SELECT l."moodle_user", array_agg(DISTINCT l."year") AS "years"
+  FROM lines l
+  JOIN "courses" co ON co."id" = l."course"
+  WHERE co."degree_cycle" = 'second'
+  GROUP BY l."moodle_user"
 )
 SELECT u."id", coalesce(u."ID_new", u."ID_old") AS "moodle_id", u."Name" AS "name", u."Mail" AS "mail",
-  f."year" AS "first_year", c."first_courses", coalesce(f."courses", '{}') AS "courses"
+  f."year" AS "first_year", f."last_year", coalesce(m."years", '{}') AS "master_years", c."first_courses", coalesce(f."courses", '{}') AS "courses"
 FROM "moodle_users" u
 LEFT JOIN first_years f ON f."moodle_user" = u."id"
 LEFT JOIN first_courses c ON c."moodle_user" = u."id"
+LEFT JOIN master_years m ON m."moodle_user" = u."id"
 ORDER BY u."id"`;
 
 export const manualLinksSql = `SELECT "student", "moodle_id" FROM "student_moodle_overrides"

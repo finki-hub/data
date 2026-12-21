@@ -9,6 +9,7 @@ import {
   type ManualLink,
   matchStudents,
   type MoodleUserRow,
+  type StudentRow,
 } from './match.js';
 import {
   clearOtherStudentLinksSql,
@@ -23,6 +24,7 @@ const studentRow = z.object({
   id: z.number().int(),
   index: z.string(),
   name: z.string(),
+  thesis_year: z.number().int().nullable(),
 });
 
 const moodleUserRow = z.object({
@@ -30,7 +32,9 @@ const moodleUserRow = z.object({
   first_courses: z.boolean().nullable(),
   first_year: z.number().int().nullable(),
   id: z.number().int(),
+  last_year: z.number().int().nullable(),
   mail: z.string().nullable(),
+  master_years: z.array(z.number().int()),
   moodle_id: z.number().int().nullable(),
   name: z.string().nullable(),
 });
@@ -80,7 +84,7 @@ export const candidateLine = (
 // Every student's row: the account the matcher linked, a student marked
 // by hand as having none, or why the student waits for a person.
 export const studentLinkRows = (
-  students: ReadonlyArray<z.infer<typeof studentRow>>,
+  students: readonly StudentRow[],
   users: readonly MoodleUserRow[],
   manual: readonly ManualLink[],
 ): StudentLinkRow[] => {
@@ -141,7 +145,13 @@ export const rebuildStudentLinks = async (
 ): Promise<StudentLinkSummary> => {
   await run(client, studentLinkLockSql);
   const studentResult = await run(client, studentsSql);
-  const students = z.array(studentRow).parse(studentResult.rows);
+  const students = z
+    .array(studentRow)
+    .parse(studentResult.rows)
+    .map(({ thesis_year: thesisYear, ...row }): StudentRow => ({
+      ...row,
+      thesisYear,
+    }));
   const userResult = await run(client, moodleUsersSql);
   const users = z
     .array(moodleUserRow)
@@ -151,7 +161,9 @@ export const rebuildStudentLinks = async (
       firstCourses: row.first_courses,
       firstYear: row.first_year,
       id: row.id,
+      lastYear: row.last_year,
       mail: row.mail,
+      masterYears: row.master_years,
       moodleId: row.moodle_id,
       name: row.name ?? '',
     }));

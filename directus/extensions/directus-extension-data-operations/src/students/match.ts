@@ -21,6 +21,12 @@ import {
   programmeCode,
   programmeScore,
 } from './courses.js';
+import {
+  type Graduation,
+  type Graduations,
+  graduationScore,
+  learnGraduations,
+} from './graduations.js';
 
 export type Candidate = {
   readonly accountYear: null | number;
@@ -51,7 +57,11 @@ export type MoodleUserRow = {
   readonly firstCourses: boolean | null;
   readonly firstYear: null | number;
   readonly id: number;
+  // The last year of the course history.
+  readonly lastYear?: null | number;
   readonly mail: null | string;
+  // The years its course history has a second-cycle course in.
+  readonly masterYears?: readonly number[];
   // The number of the account on courses.finki.ukim.mk (the id of its
   // profile page), or on oldcourses when only that one is known.
   readonly moodleId: null | number;
@@ -77,6 +87,8 @@ export type StudentRow = {
   readonly id: number;
   readonly index: string;
   readonly name: string;
+  // The year of the bachelor's thesis that carries the index number.
+  readonly thesisYear?: null | number;
 };
 
 // The mail domain of staff accounts: never a student's.
@@ -95,12 +107,17 @@ const yearLead = 2;
 const similarScore = 3;
 const contradicted = -3;
 
-// The courses settle a name only for this many students at once, and only
-// when the likeliest assignment of its accounts beats the next by this
-// much (a likelihood about 3,000 times higher): on students the name
-// alone linked, paired up under a shared name, it put 99% back right.
+// The courses and theses settle a name only for this many students at
+// once, and only when the likeliest assignment of its accounts beats the
+// next by this much (a likelihood about 150 times higher): on students the
+// name alone linked, paired up under a shared name, it put 99% back right.
 const maxCourseGroup = 3;
-const courseMargin = 8;
+const courseMargin = 5;
+
+// The programme code of a master's index number, and the years from its
+// enrollment that master's courses are taken in.
+const masterCode = '9';
+const masterCourseYears = 4;
 
 // The candidates a Needs attention row lists at most.
 const maxCandidates = 5;
@@ -558,16 +575,62 @@ const matchName = (
   }
 };
 
+// The master's student of the name an account's second-cycle courses, taken
+// in the years after their enrollment, point to: the only such account and
+// the only master's student left of the name.
+const matchByMasterCourses = (
+  ledger: Ledger,
+  named: readonly Student[],
+  sameName: readonly Account[],
+): void => {
+  const masters = named.filter(
+    ({ code, id }) => code === masterCode && !ledger.students.has(id),
+  );
+  const [student] = masters;
+  const year = student?.year ?? null;
+  if (masters.length !== 1 || student === undefined || year === null) {
+    return;
+  }
+  const taking = sameName.filter(
+    ({ id, masterYears = [] }) =>
+      !ledger.users.has(id) &&
+      masterYears.some(
+        (taken) => taken >= year && taken <= year + masterCourseYears,
+      ),
+  );
+  const [account] = taking;
+  if (taking.length === 1 && account) {
+    ledger.link({
+      method: 'name_and_courses',
+      moodleUser: account.id,
+      score: yearScore(year, account),
+      student: student.id,
+    });
+  }
+};
+
+const graduationOf = (student: Student, account: Account): Graduation => ({
+  lastYear: account.lastYear ?? null,
+  thesisYear: student.thesisYear ?? null,
+  year: student.year,
+});
+
 type Assignment = {
   readonly pairs: readonly Pair[];
   readonly total: number;
 };
 
+type Learned = {
+  readonly graduations: Graduations;
+  readonly profiles: CourseProfiles;
+};
+
 // An order of the accounts given to the students in turn, scored by how
-// well each account's courses fit its student's programme; undefined when
-// a pair's years do not fit or the courses tell nothing.
+// well each account's courses fit its student's programme and its last
+// year their bachelor's thesis; undefined when a pair's years do not fit
+// or a programme is unknown.
 const assignmentOf = (
-  profiles: CourseProfiles,
+  { graduations, profiles }: Learned,
   students: readonly Student[],
   accounts: readonly Account[],
 ): Assignment | undefined => {
@@ -584,21 +647,40 @@ const assignmentOf = (
       return undefined;
     }
     pairs.push({ account, score, student });
-    total += fit;
+    total +=
+      fit +
+      (student.code === masterCode
+        ? 0
+        : graduationScore(graduations, graduationOf(student, account)));
   }
   return { pairs, total };
 };
 
-// The students of one name the years left open, as many as its free
-// accounts: linked when one assignment of the accounts fits their
-// programmes clearly better than every other.
+// The students of one name still open and the free accounts whose years fit
+// one of them.
+const contenders = (
+  ledger: Ledger,
+  named: readonly Student[],
+  sameName: readonly Account[],
+): { free: Account[]; open: Student[] } => {
+  const open = named.filter((student) => !ledger.students.has(student.id));
+  const free = sameName.filter(
+    (account) =>
+      !ledger.users.has(account.id) &&
+      open.some((student) => yearScore(student.year, account) >= yearLead),
+  );
+  return { free, open };
+};
+
+// The students of one name the years left open, as many as the free
+// accounts whose years fit one of them: linked when one assignment of the
+// accounts fits their programmes and theses clearly better than every other.
 const matchByCourses = (
-  { ledger, profiles }: { ledger: Ledger; profiles: CourseProfiles },
+  { learned, ledger }: { learned: Learned; ledger: Ledger },
   named: readonly Student[],
   sameName: readonly Account[],
 ): void => {
-  const open = named.filter((student) => !ledger.students.has(student.id));
-  const free = sameName.filter((account) => !ledger.users.has(account.id));
+  const { free, open } = contenders(ledger, named, sameName);
   if (
     open.length < 2 ||
     open.length > maxCourseGroup ||
@@ -631,7 +713,7 @@ const matchByCourses = (
     return;
   }
   const [best, next] = orders
-    .map((order) => assignmentOf(profiles, open, order))
+    .map((order) => assignmentOf(learned, open, order))
     .filter((assignment) => assignment !== undefined)
     .toSorted((a, b) => b.total - a.total);
   if (
@@ -651,26 +733,38 @@ const matchByCourses = (
   }
 };
 
-// The course profiles of each enrollment year and programme, from the
-// students linked so far.
-const profilesOf = (
+// The course profiles of each enrollment year and programme, and the thesis
+// years of each last year, from the students linked so far.
+const learnedOf = (
   ledger: Ledger,
   students: readonly Student[],
   accounts: readonly Account[],
-): CourseProfiles => {
+): Learned => {
   const studentsById = new Map(
     students.map((student) => [student.id, student]),
   );
   const accountsById = new Map(
     accounts.map((account) => [account.id, account]),
   );
-  return learnProfiles(
-    ledger.links.map(({ moodleUser, student }) => ({
-      code: studentsById.get(student)?.code ?? null,
-      courses: accountsById.get(moodleUser)?.courses ?? [],
-      year: studentsById.get(student)?.year ?? null,
-    })),
-  );
+  const linked = ledger.links.flatMap((entry) => {
+    const account = accountsById.get(entry.moodleUser);
+    const student = studentsById.get(entry.student);
+    return account && student ? [{ account, student }] : [];
+  });
+  return {
+    graduations: learnGraduations(
+      linked
+        .filter(({ student }) => student.code !== masterCode)
+        .map(({ account, student }) => graduationOf(student, account)),
+    ),
+    profiles: learnProfiles(
+      linked.map(({ account, student }) => ({
+        code: student.code,
+        courses: account.courses,
+        year: student.year,
+      })),
+    ),
+  };
 };
 
 // The free accounts by each of their loose words.
@@ -803,9 +897,14 @@ export const matchStudents = (
   for (const [key, named] of studentsByKey) {
     matchName(ledger, named, accountsByKey.get(key) ?? []);
   }
-  const profiles = profilesOf(ledger, students, accounts);
+  const learned = learnedOf(ledger, students, accounts);
   for (const [key, named] of studentsByKey) {
-    matchByCourses({ ledger, profiles }, named, accountsByKey.get(key) ?? []);
+    const sameName = accountsByKey.get(key) ?? [];
+    const linked = ledger.links.length;
+    matchByMasterCourses(ledger, named, sameName);
+    // The rest of the name by elimination.
+    if (ledger.links.length > linked) matchName(ledger, named, sameName);
+    matchByCourses({ learned, ledger }, named, sameName);
   }
   matchSimilar(ledger, students, accounts);
   return {

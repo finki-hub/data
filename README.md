@@ -555,17 +555,21 @@ rebuild matches them by name and lets the years settle a shared name:
   the same year, so the years fit every pair. The index number's third digit
   is the programme the student enrolled in, and each year's programmes take
   their own courses: the course history of each account picks the student
-  whose programme it fits, learned from the students already linked. It
-  links only when one assignment is far likelier than every other; on
-  linked students paired up under a shared name, 99% came back right.
+  whose programme it fits, learned from the students already linked. The
+  bachelor's thesis under each index number adds to it: most submit it in
+  the year or two after their last course. It links only when one
+  assignment is far likelier than every other; on linked students paired up
+  under a shared name, 99% came back right. A master's student (`YY9NNN`)
+  is linked to the only account of the name with second-cycle courses in
+  the four years after their enrollment.
 - **Similar name and year**: no account carries the name, but one with the
   same words but for spelling (ѓ/г, ќ/к, љ/л...), with a word more or less,
   or with one typo fits both years, and fits no other student.
 
 A name only one student and one account carry is not linked when its years
 point clearly to someone else (**Years disagree**). Two students of one name
-who enrolled the same year in the same programme, or whose courses do not
-settle it, cannot be told apart (**Several accounts**), nor
+who enrolled the same year, and whose courses and theses do not settle
+it, cannot be told apart (**Several accounts**), nor
 can a student whose only similar accounts do not fit (**Similar names
 only**); Needs attention lists them with their candidates. Settle one with a
 row in **Manual Moodle links** (`student_moodle_overrides`): the student and
@@ -578,7 +582,7 @@ elimination. Students with no account carrying their name or one like it
 
 The rows are rebuilt after every write to a student or a manual link, after
 the counts of a new Moodle snapshot complete (Data / Process pending), and
-when Directus starts; only the rows that changed are written (**Changed**).
+when Directus starts (an imported thesis counts from the next rebuild); only the rows that changed are written (**Changed**).
 The database refuses every other write. Both collections are private.
 When the rebuild falls behind (a student without a row, or a manual link
 its row does not follow) on two alert checks in a row, `deploy/alerts.py`
