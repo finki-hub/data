@@ -33,17 +33,25 @@
       their catching up
     - a chat-bot conversation whose last message is still the user's after
       15 minutes (an answer that never arrived), each posted once
+  alerts.py links            check the links the chat-bot gives students (its
+                             FAQs, saved links and document sources) and post
+                             the ones that newly answer 404 or 410, twice ten
+                             minutes apart
 
 The webhook URL is read from /root/directus/alerts.env (DISCORD_WEBHOOK_URL)
 and never printed. The last seen state lives in /var/lib/directus-alerts, so
 each problem is posted once when it starts and once when it is resolved.
 """
+import concurrent.futures
 import datetime
 import json
 import pathlib
+import re
 import subprocess
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ENV = pathlib.Path("/root/directus/alerts.env")
@@ -511,6 +519,87 @@ def check_student_links(state: dict) -> list[str]:
     return []
 
 
+# Its own file: `watch` rewrites state.json while a link check runs.
+LINKS_STATE = STATE.with_name("links.json")
+LINKS_RECHECK_SECONDS = 600
+# Discord answers 200 for any channel, so its links say nothing here.
+LINKS_SKIPPED_HOSTS = {"discord.com", "discord.gg"}
+# A link in Markdown: brackets inside it only in pairs, as in "file(2).pdf".
+URL = re.compile(r"https?://(?:\([^\s()]*\)|[^\s<>()\[\]\"`„“”])+")
+BOT_LINKS = """
+select coalesce(json_agg(json_build_array(place, body)), '[]') from (
+  select 'FAQ „' || name || '“' as place,
+    content || ' ' || coalesce(links::text, '') as body from question
+  union all select 'link „' || name || '“', url from link
+  union all select 'document ' || name, metadata->>'authority_url'
+    from document where metadata ? 'authority_url'
+) sources
+"""
+
+
+def bot_links() -> dict[str, list[str]]:
+    """Every link the chat-bot can give, with the places it comes from."""
+    found: dict[str, list[str]] = {}
+    for place, body in json.loads(bot_sql(BOT_LINKS)):
+        for match in URL.findall(body or ""):
+            url = match.rstrip(".,;:!?*_'")
+            places = found.setdefault(url, [])
+            if place not in places:
+                places.append(place)
+    return {
+        url: places for url, places in found.items()
+        if urllib.parse.urlsplit(url).hostname not in LINKS_SKIPPED_HOSTS
+    }
+
+
+def is_gone(url: str) -> bool | None:
+    """Whether the page or file no longer exists, or None when that is not
+    known: a site that is down, slow or only open on campus."""
+    try:
+        request = urllib.request.Request(
+            urllib.parse.quote(url, safe=":/?&=%#@+,;~!*'$()"),
+            headers={"User-Agent": "Mozilla/5.0 (finki-hub-alerts)"},
+        )
+        with urllib.request.urlopen(request, timeout=30):
+            return False
+    except urllib.error.HTTPError as error:
+        return True if error.code in {404, 410} else None
+    except Exception:
+        return None
+
+
+def check_links(urls: list[str]) -> dict[str, bool | None]:
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        return dict(zip(urls, pool.map(is_gone, urls)))
+
+
+def links() -> None:
+    """Post the chat-bot's newly dead links, each once until it works again.
+    The first check records the ones already there silently."""
+    found = bot_links()
+    results = check_links(sorted(found))
+    dead = [url for url, state in results.items() if state]
+    if dead:
+        time.sleep(LINKS_RECHECK_SECONDS)
+        results |= check_links(dead)
+        dead = [url for url in dead if results[url]]
+    print(f"{len(found)} links, {len(dead)} dead", *dead, sep="\n")
+    baseline = not LINKS_STATE.exists()
+    known = [] if baseline else json.loads(LINKS_STATE.read_text())
+    new = [url for url in dead if url not in known]
+    if not baseline:
+        for start in range(0, len(new), 5):
+            shown = "\n".join(
+                f"- <{url[:250]}> ({', '.join(found[url][:2])[:100]})"
+                for url in new[start:start + 5]
+            )
+            send(f"⚠️ **Dead links in the chat-bot's sources**:\n{shown}")
+    # A known one whose site does not answer now is still known.
+    kept = [url for url in known if results.get(url, False) is not False]
+    LINKS_STATE.parent.mkdir(parents=True, exist_ok=True)
+    LINKS_STATE.write_text(json.dumps(sorted({*dead, *kept})))
+
+
 def watch() -> None:
     first_run = not STATE.exists()
     state = {} if first_run else json.loads(STATE.read_text())
@@ -552,5 +641,7 @@ if __name__ == "__main__":
         send(sys.argv[2])
     elif sys.argv[1:] == ["watch"]:
         watch()
+    elif sys.argv[1:] == ["links"]:
+        links()
     else:
         raise SystemExit(__doc__)
