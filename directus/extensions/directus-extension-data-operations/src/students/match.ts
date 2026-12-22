@@ -282,6 +282,11 @@ class Ledger {
 // matching, and a student marked as having no account stays unlinked. Two
 // index numbers of one name and different years can share an account: one
 // person's bachelor's and master's studies.
+// A name's key with the letters loosened: two records of one person can
+// spell it differently (Ѓоргиев, Горгиев).
+const looseKey = (words: readonly string[]): string =>
+  keyOf(words.map(looseWord));
+
 const applyManual = (
   { ledger, students }: { ledger: Ledger; students: readonly Student[] },
   manual: readonly ManualLink[],
@@ -291,7 +296,12 @@ const applyManual = (
   const samePerson = (left: number, right: number): boolean => {
     const one = byId.get(left);
     const other = byId.get(right);
-    return one?.key === other?.key && one?.year !== other?.year;
+    return (
+      one !== undefined &&
+      other !== undefined &&
+      looseKey(one.words) === looseKey(other.words) &&
+      one.year !== other.year
+    );
   };
   const byMoodleId = new Map(
     users

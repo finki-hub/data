@@ -30,6 +30,8 @@ import {
 } from '../directus/extensions/directus-extension-data-operations/src/theses/sql.js';
 import {
   clearThesisStudentsSql,
+  dissertationsSql,
+  dissertationStudentTable,
   thesisStudentMasterYearsSql,
   thesisStudentOverridesSql,
   thesisStudentOwnThesesSql,
@@ -199,6 +201,8 @@ describe('the thesis import', () => {
         thesisStudentOverridesSql(table),
         clearThesisStudentsSql(table),
       ]),
+      dissertationsSql,
+      clearThesisStudentsSql(dissertationStudentTable),
       unmatchedNamesSql,
     ]);
     expect(thesisRows(transactions[0]?.[5])).toEqual([

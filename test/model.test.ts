@@ -132,6 +132,7 @@ describe('studio metadata', () => {
       'student_moodle_links',
       'master_thesis_students',
       'bachelor_thesis_students',
+      'doctoral_dissertation_students',
     ]);
 
     // The history lines are the one source among them: Studio edits their

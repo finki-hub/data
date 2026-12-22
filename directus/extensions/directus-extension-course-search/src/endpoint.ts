@@ -320,6 +320,7 @@ const studentLookups = ({
     for (const [kind, collection] of [
       ['bachelor', 'bachelor_thesis_students'],
       ['master', 'master_thesis_students'],
+      ['doctoral', 'doctoral_dissertation_students'],
     ] as const) {
       if (!Object.hasOwn(schema.collections, collection)) continue;
       const items = new services.ItemsService(collection, {

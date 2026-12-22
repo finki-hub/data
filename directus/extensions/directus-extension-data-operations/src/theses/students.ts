@@ -180,7 +180,9 @@ const tookMasterCourses = (student: Student, year: null | number) =>
   );
 
 // A candidate as the row shows it: index number, name and group.
-export const candidateText = (students: readonly Student[]): null | string =>
+export const candidateText = (
+  students: readonly StudentRecord[],
+): null | string =>
   students.length === 0
     ? null
     : students

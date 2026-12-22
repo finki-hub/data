@@ -124,7 +124,12 @@ export const fieldGroups: readonly FieldGroup[] = [
     field: 'staff_theses',
     headerIcon: 'school',
     label: 'Theses',
-    members: ['bachelor_theses', 'master_theses', 'mentored_dissertations'],
+    members: [
+      'bachelor_theses',
+      'master_theses',
+      'mentored_dissertations',
+      'own_dissertation',
+    ],
     readOnly: true,
     sort: 4,
     start: 'closed',

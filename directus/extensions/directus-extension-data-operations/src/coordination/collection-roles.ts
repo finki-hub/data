@@ -272,6 +272,15 @@ const collectionRoles = [
     },
     role: 'derived',
   },
+  {
+    collection: 'doctoral_dissertation_students',
+    guard: {
+      hint: 'Source: doctoral_dissertations, students; rebuilt by Data / Import theses and after an edit of a student or a dissertation',
+      writer: 'thesis_writer',
+      writtenBy: 'thesis import',
+    },
+    role: 'derived',
+  },
   // The faculty structure import writes all four, and the photo, biography
   // and council flag of staff (columns of a hand-kept table, which Studio
   // does not offer for editing).

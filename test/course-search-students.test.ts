@@ -28,6 +28,10 @@ const readLinked = async () => [
 ];
 
 // Student 7's bachelor's thesis, and another student's.
+const doctoral = async () => [
+  { student: 7, thesis: { title: 'Докторска', year: 2_030 } },
+];
+
 const readBachelor = async () => [
   { student: 7, thesis: { title: 'Дипломска', year: 2_025 } },
   { student: 8, thesis: { title: 'Друга', year: 2_024 } },
@@ -141,6 +145,18 @@ describe('Search by student', () => {
     expect(students.get('3')?.[0]?.theses).toEqual([
       { kind: 'bachelor', title: 'Дипломска', year: 2_025 },
       { kind: 'master', title: 'Магистерска', year: 2_026 },
+    ]);
+
+    const all = await studentsOf(readLinked, [3], {
+      bachelor: readBachelor,
+      doctoral,
+      master,
+    });
+
+    expect(all.get('3')?.[0]?.theses?.map(({ kind }) => kind)).toEqual([
+      'bachelor',
+      'master',
+      'doctoral',
     ]);
     await expect(studentsOf(readLinked, [3], { master })).resolves.toEqual(
       new Map([

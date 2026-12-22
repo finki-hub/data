@@ -801,6 +801,15 @@
         "student_name": {
           "label": "Candidate"
         },
+        "staff": {
+          "label": "Staff Member",
+          "note": "The candidate, where they teach or taught at the faculty. The faculty structure import fills it when one staff member has the same name.",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
         "title": {
           "label": "Title",
           "note": "As the defence announcement writes it; empty when none is known."
@@ -1370,6 +1379,14 @@
           "related": {
             "collection": "master_thesis_staff",
             "label": "Master Thesis Staff",
+            "many": true
+          }
+        },
+        "own_dissertation": {
+          "label": "Own Dissertation",
+          "related": {
+            "collection": "doctoral_dissertations",
+            "label": "Doctoral Dissertations",
             "many": true
           }
         },

@@ -2,6 +2,7 @@ import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
 import { studentMatchStates } from '../../directus/extensions/directus-extension-data-operations/src/students/vocabulary.js';
+import { dissertationStudentStates } from '../../directus/extensions/directus-extension-data-operations/src/theses/dissertation-vocabulary.js';
 import { thesisStudentStates } from '../../directus/extensions/directus-extension-data-operations/src/theses/student-vocabulary.js';
 import { studentTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
@@ -45,6 +46,14 @@ const thesisStateChoices = labelledChoices(thesisStudentStates, {
   name_and_year: 'Name and year',
   no_student: 'No student',
   similar_name: 'Similar name',
+});
+
+const dissertationStateChoices = labelledChoices(dissertationStudentStates, {
+  ambiguous: 'Several students',
+  doctoral_student: 'Doctoral student of the name',
+  master_student: "Master's student of the name",
+  no_student: 'No student',
+  similar_name: 'Doctoral student of a similar name',
 });
 
 export const studentCollections: readonly ModelCollection[] = [
@@ -227,6 +236,55 @@ export const studentCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 53,
   },
+  // The student of each doctoral dissertation: the faculty's lists give
+  // only the candidate's name, so the index number's degree tells.
+  {
+    collection: 'doctoral_dissertation_students',
+    displayTemplate: '{{thesis.student_name}}: {{match}}',
+    fields: [
+      // No alias on the dissertation: doctoral_dissertations is public, the
+      // link private.
+      m2o('thesis', 'doctoral_dissertations', {
+        ...rebuilt,
+        label: 'Dissertation',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: '{{student_name}} - {{title}}',
+      }),
+      m2o('student', 'students', {
+        ...rebuilt,
+        alias: {
+          field: 'doctoral_dissertations',
+          fields: ['thesis', 'match'],
+          label: 'Doctoral dissertations',
+          readOnly: true,
+          template: '{{thesis.title}}',
+        },
+        label: 'Student',
+        note: 'Empty while several students fit, or no doctoral or master student carries the name.',
+        template: studentTemplate,
+      }),
+      enumField('match', dissertationStateChoices, {
+        ...rebuilt,
+        label: 'Match',
+        note: "How the student was found: the doctoral student of the name (0 as the index number's third digit) who enrolled before the defence, the only one with a similar name, or else the master's student of the name who enrolled at least 3 years before it.",
+        nullable: false,
+      }),
+      scalar('candidates', 'text', {
+        ...rebuilt,
+        label: 'Candidates',
+        note: 'The students that could be the one, with their index number and group.',
+      }),
+    ],
+    hidden: false,
+    icon: 'workspace_premium',
+    label: {
+      plural: 'Doctoral dissertation students',
+      singular: 'Doctoral dissertation student',
+    },
+    singleton: false,
+    sort: 55,
+  },
   {
     collection: 'master_thesis_student_overrides',
     displayTemplate: '{{student_name}}',
@@ -323,6 +381,18 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'index',
     name: 'bachelor_thesis_students_student_index',
+  },
+  {
+    collection: 'doctoral_dissertation_students',
+    columns: ['thesis'],
+    kind: 'unique',
+    name: 'doctoral_dissertation_students_thesis_unique',
+  },
+  {
+    collection: 'doctoral_dissertation_students',
+    columns: ['student'],
+    kind: 'index',
+    name: 'doctoral_dissertation_students_student_index',
   },
   {
     collection: 'bachelor_thesis_student_overrides',
