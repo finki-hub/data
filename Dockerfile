@@ -1,7 +1,7 @@
 # The FINKI Hub Directus image: the official Directus image with the
 # CSV-import patch and this repository's extensions built in.
 
-FROM --platform=${BUILDPLATFORM} node:24-alpine AS extensions
+FROM --platform=${BUILDPLATFORM} node:26-alpine AS extensions
 WORKDIR /build
 
 COPY directus/extensions/directus-extension-data-operations/package.json directus/extensions/directus-extension-data-operations/package-lock.json ./data-operations/
