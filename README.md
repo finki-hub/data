@@ -760,8 +760,13 @@ once when it is resolved:
 - the bachelors or masters API serving a list read over a day ago;
 - a chat-bot question still without an answer after 15 minutes.
 
+`directus-links.timer` runs `alerts.py links` every Monday. It checks the
+links in the chat-bot's FAQs, saved links and document sources, and posts the
+ones that newly answer 404 or 410, twice ten minutes apart. A site that is
+down, slow or only open on campus is not reported.
+
 `directus-alert@.service` posts when a unit it is the `OnFailure` of fails
-(the Moodle sync and the watch itself). The webhook URL is read from
+(the Moodle sync, the link check and the watch itself). The webhook URL is read from
 `alerts.env` beside the script and never printed; the last seen state is
 kept in `/var/lib/directus-alerts`, and a check that has no state yet
 records what is already there without posting. To install or update them
@@ -770,8 +775,10 @@ on the host, from this repository's checkout:
 ```sh
 install -m 755 deploy/alerts.py /root/directus/alerts.py
 install -m 644 deploy/directus-watch.service deploy/directus-watch.timer \
+  deploy/directus-links.service deploy/directus-links.timer \
   deploy/directus-alert@.service /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now directus-watch.timer
+systemctl daemon-reload
+systemctl enable --now directus-watch.timer directus-links.timer
 ```
 
 ### Read-only SQL views

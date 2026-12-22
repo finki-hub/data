@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly check of the links the FINKI Hub chat-bot gives
+
+[Timer]
+OnCalendar=Mon *-*-* 07:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+[Unit]
+OnFailure=directus-alert@%n.service
+Description=Check the links the FINKI Hub chat-bot gives and alert on dead ones
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /root/directus/alerts.py links
