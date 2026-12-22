@@ -524,7 +524,8 @@ LINKS_STATE = STATE.with_name("links.json")
 LINKS_RECHECK_SECONDS = 600
 # Discord answers 200 for any channel, so its links say nothing here.
 LINKS_SKIPPED_HOSTS = {"discord.com", "discord.gg"}
-URL = re.compile(r"https?://[^\s<>()\[\]\"`]+")
+# A link in Markdown: brackets inside it only in pairs, as in "file(2).pdf".
+URL = re.compile(r"https?://(?:\([^\s()]*\)|[^\s<>()\[\]\"`„“”])+")
 BOT_LINKS = """
 select coalesce(json_agg(json_build_array(place, body)), '[]') from (
   select 'FAQ „' || name || '“' as place,
@@ -541,7 +542,7 @@ def bot_links() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for place, body in json.loads(bot_sql(BOT_LINKS)):
         for match in URL.findall(body or ""):
-            url = match.rstrip(".,;:")
+            url = match.rstrip(".,;:!?*_'")
             places = found.setdefault(url, [])
             if place not in places:
                 places.append(place)
@@ -551,45 +552,52 @@ def bot_links() -> dict[str, list[str]]:
     }
 
 
-def is_gone(url: str) -> bool:
-    """Whether the page or file no longer exists. A site that is down, slow
-    or only open on campus is not a dead link."""
+def is_gone(url: str) -> bool | None:
+    """Whether the page or file no longer exists, or None when that is not
+    known: a site that is down, slow or only open on campus."""
     try:
         request = urllib.request.Request(
-            urllib.parse.quote(url, safe=":/?&=%#@+,;~!*'$"),
+            urllib.parse.quote(url, safe=":/?&=%#@+,;~!*'$()"),
             headers={"User-Agent": "Mozilla/5.0 (finki-hub-alerts)"},
         )
         with urllib.request.urlopen(request, timeout=30):
             return False
     except urllib.error.HTTPError as error:
-        return error.code in {404, 410}
+        return True if error.code in {404, 410} else None
     except Exception:
-        return False
+        return None
 
 
-def gone(urls: list[str]) -> list[str]:
+def check_links(urls: list[str]) -> dict[str, bool | None]:
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
-        return [url for url, dead in zip(urls, pool.map(is_gone, urls)) if dead]
+        return dict(zip(urls, pool.map(is_gone, urls)))
 
 
 def links() -> None:
-    """Post the chat-bot's newly dead links, each once until it is fixed. The
-    first check records the ones already there silently."""
+    """Post the chat-bot's newly dead links, each once until it works again.
+    The first check records the ones already there silently."""
     found = bot_links()
-    dead = gone(sorted(found))
+    results = check_links(sorted(found))
+    dead = [url for url, state in results.items() if state]
     if dead:
         time.sleep(LINKS_RECHECK_SECONDS)
-        dead = gone(dead)
-    baseline = not LINKS_STATE.exists()
-    known = set() if baseline else set(json.loads(LINKS_STATE.read_text()))
+        results |= check_links(dead)
+        dead = [url for url in dead if results[url]]
     print(f"{len(found)} links, {len(dead)} dead", *dead, sep="\n")
+    baseline = not LINKS_STATE.exists()
+    known = [] if baseline else json.loads(LINKS_STATE.read_text())
     new = [url for url in dead if url not in known]
-    if new and not baseline:
-        shown = "\n".join(f"- <{url}> ({', '.join(found[url][:3])})" for url in new[:8])
-        more = f"\nand {len(new) - 8} more" if len(new) > 8 else ""
-        send(f"⚠️ **Dead links in the chat-bot's sources**:\n{shown}{more}")
+    if not baseline:
+        for start in range(0, len(new), 5):
+            shown = "\n".join(
+                f"- <{url[:250]}> ({', '.join(found[url][:2])[:100]})"
+                for url in new[start:start + 5]
+            )
+            send(f"⚠️ **Dead links in the chat-bot's sources**:\n{shown}")
+    # A known one whose site does not answer now is still known.
+    kept = [url for url in known if results.get(url, False) is not False]
     LINKS_STATE.parent.mkdir(parents=True, exist_ok=True)
-    LINKS_STATE.write_text(json.dumps(dead))
+    LINKS_STATE.write_text(json.dumps(sorted({*dead, *kept})))
 
 
 def watch() -> None:
