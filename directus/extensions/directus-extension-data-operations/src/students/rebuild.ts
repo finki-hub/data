@@ -42,6 +42,7 @@ const moodleUserRow = z.object({
 
 const manualRow = z.object({
   moodle_id: z.number().int().nullable(),
+  shared: z.boolean(),
   student: z.number().int(),
 });
 
@@ -179,6 +180,7 @@ export const rebuildStudentLinks = async (
     .filter(({ student }) => studentIds.has(student))
     .map((row): ManualLink => ({
       moodleId: row.moodle_id,
+      shared: row.shared,
       student: row.student,
     }));
   const rows = studentLinkRows(students, users, manual);

@@ -70,6 +70,18 @@ FROM thesis_names n
 JOIN teacher_staff s ON s."teacher" = n."name" AND s."staff" IS NOT NULL
 ORDER BY n."thesis", s."staff", n."role", n."name"`;
 
+const masterAuthorsSql = `SELECT DISTINCT "student_name" AS "teacher", ${key('"student_name"')} AS "key" FROM "master_theses" WHERE "student_name" IS NOT NULL`;
+
+// Links each master's thesis to the staff member who wrote it, matched as
+// the committee names are (reversed names and married surnames included).
+// The bachelor's theses are left out: some staff names on them are
+// namesakes'.
+export const linkMasterAuthorsSql = `WITH ${staffResolvedSql(masterAuthorsSql)}
+UPDATE "master_theses" t SET "staff" = a."staff"
+FROM "master_theses" m
+LEFT JOIN teacher_staff a ON a."teacher" = m."student_name"
+WHERE m."id" = t."id" AND t."staff" IS DISTINCT FROM a."staff"`;
+
 // The names of either kind of thesis no staff member or alias stands for,
 // most frequent first.
 export const unmatchedNamesSql = `WITH ${resolvedSql(thesisTables.map(namesOf).join('\n  UNION ALL\n  '))}

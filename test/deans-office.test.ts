@@ -137,6 +137,7 @@ describe("the dean's office", () => {
       'slots',
       'accreditation_courses',
       'bachelor_theses',
+      'own_master_thesis',
       'master_theses',
       'own_dissertation',
       'mentored_dissertations',

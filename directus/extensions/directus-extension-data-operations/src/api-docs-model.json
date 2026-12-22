@@ -1121,6 +1121,15 @@
           "label": "Status",
           "note": "The step the thesis is at, as the faculty system names it."
         },
+        "staff": {
+          "label": "Staff Member",
+          "note": "The student, where they teach or taught at the faculty, matched by name.",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
         "presented": {
           "label": "Defended",
           "note": "YYYY-MM-DD; empty until it is set."
@@ -1371,6 +1380,14 @@
           "related": {
             "collection": "bachelor_thesis_staff",
             "label": "Bachelor Thesis Staff",
+            "many": true
+          }
+        },
+        "own_master_thesis": {
+          "label": "Own Master's Thesis",
+          "related": {
+            "collection": "master_theses",
+            "label": "Master Theses",
             "many": true
           }
         },

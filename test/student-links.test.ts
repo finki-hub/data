@@ -538,6 +538,31 @@ describe('matching students to Moodle accounts', () => {
     expect(attention).toEqual([]);
   });
 
+  test('leaves a shared account to the other index number too', () => {
+    const name = 'Лука Митов';
+    const { students, users } = cohort();
+    const people = [
+      ...students,
+      { id: 1, index: '201740', name },
+      { id: 2, index: '221740', name },
+    ];
+    const accounts = [...users, user(91, name, [1_095, 2_020])];
+    const linked = (shared: boolean) =>
+      matchStudents(people, accounts, [{ moodleId: 1_095, shared, student: 2 }])
+        .links.filter(({ student }) => student < 10)
+        .map(({ method, moodleUser, student }) => [
+          student,
+          moodleUser,
+          method,
+        ]);
+
+    expect(linked(false)).toEqual([[2, 91, 'manual']]);
+    expect(linked(true)).toEqual([
+      [1, 91, expect.not.stringMatching('manual')],
+      [2, 91, 'manual'],
+    ]);
+  });
+
   test('never links a staff account, and reports a manual link it cannot keep', () => {
     const { students, users } = cohort();
     const { attention, links } = matchStudents(

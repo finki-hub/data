@@ -57,7 +57,7 @@ LEFT JOIN first_courses c ON c."moodle_user" = u."id"
 LEFT JOIN master_years m ON m."moodle_user" = u."id"
 ORDER BY u."id"`;
 
-export const manualLinksSql = `SELECT "student", "moodle_id" FROM "student_moodle_overrides"
+export const manualLinksSql = `SELECT "student", "moodle_id", coalesce("shared", false) AS "shared" FROM "student_moodle_overrides"
 WHERE "student" IS NOT NULL ORDER BY "id"`;
 
 // Binding: every student's row as JSON ({student, moodle_user, match,

@@ -328,7 +328,9 @@ president, or member) on each thesis, matched to staff
 exactly as the timetables' teachers are, so **Staff Names**
 (`staff_aliases`) also map or ignore a thesis name. Every edit of a staff
 member or an alias rebuilds them. The import answers the names still
-unmatched, most frequent first. All four tables are written only by the
+unmatched, most frequent first. The same matching links a master's thesis to
+the **Staff Member** who wrote it (`master_theses.staff`), when they teach or
+taught here. All four tables are written only by the
 import and its rebuild.
 
 ## Exam schedules
@@ -588,9 +590,10 @@ only**); Needs attention lists them with their candidates. Settle one with a
 row in **Manual Moodle links** (`student_moodle_overrides`): the student and
 the number at the end of their profile link (`profile.php?id=…`), or no
 number for a student without an account. A manual link always wins and
-survives a new snapshot; two index numbers of one name can share an
-account; it also settles the rest of its name by
-elimination. Students with no account carrying their name or one like it
+survives a new snapshot; it also settles the rest of its name by
+elimination. It takes the account from whoever the matching gave it to; when
+it is one person's second index number, tick **Shared account** and the
+other one keeps the account as well. Students with no account carrying their name or one like it
 (mostly the 2011 and 2012 groups, who rarely used the new Moodle) are
 **No account** and are not listed.
 

@@ -128,6 +128,7 @@ export const fieldGroups: readonly FieldGroup[] = [
       'bachelor_theses',
       'master_theses',
       'mentored_dissertations',
+      'own_master_thesis',
       'own_dissertation',
     ],
     readOnly: true,
