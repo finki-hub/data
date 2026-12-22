@@ -129,6 +129,12 @@ export const studentCollections: readonly ModelCollection[] = [
         minimum: 1,
         note: 'The number at the end of the profile link on courses.finki.ukim.mk (profile.php?id=…). Empty: the student has no account.',
       }),
+      scalar('shared', 'boolean', {
+        defaultValue: false,
+        label: 'Shared account',
+        note: "Tick it when this is one person's second index number: the other one keeps the account. Unticked, the account is taken from whoever the matching gave it to.",
+        nullable: false,
+      }),
     ],
     hidden: false,
     icon: 'add_link',

@@ -710,6 +710,7 @@ describe('relations and aliases', () => {
       'rooms.exams',
       'bachelor_theses.committee',
       'staff.bachelor_theses',
+      'staff.own_master_thesis',
       'master_theses.committee',
       'staff.master_theses',
       'staff.headed_institutes',

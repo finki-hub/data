@@ -41,6 +41,8 @@ export type Candidate = {
 // courses.finki.ukim.mk, or none when the student has no account.
 export type ManualLink = {
   readonly moodleId: null | number;
+  // The person's other index number keeps the account too.
+  readonly shared?: boolean;
   readonly student: number;
 };
 
@@ -278,15 +280,17 @@ class Ledger {
   }
 }
 
-// Manual links first: they take their student and account out of the
-// matching, and a student marked as having no account stays unlinked. Two
-// index numbers of one name and different years can share an account: one
-// person's bachelor's and master's studies.
 // A name's key with the letters loosened: two records of one person can
 // spell it differently (Ѓоргиев, Горгиев).
 const looseKey = (words: readonly string[]): string =>
   keyOf(words.map(looseWord));
 
+// Manual links first: they take their student and account out of the
+// matching, and a student marked as having no account stays unlinked. A
+// shared one takes only its student out and is applied last, so the
+// person's other index number still finds the account. Two index numbers of
+// one name and different years can share an account: one person's
+// bachelor's and master's studies.
 const applyManual = (
   { ledger, students }: { ledger: Ledger; students: readonly Student[] },
   manual: readonly ManualLink[],
@@ -895,7 +899,13 @@ export const matchStudents = (
 ): MatchResult => {
   const ledger = new Ledger();
   const students = prepareStudents(studentRows);
-  applyManual({ ledger, students }, manual, userRows);
+  const shared = manual.filter((entry) => entry.shared === true);
+  for (const { student } of shared) ledger.students.add(student);
+  applyManual(
+    { ledger, students },
+    manual.filter((entry) => entry.shared !== true),
+    userRows,
+  );
   const studentsByKey = groupBy(students, ({ key }) => key);
   const accounts = prepareAccounts(userRows, studentsByKey);
   const accountsByKey = groupBy(accounts, ({ key }) => key);
@@ -921,6 +931,7 @@ export const matchStudents = (
   for (const [key, named] of studentsByKey) {
     matchEarlierAccount(ledger, named, accountsByKey.get(key) ?? []);
   }
+  applyManual({ ledger, students }, shared, userRows);
   return {
     attention: ledger.attention
       .values()
