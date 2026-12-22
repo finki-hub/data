@@ -1,13 +1,13 @@
 {
   "dependencies": {
-    "posthog-node": "^6.12.0",
+    "posthog-node": "^6.13.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@directus/extensions-sdk": "^18.1.2",
-    "@directus/types": "19.0.0",
+    "@directus/extensions-sdk": "^18.1.3",
+    "@directus/types": "20.0.0",
     "@playwright/test": "^1.66.1",
-    "@tanstack/vue-virtual": "^3.14.3",
+    "@tanstack/vue-virtual": "^3.14.4",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-config-imperium": "^5.2.0",
@@ -15,7 +15,7 @@
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "vue": "3.5.43",
-    "vue-tsc": "^3.4.3"
+    "vue-tsc": "^3.4.4"
   },
   "license": "MIT",
   "name": "finki-hub-data-migration",

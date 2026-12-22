@@ -137,8 +137,7 @@ const dayOf = (sheet: Sheet): null | string => {
   const headed = dayIn(heading);
   const mistyped =
     named !== null &&
-    headed !== null &&
-    named.day === headed.day &&
+    named.day === headed?.day &&
     named.month === headed.month &&
     !givesWeekday(heading, named) &&
     givesWeekday(heading, headed);
