@@ -264,13 +264,15 @@ const sheetOf = (
 };
 
 const sheetPattern = /<sheet\b(?<attributes>[^>]*)>/gu;
+const hiddenStates: ReadonlySet<string> = new Set(['hidden', 'veryHidden']);
 const relationshipPattern = /<Relationship\b(?<attributes>[^>]*)>/gu;
 
 // The part a workbook relationship target names, relative to xl/.
 const partOf = (target: string): string =>
   target.startsWith('/') ? target.slice(1) : `xl/${target}`;
 
-// The sheets of an .xlsx file in workbook order.
+// The visible sheets of an .xlsx file in workbook order. A hidden one is a
+// leftover: a session's file can still hold the days of the session before.
 export const readXlsx = (content: Uint8Array): Sheet[] => {
   const entries = zipEntries(Buffer.from(content));
   // The parts read, inflated, stay within a budget: a small archive of many
@@ -307,6 +309,9 @@ export const readXlsx = (content: Uint8Array): Sheet[] => {
     .matchAll(sheetPattern)
     .flatMap((match) => {
       const attributes = attributesOf(match.groups?.['attributes'] ?? '');
+      if (hiddenStates.has(attributes.get('state') ?? '')) {
+        return [];
+      }
       const name = unescapeXml(attributes.get('name') ?? '');
       const part = targets.get(attributes.get('r:id') ?? '');
       const xml = part === undefined ? undefined : text(part);

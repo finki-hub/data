@@ -199,6 +199,23 @@ const zipOf = (parts: Readonly<Record<string, string>>): Buffer => {
 };
 
 describe('the Excel reader', () => {
+  test('leaves out the hidden sheets', () => {
+    const sheet = '<worksheet><sheetData></sheetData></worksheet>';
+    const sheets = readXlsx(
+      zipOf({
+        'xl/_rels/workbook.xml.rels':
+          '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/></Relationships>',
+        'xl/workbook.xml':
+          '<workbook><sheets><sheet name="b-17.06.2026" sheetId="1" state="hidden" r:id="rId1"/><sheet name="24.08.2026" sheetId="2" state="visible" r:id="rId2"/><sheet name="25.08.2026" sheetId="3" state="veryHidden" r:id="rId3"/></sheets></workbook>',
+        'xl/worksheets/sheet1.xml': sheet,
+        'xl/worksheets/sheet2.xml': sheet,
+        'xl/worksheets/sheet3.xml': sheet,
+      }),
+    );
+
+    expect(sheets.map(({ name }) => name)).toEqual(['24.08.2026']);
+  });
+
   test('leaves out the cells that show an error', () => {
     const [sheet] = readXlsx(
       zipOf({
@@ -255,6 +272,26 @@ describe('the Excel reader', () => {
 });
 
 describe('the schedule parser', () => {
+  test.each([
+    // A typo in the name's year, and one in the heading's.
+    ['16.06.2025', '16.06.2026 (Вторник)', '2026-06-16'],
+    ['07.09.2026', '07.09.2025 (Понеделник)', '2026-09-07'],
+    // No weekday, or a schedule of two sessions: the name's date stays.
+    ['16.06.2025', '16.06.2026', '2025-06-16'],
+    ['13.6 и 21.8.2023', 'Јунска сесија 13.6.2023 Вторник', '2023-08-21'],
+  ])('dates the sheet %s headed %s', (name, heading, date) => {
+    const { exams } = parseSchedule([
+      sheetOf(name, {
+        A1: heading,
+        ...times(3, 4),
+        B2: 'Б1',
+        B3: 'Калкулус',
+      }),
+    ]);
+
+    expect(exams.map((exam) => exam.date)).toEqual([date]);
+  });
+
   test('reads every exam of the published schedule', () => {
     const { exams, skipped } = parseSchedule(readXlsx(fixture));
 

@@ -37,6 +37,16 @@ const whitespace = /(?<!\s)\s+/gu;
 const notes = /(?<!\s)\s*\([^()]*\)/gu;
 const letters = /\p{Letter}.*\p{Letter}/u;
 const datePattern = /(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{4})/u;
+// Monday first, as Temporal counts the days of a week.
+const weekdays = [
+  'понеделник',
+  'вторник',
+  'среда',
+  'четврток',
+  'петок',
+  'сабота',
+  'недела',
+] as const;
 const clockPattern = /^(?<hours>\d{1,2}):(?<minutes>\d{2})(?::\d{2})?$/u;
 const arrangementPattern = /договор/iu;
 const leadingDots = /^[\s.]+/u;
@@ -90,21 +100,52 @@ const minutesOf = (value: CellValue | undefined): null | number => {
 const clock = (minutes: number): string =>
   `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
-// The day a sheet schedules, from its name or else its first cell.
-const dayOf = (sheet: Sheet): null | string => {
-  const groups = (
-    datePattern.exec(sheet.name) ??
-    datePattern.exec(String(sheet.cells.get(cellKey(1, 1)) ?? ''))
-  )?.groups;
-  if (groups === undefined) {
-    return null;
-  }
-  const day = Number(groups['day']);
-  const month = Number(groups['month']);
-  const year = Number(groups['year']);
-  return month < 1 || month > 12 || day < 1 || day > 31
+type Day = {
+  readonly day: number;
+  readonly month: number;
+  readonly year: number;
+};
+
+const dayIn = (text: string): Day | null => {
+  const groups = datePattern.exec(text)?.groups;
+  return groups === undefined
     ? null
-    : `${String(year)}-${pad(month)}-${pad(day)}`;
+    : {
+        day: Number(groups['day']),
+        month: Number(groups['month']),
+        year: Number(groups['year']),
+      };
+};
+
+const isDay = ({ day, month }: Day): boolean =>
+  month >= 1 && month <= 12 && day >= 1 && day <= 31;
+
+// Whether a heading gives the weekday of the date.
+const givesWeekday = (heading: string, date: Day): boolean => {
+  const weekday = isDay(date)
+    ? weekdays[Temporal.PlainDate.from(date).dayOfWeek - 1]
+    : undefined;
+  return weekday !== undefined && heading.toLowerCase().includes(weekday);
+};
+
+// The day a sheet schedules, from its name or else its first cell. When the
+// two differ only in the year, a typo in one of them, the weekday the first
+// cell gives ("16.06.2026 (Вторник)") tells which is right.
+const dayOf = (sheet: Sheet): null | string => {
+  const heading = String(sheet.cells.get(cellKey(1, 1)) ?? '');
+  const named = dayIn(sheet.name);
+  const headed = dayIn(heading);
+  const mistyped =
+    named !== null &&
+    headed !== null &&
+    named.day === headed.day &&
+    named.month === headed.month &&
+    !givesWeekday(heading, named) &&
+    givesWeekday(heading, headed);
+  const date = mistyped ? headed : (named ?? headed);
+  return date !== null && isDay(date)
+    ? `${String(date.year)}-${pad(date.month)}-${pad(date.day)}`
+    : null;
 };
 
 const rowsOf = (sheet: Sheet): number[] =>
