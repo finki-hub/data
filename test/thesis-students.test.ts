@@ -394,11 +394,12 @@ describe("the student of a master's thesis", () => {
     ]);
   });
 
-  test('rebuilds after an edit of a student or a manual thesis student', () => {
+  test('rebuilds after an edit of a student, a manual thesis student or a dissertation', () => {
     expect(thesisStudentInputs).toEqual([
       'students',
       'master_thesis_student_overrides',
       'bachelor_thesis_student_overrides',
+      'doctoral_dissertations',
     ]);
   });
 });

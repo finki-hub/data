@@ -191,6 +191,17 @@ export const thesisCollections: readonly ModelCollection[] = [
     displayTemplate: '{{student_name}} ({{year}})',
     fields: [
       scalar('student_name', 'string', { label: 'Candidate', nullable: false }),
+      m2o('staff', 'staff', {
+        alias: {
+          field: 'own_dissertation',
+          fields: ['title', 'presented'],
+          label: 'Own dissertation',
+          template: '{{title}} ({{presented}})',
+        },
+        label: 'Staff member',
+        note: 'The candidate, where they teach or taught at the faculty. The faculty structure import fills it when one staff member has the same name.',
+        template: staffTemplate,
+      }),
       scalar('title', 'text', {
         label: 'Title',
         note: 'As the defence announcement writes it; empty when none is known.',

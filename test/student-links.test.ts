@@ -515,11 +515,14 @@ describe('matching students to Moodle accounts', () => {
         ...students,
         { id: 1, index: '201740', name: 'Лука Митов' },
         { id: 2, index: '221740', name: 'Митов Лука' },
+        // Another record can spell the name differently.
+        { id: 3, index: '231740', name: 'Љука Митов' },
       ],
       [...users, user(91, 'Лука Митов', [1_095, 2_020])],
       [
         { moodleId: 1_095, student: 1 },
         { moodleId: 1_095, student: 2 },
+        { moodleId: 1_095, student: 3 },
       ],
     );
 
@@ -530,6 +533,7 @@ describe('matching students to Moodle accounts', () => {
     ).toEqual([
       [1, 91],
       [2, 91],
+      [3, 91],
     ]);
     expect(attention).toEqual([]);
   });

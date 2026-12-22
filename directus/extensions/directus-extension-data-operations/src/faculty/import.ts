@@ -52,6 +52,7 @@ import {
   insertIssuesSql,
   insertMembersSql,
   insertPartnersSql,
+  linkDissertationStaffSql,
   replaceCalendarSql,
   staffRefsSql,
   storedDissertationsSql,
@@ -610,6 +611,7 @@ export const runFacultyImport = async (
         ? 0
         : await affected(client, insertDefencesSql, [json(plan.defences)]);
     const dissertations = await writeDissertations(client, pages, staff);
+    await run(client, linkDissertationStaffSql);
     return {
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       calendar: plan.calendar.reduce(

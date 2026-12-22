@@ -11,14 +11,15 @@ import {
 } from './teaching-rebuild.js';
 import { rebuildThesisStudents } from './theses/student-rebuild.js';
 
-// The collections a master's thesis's student is read from that Studio
-// edits: a write to a student or a manual thesis student matches the
+// The collections a thesis's student is read from that Studio edits: a
+// write to a student, a manual thesis student or a dissertation matches the
 // theses again after it committed. The thesis import does itself, and so
 // does every start, which catches a rebuild a restart cut short.
 export const thesisStudentInputs = [
   'students',
   'master_thesis_student_overrides',
   'bachelor_thesis_student_overrides',
+  'doctoral_dissertations',
 ] as const;
 
 export const registerThesisStudentRebuild = (

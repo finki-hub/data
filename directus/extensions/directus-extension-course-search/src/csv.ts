@@ -16,12 +16,16 @@ export type ExportRow = {
   readonly students: readonly StudentOf[];
 };
 
-const kindNames = { bachelor: "Bachelor's", master: "Master's" } as const;
+const kindNames = {
+  bachelor: "Bachelor's thesis",
+  doctoral: 'Doctoral dissertation',
+  master: "Master's thesis",
+} as const;
 
 // A thesis as one line: its kind, title and year.
 export const thesisLabel = ({ kind, title, year }: ThesisOf): string => {
   const when = year === null ? '' : ` (${String(year)})`;
-  return `${kindNames[kind]} thesis: ${title}${when}`;
+  return `${kindNames[kind]}: ${title}${when}`;
 };
 
 const header = [

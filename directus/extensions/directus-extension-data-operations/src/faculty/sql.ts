@@ -94,7 +94,9 @@ FROM json_to_recordset(?::json) AS r("name" text, "starts" text, "ends" text, "s
 // Binding: the defences as JSON ({candidate, title, mentor, mentor_name,
 // date}). Adds each defence whose day has passed (in Skopje) and whose
 // candidate the table does not have yet, once per candidate: the latest
-// announcement, so a defence moved to a later day waits for that day. The
+// announcement, so a defence moved to a later day waits for that day. A row
+// of the same title and year is the same defence, its candidate's name
+// corrected by hand. The
 // rows stay editable by hand and are never changed or removed here.
 export const insertDefencesSql = `INSERT INTO "doctoral_dissertations" ("student_name", "title", "mentor", "mentor_name", "presented", "year")
 SELECT r."candidate", r."title", r."mentor", r."mentor_name", r."date", left(r."date", 4)::integer
@@ -110,7 +112,23 @@ WHERE r."date" < to_char(now() AT TIME ZONE 'Europe/Skopje', 'YYYY-MM-DD')
   AND NOT EXISTS (
     SELECT 1 FROM "doctoral_dissertations" d
     WHERE lower(trim(regexp_replace(d."student_name", '[[:space:]]+', ' ', 'g'))) = r."key"
+      OR (
+        d."year" = left(r."date", 4)::integer
+        AND lower(trim(regexp_replace(d."title", '[[:space:]]+', ' ', 'g'))) = lower(trim(regexp_replace(r."title", '[[:space:]]+', ' ', 'g')))
+      )
   )`;
+
+// Links the dissertations to the staff member who wrote them, where
+// exactly one carries the candidate's name; a row that has one keeps it.
+export const linkDissertationStaffSql = `UPDATE "doctoral_dissertations" d SET "staff" = s."id"
+FROM (
+  SELECT lower(trim(regexp_replace("name", '[[:space:]]+', ' ', 'g'))) AS "key", min("id") AS "id"
+  FROM "staff"
+  GROUP BY 1
+  HAVING count(*) = 1
+) s
+WHERE d."staff" IS NULL
+  AND lower(trim(regexp_replace(d."student_name", '[[:space:]]+', ' ', 'g'))) = s."key"`;
 
 // Binding: the body members as JSON ({body, position, staff, sort}).
 export const insertBodyMembersSql = `INSERT INTO "faculty_body_members" ("body", "position", "staff", "sort")

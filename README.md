@@ -308,7 +308,8 @@ the stored theses, since the faculty never deletes one; the button's
 **Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand, with
 new defences and the dissertations of the UKIM repository added by the
 faculty structure import: no one system lists them all. Each row has the
-candidate, the title (Macedonian and English, when known), the program,
+candidate (with their **Staff Member**, when they teach or taught here),
+the title (Macedonian and English, when known), the program,
 the defence date (only the year, `YYYY`, when the source gives no day) and
 the mentor, linked to **Staff** (whose form lists their **Mentored
 Dissertations**) and kept as written, and, from the repository, the
@@ -428,9 +429,10 @@ It also reads the announced public defences of doctoral dissertations (the
 `/studii-2/vidovi-studii/doktorski-studii/`): the date, the candidate, the
 title as quoted and the mentors. The day after a defence, a candidate
 `doctoral_dissertations` does not have yet (by name, case and spacing
-aside) is added with them once, the mentor linked to staff when a single
+aside, or by title and year) is added with them once, the mentor linked to staff when a single
 one matches by name; program and English title stay for a person to fill
-in. It never changes or removes a row: correct a row rather than delete it,
+in. Every run also links the dissertations without a staff member to the one
+of the candidate's name. It never changes or removes a row otherwise: correct a row rather than delete it,
 since a deleted one comes back while its announcement is on the page. The
 announcements leave the page some time after the defence, so a defence the
 import missed is added by hand. A tab or announcement the parser cannot
@@ -647,9 +649,17 @@ A student who enrolled after the thesis is never its student.
   name enrolled after the thesis (mostly master's defences of 2012 to
   2016, before the student list's groups).
 
+**Doctoral dissertation students** (`doctoral_dissertation_students`) do the
+same for the dissertations, whose lists give only the candidate's name:
+the doctoral student of the name (0 as the index number's third digit) who
+enrolled before the defence, else the only one with a similar name, else
+the master's student of the name who enrolled at least three years before
+it. A bachelor's student of the name is never taken, since most candidates
+of the earlier dissertations studied before the student list.
+
 The thesis import rebuilds the rows with the theses, and an edit of a
-student or a manual thesis student rebuilds them again. The four
-collections are private; the theses themselves stay as their sources give
+student, a manual thesis student or a dissertation rebuilds them again. The
+five collections are private; the theses themselves stay as their sources give
 them. Search shows each result's theses under its index number, and its CSV
 export has them in a Theses column, for users who may read them.
 

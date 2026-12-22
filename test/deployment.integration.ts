@@ -200,6 +200,7 @@ test("the Moodle users, the students' links and the operations stay private", as
     'student_moodle_overrides',
     'master_thesis_students',
     'bachelor_thesis_students',
+    'doctoral_dissertation_students',
     'master_thesis_student_overrides',
     'bachelor_thesis_student_overrides',
     'data_operations',

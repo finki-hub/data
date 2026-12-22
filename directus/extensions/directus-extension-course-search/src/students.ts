@@ -6,7 +6,8 @@ import { z } from 'zod';
 // student_moodle_links (private, like students): Search finds a user by
 // their index number, keeps the students of one group, and shows each
 // result's index number, group and theses (from the thesis import's
-// bachelor_thesis_students and master_thesis_students, private too).
+// bachelor_thesis_students, master_thesis_students and
+// doctoral_dissertation_students, private too).
 
 export type StudentOf = {
   readonly group: string;
@@ -14,7 +15,7 @@ export type StudentOf = {
   readonly theses?: readonly ThesisOf[];
 };
 
-export type ThesisKind = 'bachelor' | 'master';
+export type ThesisKind = 'bachelor' | 'doctoral' | 'master';
 
 export type ThesisOf = {
   readonly kind: ThesisKind;
@@ -44,7 +45,7 @@ export const studentOfSchema = z.object({
   theses: z
     .array(
       z.object({
-        kind: z.enum(['bachelor', 'master']),
+        kind: z.enum(['bachelor', 'doctoral', 'master']),
         title: z.string(),
         year: z.number().nullable(),
       }),
@@ -111,10 +112,10 @@ const thesisRows = z.array(
   }),
 );
 
-const kinds: readonly ThesisKind[] = ['bachelor', 'master'];
+const kinds: readonly ThesisKind[] = ['bachelor', 'master', 'doctoral'];
 
 // The theses of each of the students, keyed by student id, bachelor's
-// first, each kind by year.
+// first, then master's and doctoral, each kind by year.
 export const thesesOf = async (
   readers: ThesisReaders,
   studentIds: readonly number[],

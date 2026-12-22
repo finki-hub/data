@@ -152,6 +152,7 @@ export type ModelCollectionKey =
   | 'degree_programs'
   | 'discord_channel_courses'
   | 'discord_channels'
+  | 'doctoral_dissertation_students'
   | 'doctoral_dissertations'
   | 'exam_courses'
   | 'exam_import_issues'
