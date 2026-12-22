@@ -1,0 +1,56 @@
+name: Update Lockfiles
+
+# Dependabot updates only the declared npm packages. Once a month this
+# updates the transitive ones too, within the ranges package.json allows,
+# and opens one pull request. Checks do not start on a pull request the
+# workflow token opens: close and reopen it to run them.
+on:
+  schedule:
+    - cron: "0 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-lockfiles
+
+jobs:
+  update:
+    name: Update Lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Update the lockfiles
+        run: |
+          git ls-files '*package-lock.json' | while read -r lockfile; do
+            npm update --package-lock-only --ignore-scripts --no-audit \
+              --no-fund --prefix "$(dirname "$lockfile")"
+          done
+
+      - name: Open the pull request
+        run: |
+          if git diff --quiet; then
+            echo "The lockfiles are up to date."
+            exit 0
+          fi
+          branch="chore/update-lockfiles-$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "chore(deps): update the lockfiles"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore(deps): update the lockfiles" \
+            --body "Updates the transitive npm packages within the declared ranges. Close and reopen this pull request to start its checks."
