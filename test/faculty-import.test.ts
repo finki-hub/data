@@ -68,7 +68,7 @@ import {
   deanPagePath,
   defencesPagePath,
   institutesPagePath,
-  partnersPagePath,
+  partnersPageUrl,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
 
 // The faculty structure import. The fixtures are the main content of the
@@ -84,7 +84,7 @@ const council = fixture('nastavno-nauchen-sovet.html');
 const institutesIndex = fixture('instituti.html');
 const institutePage = fixture('institut-softversko-inzhenerstvo.html');
 const centers = fixture('centri.html');
-const partnersPage = fixture('partnerstva.html');
+const partnersPage = fixture('partneri.html');
 const calendarPage = fixture('akademski-kalendar.html');
 const firstCycleFeed = fixture('kalendar-prv-ciklus.ics');
 const secondCycleFeed = fixture('kalendar-vtor-ciklus.ics');
@@ -651,7 +651,7 @@ const answers = (overrides: Record<string, string> = {}) => {
     [`${site}${institutesPagePath}`]: institutesIndex,
     [`${site}/za-nas/rakovodstvo-i-organizacija/instituti-i-centri/centri/`]:
       centers,
-    [`${site}${partnersPagePath}`]: partnersPage,
+    [partnersPageUrl]: partnersPage,
     [`${site}${defencesPagePath}`]: defencesPage,
     [`${site}${calendarPagePath}`]: calendarPage,
     [feedOf('first')]: firstCycleFeed,
@@ -706,7 +706,7 @@ describe('the faculty structure import', () => {
       centers: 10,
       council: 0,
       institutes: 4,
-      partners: 5,
+      partners: 6,
       photos: 1,
     });
     expect(summary.unmatched.length).toBeGreaterThan(0);
@@ -758,10 +758,10 @@ describe('the faculty structure import', () => {
     const partners = log.find(({ sql: text }) => text === insertPartnersSql);
     const rows: unknown = JSON.parse(String(partners?.bindings[0]));
 
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(rows).toContainEqual({
       name: 'Основен кривичен суд Скопје',
-      sort: 4,
+      sort: 3,
       tier: 'public_institution',
       website: null,
     });
@@ -786,7 +786,7 @@ describe('the faculty structure import', () => {
   test('keeps the last partners and lists the page when the partners page changed shape', async () => {
     const { database, transactions } = fakeDatabase();
     const { feed } = answers({
-      [`${site}${partnersPagePath}`]: '<main>redesigned</main>',
+      [partnersPageUrl]: '<main>redesigned</main>',
     });
 
     const summary = await runFacultyImport(database, feed);
@@ -800,7 +800,7 @@ describe('the faculty structure import', () => {
     expect(sql).toContain(insertInstitutesSql);
     expect(JSON.parse(String(issues?.bindings[0]))).toContainEqual({
       body: 'Partners',
-      detail: 'partners: no partners',
+      detail: 'partners: no sponsors',
       email: null,
       kind: 'partners_page',
       name: 'Partners page',
