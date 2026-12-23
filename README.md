@@ -388,7 +388,7 @@ only by the import and its rebuild.
 ## Faculty structure
 
 **Data / Import faculty structure daily** (05:30) reads the public pages of
-finki.ukim.mk (`FACULTY_SITE_URL` overrides the site) under
+finki.ukim.mk (`FACULTY_SITE_URL` overrides the site, not the partners portal) under
 `/za-nas/rakovodstvo-i-organizacija/`: the Dean's office page, the teaching and
 research council, the four institute pages and the list of centers, plus the
 staff profiles of the WordPress REST API (`nastaven_kadar`, their photos in

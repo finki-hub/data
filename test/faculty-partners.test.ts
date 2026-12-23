@@ -34,6 +34,16 @@ describe('the partners portal', () => {
     ]);
   });
 
+  test('reads cards, groups and tier labels that have other classes too', () => {
+    const styled = partnersPage
+      .replace('class="card border-0"', 'class="featured card border-0"')
+      .replaceAll('class="view-header mt-3"', 'class="mt-3 view-header"')
+      .replace('class="tag"', 'class="tag gold"')
+      .replace('href="https://aa.mk/"', 'href=" https://aa.mk/ "');
+
+    expect(parsePartners(styled)).toEqual(parsePartners(partnersPage));
+  });
+
   test.each([
     ['no <main', '<div>no partners</div>'],
     ['partners: no sponsors', '<main>no partners</main>'],

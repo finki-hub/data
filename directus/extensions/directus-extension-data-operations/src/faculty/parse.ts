@@ -259,17 +259,20 @@ export const parseCenters = (html: string): Center[] => {
   return centers;
 };
 
-const groupStart = /(?=<div\s[^<>]*class="view-header[\s"])/u;
+const groupStart = /(?=<div\s[^<>]*class="(?:[^"]*\s)?view-header[\s"])/u;
 // A partner of a group: a card or, among the industry collaborators, a
 // list item.
-const partnerStart = /(?=<div\s[^<>]*class="card[\s"]|<li[\s>])/u;
+const partnerStart = /(?=<div\s[^<>]*class="(?:[^"]*\s)?card[\s"]|<li[\s>])/u;
 const webAddress = /^https?:\/\//iu;
 const siteLabel = /^(?:w{3}\.)?(?<label>[^.]+)\./u;
 
+const classSeparator = /\s+/u;
+
 const siteOf = (html: string): null | string => {
   const [anchor] = elements(html, 'a');
-  const href = anchor === undefined ? null : attribute(anchor.open, 'href');
-  return href !== null && webAddress.test(href) ? href : null;
+  const href =
+    anchor === undefined ? null : attribute(anchor.open, 'href')?.trim();
+  return href && webAddress.test(href) ? href : null;
 };
 
 // The sponsors are logos without a name: "A1" for https://a1.mk.
@@ -293,7 +296,8 @@ const parseSponsors = (html: string): Partner[] =>
 // A card's name is its heading, next to its tier ("Златен партнер").
 const partnerName = (html: string): string => {
   const heading = elements(html, 'h4').find(
-    ({ open }) => attribute(open, 'class') !== 'tag',
+    ({ open }) =>
+      !(attribute(open, 'class') ?? '').split(classSeparator).includes('tag'),
   );
   return textOf(heading?.inner ?? innerOf(html, 'li') ?? '');
 };
