@@ -758,7 +758,9 @@ once when it is resolved:
 - a FINKI Hub container (chat API, web, database, embedding worker, MCP
   server, Discord bot) not running, or not healthy where it has a check;
 - the bachelors or masters API serving a list read over a day ago;
-- a chat-bot question still without an answer after 15 minutes.
+- a chat-bot question still without an answer after 15 minutes;
+- more than 20 of this academic year's Moodle accounts without a student: the
+  newly enrolled students are not in the list yet (nothing imports them).
 
 `directus-links.timer` runs `alerts.py links` every Monday. It checks the
 links in the chat-bot's FAQs, saved links and document sources, and posts the

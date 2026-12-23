@@ -31,6 +31,8 @@
     - student Moodle links the student link rebuild has fallen behind on
       for two checks in a row (a count only: the links are private), and
       their catching up
+    - many of this academic year's Moodle accounts without a student: the
+      students who enrolled in autumn are not added yet (a count only)
     - a chat-bot conversation whose last message is still the user's after
       15 minutes (an answer that never arrived), each posted once
   alerts.py links            check the links the chat-bot gives students (its
@@ -519,6 +521,44 @@ def check_student_links(state: dict) -> list[str]:
     return []
 
 
+# This academic year's new Moodle accounts (at least 3 courses with a year in
+# their name, none from an earlier year, no staff mail) that no student is
+# linked to. The academic year starts in September.
+MISSING_STUDENTS = r"""
+select count(*) from (
+  select u.id
+  from moodle_users u
+  join moodle_history_memberships m on m.moodle_user = u.id
+  join moodle_course_entries e on e.id = m.entry and e.label ~ '20\d\d'
+  where coalesce(u."Mail", '') not like '%@finki%'
+    and not exists (select 1 from student_moodle_links l where l.moodle_user = u.id)
+  group by u.id
+  having count(*) >= 3
+    and min(substring(e.label from '20\d\d'))::integer
+      = extract(year from now() - interval '8 months')
+) accounts
+"""
+# A few accounts a year belong to no student of the list (18 in 2025/2026).
+MISSING_STUDENTS_LIMIT = 20
+
+
+def check_missing_students(state: dict) -> list[str]:
+    """New students missing from the list, which nothing imports: posted when
+    more accounts than the limit have no student, and again when they do."""
+    count = int(sql(MISSING_STUDENTS) or 0)
+    missing = count > MISSING_STUDENTS_LIMIT
+    messages = []
+    if missing != state.get("students_missing", False):
+        messages.append(
+            f"⚠️ **New students are missing**: {count} of this year's Moodle "
+            "accounts have no student. Add the newly enrolled students to "
+            "Students in Studio."
+            if missing else "✅ This year's Moodle accounts have their students again"
+        )
+    state["students_missing"] = missing
+    return messages
+
+
 # Its own file: `watch` rewrites state.json while a link check runs.
 LINKS_STATE = STATE.with_name("links.json")
 LINKS_RECHECK_SECONDS = 600
@@ -627,6 +667,7 @@ def watch() -> None:
         *check_thesis_apis(state),
         *check_unanswered(state),
         *check_student_links(state),
+        *check_missing_students(state),
     ]
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state))
