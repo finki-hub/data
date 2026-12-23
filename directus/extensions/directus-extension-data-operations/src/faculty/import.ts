@@ -71,13 +71,13 @@ import {
   defencesPagePath,
   dissertationCollections,
   institutesPagePath,
-  partnersPagePath,
+  partnersPageUrl,
   syllabusPath,
 } from './vocabulary.js';
 
 // The faculty structure import: reads the dean's office, council,
-// institutes, centers, partners and academic calendar pages of finki.ukim.mk
-// (and the calendar feeds the last links) and the staff profiles, matches
+// institutes, centers and academic calendar pages of finki.ukim.mk (and the
+// calendar feeds the last links), the partners portal and the staff profiles, matches
 // the people to staff and replaces the structure tables (and the partners
 // and the calendar) with the result, all in one transaction after every
 // page was read. It also adds the announced doctoral defences and the
@@ -234,7 +234,7 @@ const readOptional = async <Value>(
 };
 
 // The calendar page and the feed of each cycle it links (published from
-// the faculty's Outlook, the one address off the site the import reads),
+// the faculty's Outlook),
 // or why the page could not be read. A feed that fails or changed shape
 // keeps its cycle's events.
 const readCalendar = async (
@@ -289,8 +289,8 @@ const readRepository = async (
 };
 
 // Reads every page the import needs. Only addresses on the site are
-// fetched (and the calendar feeds its calendar page links, and the UKIM
-// repository): a link of a
+// fetched (and the partners portal, the calendar feeds its calendar page
+// links and the UKIM repository): a link of a
 // page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   const site = root(feed.site);
@@ -315,11 +315,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     });
   }
   const centers = parseCenters(await source.text(`${site}${centersPagePath}`));
-  const partners = await readOptional(
-    source,
-    `${site}${partnersPagePath}`,
-    parsePartners,
-  );
+  const partners = await readOptional(source, partnersPageUrl, parsePartners);
   const defences = await readOptional(
     source,
     `${site}${defencesPagePath}`,

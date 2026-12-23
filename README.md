@@ -415,11 +415,12 @@ entries that link it. A page that still fails after three tries (the site
 answers bursts with 503) is left unchecked and never fails the import; one
 the last run listed stays listed until a run reads it.
 
-It also reads the partners page
-(`/za-nas/administracija-i-dokumenti/partnerstva/`) into `partners`: each
+It also reads the partners portal
+(`https://partneri.finki.ukim.mk/partners`, which decides where an internship
+counts and is fresher than the partners page of the site) into `partners`: each
 partner company or institution with its `tier` (`supported_by`, `gold`,
 `silver`, `basic`, `startup`, `public_institution`, `ngo` or `industrial`,
-from the page's groups), the `website` its card opens (none for some) and
+from the page's groups), the `website` it links (none for some) and
 `sort`, its place on the page. Every run replaces them, so a partner the
 page drops is dropped here; the logos (inline images on the page) are not
 kept. A partners page that cannot be read or whose groups the parser does

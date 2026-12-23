@@ -81,7 +81,7 @@ export const docsGroups: readonly DocsGroup[] = [
       institute_members: 'The staff members of each institute.',
       institutes: 'The institutes of the faculty and their heads.',
       partners:
-        "The faculty's partner companies and institutions, as its partners page lists them: name, tier (supported_by, gold, silver, basic, startup, public_institution, ngo, industrial), website and page order.",
+        "The faculty's partner companies and institutions, as its partners portal (partneri.finki.ukim.mk) lists them: name, tier (supported_by, gold, silver, basic, startup, public_institution, ngo, industrial), website and page order.",
       staff:
         'Staff members, visiting professors and external collaborators: title, position, office, email, profile links, photo, biography, and whether they are active and FINKI staff.',
       staff_openalex_profiles:

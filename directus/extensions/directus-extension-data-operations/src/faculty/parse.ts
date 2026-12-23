@@ -82,11 +82,11 @@ export type KadarEntry = {
   readonly name: string;
 };
 
-// A partner of the partners page, in page order.
+// A partner of the partners portal, in page order.
 export type Partner = {
   readonly name: string;
   readonly tier: PartnerTier;
-  // The site its card opens, when it opens one.
+  // Its site, when the portal links one.
   readonly website: null | string;
 };
 
@@ -259,60 +259,88 @@ export const parseCenters = (html: string): Center[] => {
   return centers;
 };
 
-const classSeparator = /\s+/u;
-const groupClass = /^partners-group-(?<group>[\w-]+)$/u;
-const opensSite =
-  /window\.open\(\s*(?<quote>['"])(?<url>https?:\/\/[^'"]+)\k<quote>/u;
-// A card's opening tag: partner-card__inner as one of its classes.
-const cardStart =
-  /(?=<div\s[^>]*class="(?:[^"]*\s)?partner-card__inner(?:\s[^"]*)?")/u;
+const groupStart = /(?=<div\s[^<>]*class="view-header[\s"])/u;
+// A partner of a group: a card or, among the industry collaborators, a
+// list item.
+const partnerStart = /(?=<div\s[^<>]*class="card[\s"]|<li[\s>])/u;
+const webAddress = /^https?:\/\//iu;
+const siteLabel = /^(?:w{3}\.)?(?<label>[^.]+)\./u;
 
-// The partners page: a section per tier (`partners-group-gold`), each card
-// a name and, in its onclick, the site it opens. The page repeats the cards
-// in a grid per tier further down; the sections come first and are read.
-export const parsePartners = (html: string): Partner[] => {
-  const partners: Partner[] = [];
-  for (const section of elements(html, 'section', 'partners-group')) {
-    const group = (attribute(section.open, 'class') ?? '')
-      .split(classSeparator)
-      .map((name) => groupClass.exec(name)?.groups?.['group'])
-      .find((name) => name !== undefined);
-    const groupName = group ?? '(none)';
-    const tier = group === undefined ? undefined : partnerGroups[group];
-    if (tier === undefined) {
-      throw new UnrecognizedPageError(`partners: unknown group ${groupName}`);
-    }
-    // Each card from its opening tag to the next card: its name and the
-    // site its onclick opens come from the same card.
-    const cards = section.inner.split(cardStart).slice(1);
-    if (cards.length === 0) {
-      throw new UnrecognizedPageError(`partners: ${groupName} has no cards`);
-    }
-    for (const card of cards) {
-      const open = card.slice(0, card.indexOf('>') + 1);
-      const name = textOf(innerOf(card, 'h3', 'partner-card__title') ?? '');
+const siteOf = (html: string): null | string => {
+  const [anchor] = elements(html, 'a');
+  const href = anchor === undefined ? null : attribute(anchor.open, 'href');
+  return href !== null && webAddress.test(href) ? href : null;
+};
+
+// The sponsors are logos without a name: "A1" for https://a1.mk.
+const sponsorName = (website: string): string =>
+  siteLabel
+    .exec(URL.parse(website)?.hostname ?? '')
+    ?.groups?.['label']?.toUpperCase() ?? '';
+
+const parseSponsors = (html: string): Partner[] =>
+  elements(html, 'div', 'support').flatMap(({ inner }) =>
+    elements(inner, 'a').map(({ open }) => {
+      const website = siteOf(`${open}</a>`);
+      const name = website === null ? '' : sponsorName(website);
       if (name === '') {
-        throw new UnrecognizedPageError(
-          `partners: ${groupName} card without name`,
-        );
+        throw new UnrecognizedPageError('partners: sponsor without a site');
       }
-      const onclick = attribute(open, 'onclick') ?? '';
-      partners.push({
-        name,
-        tier,
-        website: opensSite.exec(onclick)?.groups?.['url'] ?? null,
-      });
+      return { name, tier: 'supported_by' as const, website };
+    }),
+  );
+
+// A card's name is its heading, next to its tier ("Златен партнер").
+const partnerName = (html: string): string => {
+  const heading = elements(html, 'h4').find(
+    ({ open }) => attribute(open, 'class') !== 'tag',
+  );
+  return textOf(heading?.inner ?? innerOf(html, 'li') ?? '');
+};
+
+const parsePartnerGroup = (group: string): Partner[] => {
+  const [header = '', ...entries] = group.split(partnerStart);
+  const heading = textOf(innerOf(header, 'h3') ?? '');
+  const tier = partnerGroups.get(heading);
+  if (tier === undefined) {
+    throw new UnrecognizedPageError(
+      `partners: unknown group ${heading === '' ? '(none)' : heading}`,
+    );
+  }
+  if (entries.length === 0) {
+    throw new UnrecognizedPageError(`partners: ${heading} has no partners`);
+  }
+  return entries.map((entry) => {
+    const name = partnerName(entry);
+    if (name === '') {
+      throw new UnrecognizedPageError(
+        `partners: ${heading} partner without name`,
+      );
     }
+    return { name, tier, website: siteOf(entry) };
+  });
+};
+
+// The partners portal: the sponsors' logos, then a group per tier under its
+// heading, each partner with a name and mostly a link to its site.
+export const parsePartners = (html: string): Partner[] => {
+  const [top = '', ...groups] = region(html, '<main', '</main>').split(
+    groupStart,
+  );
+  const sponsors = parseSponsors(top);
+  if (sponsors.length === 0) {
+    throw new UnrecognizedPageError('partners: no sponsors');
   }
-  if (partners.length === 0) {
-    throw new UnrecognizedPageError('partners: no partners');
+  if (groups.length === 0) {
+    throw new UnrecognizedPageError('partners: no groups');
   }
-  // Most cards open their partner's site: none at all means the links
-  // moved, and keeping the last partners beats dropping every website.
+  const partners = groups.flatMap(parsePartnerGroup);
+  // Most partners have a site: none at all means the links moved, and
+  // keeping the last partners beats dropping every website.
   if (partners.every(({ website }) => website === null)) {
-    throw new UnrecognizedPageError('partners: no card opens a site');
+    throw new UnrecognizedPageError('partners: no partner links a site');
   }
-  return partners;
+  return [...sponsors, ...partners];
 };
 
 const announcementHeading = /С\s*О\s*О\s*П\s*Ш\s*Т\s*Е\s*Н\s*И\s*Е/u;

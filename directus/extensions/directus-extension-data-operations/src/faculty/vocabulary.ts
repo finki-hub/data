@@ -13,10 +13,10 @@ export const councilPagePath = `${structurePath}nastavno-nauchen-sovet/`;
 export const institutesPagePath = `${structurePath}instituti-i-centri/instituti/`;
 export const centersPagePath = `${structurePath}instituti-i-centri/centri/`;
 
-// The partners page: every partner company and institution, grouped by the
-// tier of its memorandum.
-export const partnersPagePath =
-  '/za-nas/administracija-i-dokumenti/partnerstva/';
+// The partners portal: every partner company and institution, grouped by the
+// tier of its memorandum. An internship counts only at a partner registered
+// here; the partners page of finki.ukim.mk lags behind it.
+export const partnersPageUrl = 'https://partneri.finki.ukim.mk/partners';
 
 // The doctoral studies page's tab of announced public defences of doctoral
 // dissertations.
@@ -52,8 +52,7 @@ export const dissertationCollections = [
   'f22c3bad-a210-4110-8553-bee9b40fcb8a',
 ] as const;
 
-// The tiers of the partners, in the page's order, each with the class
-// suffix the page gives its group (`partners-group-supported-by`).
+// The tiers of the partners, in the page's order.
 export const partnerTiers = [
   'supported_by',
   'gold',
@@ -67,16 +66,16 @@ export const partnerTiers = [
 
 export type PartnerTier = (typeof partnerTiers)[number];
 
-export const partnerGroups: Readonly<Record<string, PartnerTier>> = {
-  basic: 'basic',
-  gold: 'gold',
-  governmental: 'public_institution',
-  'industry-collaborator': 'industrial',
-  ngo: 'ngo',
-  silver: 'silver',
-  startup: 'startup',
-  'supported-by': 'supported_by',
-};
+// The tier of each group after the sponsors, by the group's heading.
+export const partnerGroups: ReadonlyMap<string, PartnerTier> = new Map([
+  ['Златни партнери', 'gold'],
+  ['Јавни институции', 'public_institution'],
+  ['Невладини организации', 'ngo'],
+  ['Партнери', 'basic'],
+  ['Соработници од индустрија', 'industrial'],
+  ['Сребрени партнери', 'silver'],
+  ['Стартап', 'startup'],
+]);
 
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [

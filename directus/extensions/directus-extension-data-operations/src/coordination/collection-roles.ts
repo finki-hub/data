@@ -119,7 +119,7 @@ const facultyDerived = <const Collection extends string>(
   ({
     collection,
     guard: {
-      hint: 'Source: the structure, partners and academic calendar pages of finki.ukim.mk, staff; rebuilt by: Data / Import faculty structure',
+      hint: 'Source: the structure and academic calendar pages of finki.ukim.mk, the partners portal, staff; rebuilt by: Data / Import faculty structure',
       writer: 'faculty_writer',
       writtenBy: 'faculty structure import',
     },
