@@ -3,6 +3,7 @@ import type { ExamRow } from './parse.js';
 import {
   attribute,
   elements,
+  innerOf,
   region,
   textOf,
   UnrecognizedPageError,
@@ -10,7 +11,8 @@ import {
 
 // Where the faculty announces its exam schedules, and how a schedule's
 // title names the exam sessions it is for. The schedule page lists the
-// current schedules as link cards; the announcements board posts each
+// current schedules as link cards; the home page's banner can link the
+// newest one before that page does; the announcements board posts each
 // schedule with a link to it. The links point at Excel files shared from
 // the faculty's SharePoint, which download without signing in through
 // SharePoint's download page.
@@ -18,6 +20,7 @@ import {
 export const schedulePagePath =
   '/studii-2/akademski-resursi-i-raspored/raspored-na-ispiti/';
 export const announcementsPath = '/announcements/';
+export const homePath = '/';
 
 // A schedule as the faculty links it: its title and where it points.
 export type AnnouncedSchedule = {
@@ -57,6 +60,17 @@ export const scheduleCards = (html: string): AnnouncedSchedule[] =>
     const href = attribute(open, 'href');
     const heading = elements(inner, 'span', 'link-card__heading')[0];
     const title = heading === undefined ? '' : textOf(heading.inner);
+    return href !== null && isScheduleTitle(title) ? [{ href, title }] : [];
+  });
+
+// The schedules the home page's banner links: its button, under the
+// banner's text. The banner is often about something else, or gone, so a
+// page without a schedule in it is no error.
+export const bannerSchedules = (html: string): AnnouncedSchedule[] =>
+  elements(html, 'div', 'hero__inner').flatMap(({ inner }) => {
+    const button = elements(inner, 'a', 'btn-hero')[0];
+    const href = button === undefined ? null : attribute(button.open, 'href');
+    const title = textOf(innerOf(inner, 'p', 'hero-subtitle') ?? '');
     return href !== null && isScheduleTitle(title) ? [{ href, title }] : [];
   });
 

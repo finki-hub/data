@@ -1,7 +1,9 @@
 import {
   type AnnouncedSchedule,
   announcementsPath,
+  bannerSchedules,
   downloadUrl,
+  homePath,
   isPdfLink,
   postLinks,
   scheduleCards,
@@ -19,8 +21,8 @@ import { readXlsx } from './xlsx.js';
 // the session with its file; one whose exams differ from the stored file's
 // (or whose file cannot be read) gets the faculty's file instead (it wins
 // over an upload by hand, unless it has sheets the import cannot read).
-// The schedule page comes first, then the newest
-// announcements; a session is taken from the first schedule that names it.
+// The schedule page comes first, then the home page's banner, then the
+// newest announcements; a session is taken from the first schedule that names it.
 // Nothing is ever removed. A page, post or file that cannot be read is
 // reported and the rest go on, except one whose title names only sessions
 // that have a file: an old post whose link stopped working changes
@@ -156,26 +158,17 @@ class Discovery {
     );
   }
 
-  // Every schedule the schedule page and the newest announcements link, the
-  // page's first, each link once per title.
+  // Every schedule the schedule page, the home page's banner and the newest
+  // announcements link, in that order, each link once per title.
   public async announced(): Promise<Candidate[]> {
     const { feed } = this;
-    const found: Found[] = [];
-    const pageUrl = `${feed.site}${schedulePagePath}`;
-    try {
-      const page = await feed.text(pageUrl);
-      for (const card of scheduleCards(page)) {
-        found.push({ ...card, base: pageUrl });
-        if (
-          downloadUrl(card.href, pageUrl) === null &&
-          !isPdfLink(card.href, pageUrl)
-        ) {
-          this.report(card.title, 'no link to an Excel or PDF schedule');
-        }
-      }
-    } catch (error) {
-      this.failed.push(`schedule page: ${messageOf(error)}`);
-    }
+    const found = await this.linked(
+      'schedule page',
+      schedulePagePath,
+      scheduleCards,
+    );
+    await feed.pause();
+    found.push(...(await this.linked('home page', homePath, bannerSchedules)));
     let posts: AnnouncedSchedule[] = [];
     const boardUrl = `${feed.site}${announcementsPath}`;
     try {
@@ -298,6 +291,28 @@ class Discovery {
       this.replaced.push(session.name);
     }
     this.withFile.add(key);
+  }
+
+  // The schedules a page of the site links itself; a page that cannot be
+  // read, or a schedule with no Excel or PDF link, is reported.
+  private async linked(
+    label: string,
+    path: string,
+    read: (html: string) => AnnouncedSchedule[],
+  ): Promise<Found[]> {
+    const base = `${this.feed.site}${path}`;
+    try {
+      const schedules = read(await this.feed.text(base));
+      for (const { href, title } of schedules) {
+        if (downloadUrl(href, base) === null && !isPdfLink(href, base)) {
+          this.report(title, 'no link to an Excel or PDF schedule');
+        }
+      }
+      return schedules.map((schedule) => ({ ...schedule, base }));
+    } catch (error) {
+      this.failed.push(`${label}: ${messageOf(error)}`);
+      return [];
+    }
   }
 
   // The schedule links of a post of the site, under its title, each read

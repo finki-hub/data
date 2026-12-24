@@ -11,6 +11,7 @@ import {
   type StoredSession,
 } from '../directus/extensions/directus-extension-data-operations/src/exams/discover.js';
 import {
+  bannerSchedules,
   downloadUrl,
   isScheduleTitle,
   postLinks,
@@ -34,6 +35,7 @@ const workbook = new Uint8Array(fixture);
 
 const site = 'https://finki.ukim.mk';
 const board = `${site}/announcements/`;
+const home = `${site}/`;
 const page = `${site}/studii-2/akademski-resursi-i-raspored/raspored-na-ispiti/`;
 const sharepoint = 'https://finkiukim-my.sharepoint.com';
 const shareOf = (token: string): string =>
@@ -61,6 +63,12 @@ const card = (href: string, heading: string): string =>
 
 const post = (href: string, heading: string): string =>
   `<a class="ann-card" href="${href}"><span class="ann-card__accent"></span><h3 class="ann-card__title">${heading}</h3><p class="ann-card__excerpt">Почитувани студенти</p></a>`;
+
+// The home page's banner, as FINKI writes it.
+const banner = (href: string, text: string): string =>
+  `<div class="hero__content hero__content--below">
+  <div class="hero__inner"><p class="hero-subtitle">${text}</p><a href="${href}" class="btn-hero">Погледни повеќе</a></div>
+  <div class="hero-stats"></div></div>`;
 
 const exam = (date: null | string): ExamRow => ({
   by_arrangement: date === null,
@@ -267,7 +275,8 @@ const fakeFeed = (
   pause: () => Promise.resolve(),
   site,
   text: (url) => {
-    const html = pages[url];
+    // A home page whose banner links no schedule, unless the test has one.
+    const html = pages[url] ?? (url === home ? '<main></main>' : undefined);
     return html === undefined ? refuse(url) : Promise.resolve(html);
   },
 });
@@ -377,6 +386,39 @@ describe('the schedule discovery', () => {
     });
     expect(writes).toHaveLength(2);
     expect(writes[0]?.content).toBe(workbook);
+  });
+
+  test("takes a schedule only the home page's banner links, after the schedule page's", async () => {
+    const { store, writes } = fakeStore([]);
+    const second =
+      'Распоред за вторите парцијални испити во зимскиот семестар 2026/2027';
+    const pages = pagesWith({ [home]: banner(shareOf('SECOND'), second) });
+    const feed = fakeFeed(pages, {
+      [download]: workbook,
+      [downloadOf('SECOND')]: workbook,
+    });
+
+    await expect(discoverSchedules(feed, store)).resolves.toEqual({
+      ...nothing,
+      added: [kolSession, '2026/2027 Зимски - Втор Колоквиум'],
+    });
+    expect(writes[1]).toMatchObject({
+      filename: 'zimski_kol_2_2026_2027.xlsx',
+      kind: 'add',
+    });
+  });
+
+  test('reads no schedule in a banner about something else, or without a button', () => {
+    expect(bannerSchedules(banner(share, kol))).toEqual([
+      { href: share, title: kol },
+    ]);
+    expect(bannerSchedules(banner(share, 'Упис на нови студенти'))).toEqual([]);
+    expect(
+      bannerSchedules(
+        `<div class="hero__inner"><p class="hero-subtitle">${kol}</p></div>`,
+      ),
+    ).toEqual([]);
+    expect(bannerSchedules('<main></main>')).toEqual([]);
   });
 
   test('reports what it cannot read and goes on', async () => {
