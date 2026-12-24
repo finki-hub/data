@@ -5,8 +5,9 @@ import { redactError, redactFrames } from './redact-error.js';
 // Server-side PostHog analytics of the data operations: one personless
 // event per run of an import or a calculation, and a counter of the write
 // guard's refusals. Off without POSTHOG_KEY. Every property is an
-// enumeration, a count or a duration; nothing names a person, a Directus
-// user, an item or a request. A capture never throws and never waits.
+// enumeration, a count or a duration, or the class and code locations of an
+// unexpected error; nothing names a person, a Directus user, an item or a
+// request. A capture never throws and never waits.
 
 const SERVICE = 'data';
 const EVENT_OPTIONS: EventOptions = { process_person_profile: false };
