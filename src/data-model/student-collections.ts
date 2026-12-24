@@ -32,6 +32,7 @@ const stateChoices = labelledChoices(studentMatchStates, {
   no_account: 'No account',
   similar_name: 'Similar name and year',
   similar_only: 'Similar names only',
+  staff_account: 'Staff account (their thesis)',
   thesis_name: 'Name on the thesis (changed surname)',
   years_disagree: 'Years disagree',
 });
@@ -143,6 +144,10 @@ export const studentCollections: readonly ModelCollection[] = [
         label: 'Shared account',
         note: "Tick it when this is one person's second index number: the other one keeps the account. Unticked, the account is taken from whoever the matching gave it to.",
         nullable: false,
+      }),
+      scalar('note', 'text', {
+        label: 'Reason',
+        note: 'What shows the account is theirs, so someone else can check it.',
       }),
     ],
     hidden: false,

@@ -581,6 +581,10 @@ rebuild matches them by name and lets the years settle a shared name:
   and the name's only account from at least three years before becomes
   theirs, shared with the student record of those earlier studies. It is
   likely the same person (about 95%), not proven.
+- **Staff account (their thesis)**: the student has no account of their own,
+  but their master's thesis or dissertation belongs to a staff member
+  (**Staff member** on it), whose Moodle account becomes theirs. No other
+  rule gives a student a staff account.
 
 A name only one student and one account carry is not linked when its years
 point clearly to someone else (**Years disagree**). Two students of one name
@@ -590,7 +594,7 @@ can a student whose only similar accounts do not fit (**Similar names
 only**); Needs attention lists them with their candidates. Settle one with a
 row in **Manual Moodle links** (`student_moodle_overrides`): the student and
 the number at the end of their profile link (`profile.php?id=…`), or no
-number for a student without an account. A manual link always wins and
+number for a student without an account, with what proves it in **Reason**. A manual link always wins and
 survives a new snapshot; it also settles the rest of its name by
 elimination. It takes the account from whoever the matching gave it to; when
 it is one person's second index number, tick **Shared account** and the
@@ -598,7 +602,7 @@ other one keeps the account as well. Students with no account carrying their nam
 (mostly the 2011 and 2012 groups, who rarely used the new Moodle) are
 **No account** and are not listed.
 
-The rows are rebuilt after every write to a student or a manual link, after
+The rows are rebuilt after every write to a student, a manual link or a staff member, after
 the counts of a new Moodle snapshot complete (Data / Process pending), and
 when Directus starts (an imported thesis counts from the next rebuild); only the rows that changed are written (**Changed**).
 The database refuses every other write. Both collections are private.

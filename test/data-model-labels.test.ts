@@ -630,6 +630,7 @@ const englishLabels: readonly string[] = [
   'student_moodle_overrides.student: Student',
   'student_moodle_overrides.moodle_id: Profile number',
   'student_moodle_overrides.shared: Shared account',
+  'student_moodle_overrides.note: Reason',
   'staff_moodle_links: Staff Moodle links / Staff Moodle link',
   'staff_moodle_links.staff: Staff member',
   'staff_moodle_links.moodle_user: Moodle user',

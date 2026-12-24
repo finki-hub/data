@@ -479,6 +479,43 @@ describe('matching students to Moodle accounts', () => {
     expect(attention.map(({ student }) => student)).not.toContain(2);
   });
 
+  test('gives a student who is staff the staff account, by their thesis', () => {
+    const { students, users } = cohort();
+    const staff = { name: 'Јана Блажева', staffUser: 91 };
+    const { links } = matchStudents(
+      [
+        ...students,
+        // Two index numbers of one person, both without an account.
+        { id: 1, index: '119001', ...staff },
+        { id: 2, index: '130001', ...staff },
+        // An account of their own comes first.
+        { id: 3, index: '201501', name: 'Лила Динева', staffUser: 93 },
+        // Marked by hand as having none.
+        { id: 4, index: '119002', name: 'Нико Русев', staffUser: 94 },
+      ],
+      [
+        ...users,
+        { ...user(91, staff.name, [900, 2_020]), mail: 'j@finki.ukim.mk' },
+        user(92, 'Лила Динева', [1_091, 2_020]),
+      ],
+      [{ moodleId: null, student: 4 }],
+    );
+
+    expect(
+      links
+        .filter(({ student }) => student < 10)
+        .map(({ method, moodleUser, student }) => [
+          student,
+          moodleUser,
+          method,
+        ]),
+    ).toEqual([
+      [1, 91, 'staff_account'],
+      [2, 91, 'staff_account'],
+      [3, 92, 'name'],
+    ]);
+  });
+
   test('gives an external number the account the regular one leaves', () => {
     const { students, users } = cohort();
     const { links } = matchStudents(
