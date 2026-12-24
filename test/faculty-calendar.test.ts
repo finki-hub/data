@@ -102,6 +102,20 @@ describe('a calendar feed', () => {
     ]);
   });
 
+  test.each([
+    ['Јунска ипитна сесија', 'Јунска испитна сесија'],
+    ['Први парцијални испити', 'Прва колоквиумска недела'],
+    ['Втори парцијални испити', 'Втора колоквиумска недела'],
+    ['Септемвриска испитна сесија', 'Септемвриска испитна сесија'],
+    ['Пријавување испити', 'Пријавување испити'],
+  ])('names the event "%s" "%s"', (summary, name) => {
+    expect(
+      parseCalendarFeed(
+        feed(event(`SUMMARY:${summary}`, 'DTSTART;VALUE=DATE:20260605')),
+      ),
+    ).toEqual([{ ends: '2026-06-05', name, starts: '2026-06-05' }]);
+  });
+
   test('fails on a repeating event, which is not a list of days', () => {
     expect(() =>
       parseCalendarFeed(

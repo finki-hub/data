@@ -453,7 +453,9 @@ linking the faculty's published Outlook calendar as an ICS feed, the one
 address off the site the import reads (only under
 `https://outlook.office365.com/owa/calendar/`). Each event becomes a row
 with its `name` as the calendar gives it (Настава, Колоквиумска недела,
-Прва испитна сесија, Неработен ден and so on) and its `starts` and `ends`,
+Прва испитна сесија, Неработен ден and so on; the typo "ипитна" is corrected
+and "Први/Втори парцијални испити" become "Прва/Втора колоквиумска недела")
+and its `starts` and `ends`,
 the first and last day (`YYYY-MM-DD`, both included: the feed's exclusive
 end is moved back a day). Every run replaces a cycle's events when its feed
 lists any; a feed that cannot be read, is not an iCalendar or has an event

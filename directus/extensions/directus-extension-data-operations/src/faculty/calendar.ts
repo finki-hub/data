@@ -140,6 +140,18 @@ const lastDay = (start: Day, end: Day | null): string => {
   return end.midnight && end.date > start.date ? dayBefore(end.date) : end.date;
 };
 
+const misspelledExam = /(?<=^|\s)ипитна(?=\s|$)/iu;
+const firstMidterms = /^Први парцијални испити$/iu;
+const secondMidterms = /^Втори парцијални испити$/iu;
+
+// The name of an event, without the calendar's typo of 2025/26 and its older
+// name for the midterm weeks, so that every year's are found by one name.
+const eventName = (name: string): string =>
+  name
+    .replace(misspelledExam, 'испитна')
+    .replace(firstMidterms, 'Прва колоквиумска недела')
+    .replace(secondMidterms, 'Втора колоквиумска недела');
+
 const failEvent = (name: string, why: string): never => {
   throw new UnrecognizedPageError(`calendar: the event "${name}" ${why}`);
 };
@@ -167,7 +179,7 @@ const eventOf = (lines: readonly Line[]): CalendarEvent => {
   const last = lastDay(start, end);
   return last < start.date
     ? failEvent(name, 'ends before it starts')
-    : { ends: last, name, starts: start.date };
+    : { ends: last, name: eventName(name), starts: start.date };
 };
 
 const byText = new Intl.Collator('mk');
