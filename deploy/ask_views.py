@@ -89,7 +89,8 @@ from ask.rooms r;
 create view ask.program_courses as
 select p.code as program_code, p.name as program, p.cycle, p.accreditation,
   p.active as program_active, c.id as course_id, c.name as course, d.semester,
-  d.kind, d.credits, d.group_name
+  d.kind, d.credits, d.group_name, d.requires as prerequisites,
+  null::int as only_years
 from ask.degree_program_courses d
 join ask.degree_programs p on p.id = d.program
 join ask.courses c on c.id = d.course
@@ -97,7 +98,9 @@ union all
 select dp.code, dp.name, 'first', g.code, dp.active, c.id, c.name,
   coalesce(substring(st.state from 'сем\. (\d)')::int, e.semester),
   case when st.state like 'задолжителен%' then 'mandatory' else 'elective' end,
-  cc.credits, null
+  cc.credits, null, nullif(e.prerequisites, '---'),
+  -- "(4 г.)": mandatory only in the four-year variant of the programme.
+  substring(st.state from '\((\d)\.? г')::int
 from ask.curriculum_entry_program_states st
 join ask.curriculum_entries e on e.id = st.entry
 join ask.curriculum_generations g on g.id = e.generation
