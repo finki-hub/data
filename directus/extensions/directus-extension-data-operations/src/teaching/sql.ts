@@ -1,4 +1,8 @@
-import { academicTitles, professorPositions } from './vocabulary.js';
+import {
+  academicTitles,
+  docentElectionDays,
+  professorPositions,
+} from './vocabulary.js';
 
 // The statements of the timetable import and of the course teaching
 // rebuild. Every one runs inside a transaction that opened the guard of
@@ -190,14 +194,15 @@ export const clearTeachingSql = 'DELETE FROM "course_teaching"';
 // Every staff member's weekly periods of a course in each main timetable,
 // as professor or assistant by their position, whatever classes they held.
 // The position is today's: whoever defended their doctorate after a timetable
-// began was still an assistant in it. A defence known only by its year counts
-// from the start of that year.
+// began, or too shortly before it to be elected docent, was still an
+// assistant in it. A defence known only by its year counts from the start of
+// that year.
 export const insertTeachingSql = `WITH ${resolvedSql}
 INSERT INTO "course_teaching" ("course", "staff", "timetable", "role", "periods")
 SELECT c."course", t."staff", l."timetable",
   CASE
     WHEN m."position" IN (${literals(professorPositions)})
-      AND (d."presented" COLLATE "C" > tt."date_from") IS NOT TRUE THEN 'professor'
+      AND (d."presented" COLLATE "C" > to_char(tt."date_from"::date - ${String(docentElectionDays)}, 'YYYY-MM-DD')) IS NOT TRUE THEN 'professor'
     ELSE 'assistant'
   END,
   sum(l."periods")

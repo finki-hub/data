@@ -37,6 +37,12 @@ export const classKinds: readonly string[] = [
 // ("Трајанов д-р Димитар"), lowercase: left out when matching names.
 export const academicTitles = ['д-р', 'м-р', 'dr', 'dr.', 'mr', 'mr.'] as const;
 
+// The days from the defence of a doctorate to the election as docent: the
+// university bulletins of 2021 to 2024 propose it 44 to 98 days after the
+// defence. In all six elections checked, a semester that began within 90 days
+// of the defence began before the proposal, and a later one after it.
+export const docentElectionDays = 90;
+
 // The positions whose holders are professors; everyone else who teaches is
 // an assistant.
 export const professorPositions = [
