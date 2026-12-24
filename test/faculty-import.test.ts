@@ -44,12 +44,14 @@ import {
   type Pages,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/plan.js';
 import {
+  clearConsultationsSql,
   clearPartnersSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
   flaggedSyllabiSql,
   insertBodyMembersSql,
+  insertConsultationsSql,
   insertDefencesSql,
   insertDissertationsSql,
   insertInstitutesSql,
@@ -399,6 +401,7 @@ const pagesOf = (): Pages => {
       [21_650, 'Биографија'],
     ]),
     calendar: { feeds: [] },
+    consultations: new Map(),
     centers: parseCenters(centers),
     council: parseCouncil(council),
     dean: parseDeanOffice(dean),
@@ -726,12 +729,14 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-11)).toBe(updateProfilesSql);
-    expect(sql.at(-10)).toBe(insertBodyMembersSql);
+    expect(sql.at(-13)).toBe(updateProfilesSql);
+    expect(sql.at(-12)).toBe(insertBodyMembersSql);
     // Only the first cycle lists events: the second keeps its own.
-    expect(sql.at(-9)).toBe(clearCalendarSql);
-    expect(log.at(-9)?.bindings).toEqual(['first']);
-    expect(sql.at(-8)).toBe(insertCalendarSql);
+    expect(sql.at(-11)).toBe(clearCalendarSql);
+    expect(log.at(-11)?.bindings).toEqual(['first']);
+    expect(sql.at(-10)).toBe(insertCalendarSql);
+    expect(sql.at(-9)).toBe(clearConsultationsSql);
+    expect(sql.at(-8)).toBe(insertConsultationsSql);
     expect(sql.at(-7)).toBe(clearPartnersSql);
     expect(sql.at(-6)).toBe(insertPartnersSql);
     expect(sql.at(-5)).toBe(updateLiteratureSql);

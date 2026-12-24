@@ -1,4 +1,5 @@
 import type { CalendarEvent } from './calendar.js';
+import type { ConsultationSlot, ConsultationsRead } from './consultations.js';
 import type {
   Center,
   DeanOffice,
@@ -54,6 +55,8 @@ export type Pages = {
   readonly calendar:
     { readonly failed: string } | { readonly feeds: readonly CalendarRead[] };
   readonly centers: readonly Center[];
+  // The consultation hours of each profile, by the id of its list entry.
+  readonly consultations: ReadonlyMap<number, ConsultationsRead>;
   readonly council: readonly Person[];
   readonly dean: DeanOffice;
   // The announced defences, or why the defences page could not be read.
@@ -94,6 +97,11 @@ export type Plan = {
     readonly name: string;
     readonly page: null | string;
   }>;
+  // The weekly consultation slots of the staff, or null when no profile
+  // lists any: then the ones the last run wrote stay.
+  readonly consultations: null | ReadonlyArray<
+    ConsultationSlot & { readonly staff: number }
+  >;
   // The announced defences with the staff member of their mentor (when
   // exactly one of the mentors matches), or null when the page could not
   // be read.
@@ -285,13 +293,75 @@ const flagTerm = (
   }
 };
 
+// The staff member of a profile: by the link another page matched, then by
+// its own link and name.
+const profileStaff = (
+  entry: KadarEntry,
+  { learned, match }: Resolver,
+): number | undefined => {
+  const link = normalizeProfile(entry.link);
+  return (
+    (link === null ? undefined : learned.get(link)) ??
+    match({ email: null, name: entry.name, profile: entry.link })?.staff
+  );
+};
+
+// The consultation slots of every profile that stands for a staff member;
+// the first profile of a member that lists any wins. A profile with slots
+// that stands for no one, and an item that could not be read, are recorded.
+const consultationsOf = (
+  { consultations, kadar }: Pages,
+  resolver: Resolver,
+): Plan['consultations'] => {
+  const { issues, staffOf } = resolver;
+  const slotsOf = new Map<number, readonly ConsultationSlot[]>();
+  const report = (name: string, detail: string, profile: null | string) => {
+    issues.push({
+      body: bodyNames.consultations,
+      detail,
+      email: null,
+      kind: 'consultations',
+      name,
+      profile,
+    });
+  };
+  let listed = 0;
+  for (const entry of kadar) {
+    const { slots = [], unreadable = [] } = consultations.get(entry.id) ?? {};
+    for (const text of unreadable) {
+      report(entry.name, `A slot that could not be read: ${text}`, entry.link);
+    }
+    if (slots.length === 0) {
+      continue;
+    }
+    listed += slots.length;
+    const id =
+      profileStaff(entry, resolver) ??
+      staffOf(bodyNames.consultations, {
+        email: null,
+        name: entry.name,
+        profile: entry.link,
+      });
+    if (id !== null && !slotsOf.has(id)) {
+      slotsOf.set(id, slots);
+    }
+  }
+  if (listed === 0) {
+    report('Consultation hours', 'No staff profile lists any.', null);
+    return null;
+  }
+  return [...slotsOf].flatMap(([staff, slots]) =>
+    slots.map((slot) => ({ ...slot, staff })),
+  );
+};
+
 // The photo and biography of every profile that stands for a staff
 // member; the first profile of a member wins. FINKI sets one featured
 // image on several unrelated profiles, and nothing says whose it is, so a
 // media id shared by more than one member is no photo for any of them.
 const profilesOf = (
   { bios, kadar, photos }: Pages,
-  { learned, match }: Resolver,
+  resolver: Resolver,
 ): Plan['profiles'] => {
   const profiles = new Map<
     number,
@@ -300,10 +370,7 @@ const profilesOf = (
   // Unmatched profiles count as owners too, keyed by their own page.
   const owners = new Map<number, Set<string>>();
   for (const entry of kadar) {
-    const link = normalizeProfile(entry.link);
-    const id =
-      (link === null ? undefined : learned.get(link)) ??
-      match({ email: null, name: entry.name, profile: entry.link })?.staff;
+    const id = profileStaff(entry, resolver);
     if (entry.media !== null) {
       const owner = id === undefined ? `page:${entry.id}` : `staff:${id}`;
       owners.set(
@@ -445,6 +512,7 @@ export const buildPlan = (
   }
 
   flagTerm(pages, term, resolver);
+  const consultations = consultationsOf(pages, resolver);
 
   return {
     bodyMembers,
@@ -465,6 +533,7 @@ export const buildPlan = (
                 ],
           ),
     centers,
+    consultations,
     defences:
       'failed' in pages.defences
         ? null

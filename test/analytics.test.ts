@@ -668,6 +668,7 @@ describe('import summaries', () => {
         bios: 1,
         calendar: 10,
         centers: 2,
+        consultations: 12,
         council: 3,
         dissertations: { added: 0, filled: 0 },
         defences: 9,
@@ -698,6 +699,7 @@ describe('import summaries', () => {
         counts: {
           calendar: 10,
           centers: 2,
+          consultations: 12,
           defences: 9,
           dissertations_added: 0,
           dissertations_filled: 0,

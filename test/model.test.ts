@@ -128,6 +128,7 @@ describe('studio metadata', () => {
       'faculty_centers',
       'partners',
       'academic_calendar',
+      'staff_consultations',
       'faculty_import_issues',
       'student_moodle_links',
       'staff_moodle_links',

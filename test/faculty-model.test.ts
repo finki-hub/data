@@ -36,6 +36,7 @@ describe('the faculty structure model', () => {
       'faculty_body_members',
       'faculty_import_issues',
       'partners',
+      'staff_consultations',
     ]) {
       expect(
         findCollection(collection).fields.every(
@@ -54,6 +55,7 @@ describe('the faculty structure model', () => {
         'institute_members',
         'faculty_centers',
         'partners',
+        'staff_consultations',
       ]),
     );
     expect(published).not.toContain('faculty_import_issues');

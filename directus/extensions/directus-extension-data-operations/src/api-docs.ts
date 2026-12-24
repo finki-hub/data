@@ -84,6 +84,8 @@ export const docsGroups: readonly DocsGroup[] = [
         "The faculty's partner companies and institutions, as its partners portal (partneri.finki.ukim.mk) lists them: name, tier (supported_by, gold, silver, basic, startup, public_institution, ngo, industrial), website and page order.",
       staff:
         'Staff members, visiting professors and external collaborators: title, position, office, email, profile links, photo, biography, and whether they are active and FINKI staff.',
+      staff_consultations:
+        'The weekly consultation hours of staff, from their profile pages on finki.ukim.mk: day (1 Monday to 7 Sunday), start, end, room and whether they can be attended online. One-off changes are only on the consultations page of the staff member.',
       staff_openalex_profiles:
         'The reviewed OpenAlex author profiles of each staff member.',
       student_council:

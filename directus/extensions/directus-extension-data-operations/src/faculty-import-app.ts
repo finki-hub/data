@@ -4,7 +4,7 @@ import { defineOperationApp } from '@directus/extensions-sdk';
 // is faculty-import.ts.
 export default defineOperationApp({
   description:
-    'Imports the faculty structure and staff profiles from finki.ukim.mk, and the doctoral dissertations from the UKIM repository. Answer: { bios, calendar, centers, council, defences, dissertations, institutes, issues, members, photos, syllabi, unmatched }.',
+    'Imports the faculty structure and staff profiles from finki.ukim.mk, and the doctoral dissertations from the UKIM repository. Answer: { bios, calendar, centers, consultations, council, defences, dissertations, institutes, issues, members, photos, syllabi, unmatched }.',
   icon: 'account_tree',
   id: 'finki-hub-faculty-import',
   name: 'FINKI Hub faculty structure import',

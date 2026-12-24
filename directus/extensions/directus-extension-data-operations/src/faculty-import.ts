@@ -16,6 +16,7 @@ export const facultyRunSummary = (summary: FacultyImportSummary) => ({
   counts: {
     calendar: summary.calendar,
     centers: summary.centers,
+    consultations: summary.consultations,
     defences: summary.defences,
     dissertations_added: summary.dissertations.added,
     dissertations_filled: summary.dissertations.filled,

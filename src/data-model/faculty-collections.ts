@@ -13,7 +13,8 @@ import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
 // FINKI's internal structure: the institutes with their heads and members,
 // the centers with their heads, the partner companies and institutions by
-// tier, the academic calendar of each cycle, and the teaching and research council
+// tier, the academic calendar of each cycle, the consultation hours of
+// staff, and the teaching and research council
 // (a flag on staff, declared with staff in content-collections.ts). Data / Import faculty structure reads them from the
 // public pages of finki.ukim.mk every day and matches the people to staff
 // by their profile page, then email, then name. The photo and the biography
@@ -220,6 +221,60 @@ export const facultyCollections: readonly ModelCollection[] = [
     sort: 49,
   },
   {
+    collection: 'staff_consultations',
+    displayTemplate: '{{staff.name}}: {{day}} {{starts}} ({{place}})',
+    fields: [
+      m2o('staff', 'staff', {
+        ...imported,
+        alias: {
+          field: 'consultation_slots',
+          fields: ['day', 'starts', 'ends', 'place', 'online'],
+          label: 'Consultation hours',
+          readOnly: true,
+          template: '{{day}} {{starts}} to {{ends}}: {{place}}',
+        },
+        label: 'Staff member',
+        nullable: false,
+        template: staffTemplate,
+      }),
+      scalar('day', 'integer', {
+        ...imported,
+        label: 'Day',
+        note: '1 Monday to 7 Sunday.',
+      }),
+      text('starts', 'Starts'),
+      text('ends', 'Ends'),
+      scalar('place', 'string', {
+        ...imported,
+        label: 'Place',
+        note: 'As the profile page names the room; empty when online only.',
+      }),
+      m2o('room', 'rooms', {
+        ...imported,
+        alias: {
+          field: 'consultations',
+          fields: ['staff', 'day', 'starts', 'ends'],
+          label: 'Consultation hours',
+          readOnly: true,
+          template: '{{staff.name}}: {{day}} {{starts}}',
+        },
+        label: 'Room',
+        template: '{{name}} ({{location}})',
+      }),
+      scalar('online', 'boolean', {
+        ...imported,
+        label: 'Online',
+        note: 'It can be attended online.',
+      }),
+      importedAt(),
+    ],
+    hidden: false,
+    icon: 'question_answer',
+    label: { plural: 'Consultation hours', singular: 'Consultation slot' },
+    singleton: false,
+    sort: 47,
+  },
+  {
     collection: 'faculty_import_issues',
     displayTemplate: '{{body}}: {{name}}',
     fields: [
@@ -227,6 +282,7 @@ export const facultyCollections: readonly ModelCollection[] = [
         'kind',
         labelledChoices(issueKinds, {
           calendar_page: 'Academic calendar',
+          consultations: 'Consultation hours',
           deans_office: "Dean's office",
           defences_page: 'Doctoral defences page',
           missing_syllabus: 'Missing syllabus page',

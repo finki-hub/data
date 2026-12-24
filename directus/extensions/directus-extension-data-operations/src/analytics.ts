@@ -36,6 +36,7 @@ export const countKeys = [
   'calendar',
   'centers',
   'committee',
+  'consultations',
   'counted',
   'defences',
   'dissertations_added',

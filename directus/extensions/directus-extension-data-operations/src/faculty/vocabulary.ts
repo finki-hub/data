@@ -80,6 +80,7 @@ export const partnerGroups: ReadonlyMap<string, PartnerTier> = new Map([
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [
   'calendar_page',
+  'consultations',
   'deans_office',
   'defences_page',
   'missing_syllabus',
@@ -100,6 +101,7 @@ export type FacultyBody = (typeof facultyBodies)[number];
 export const bodyNames = {
   calendar: 'Academic calendar',
   centers: 'Centers',
+  consultations: 'Consultation hours',
   council: 'Teaching and research council',
   curricula: 'Curricula',
   dean: 'Management board',

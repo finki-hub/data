@@ -119,7 +119,7 @@ const facultyDerived = <const Collection extends string>(
   ({
     collection,
     guard: {
-      hint: 'Source: the structure and academic calendar pages of finki.ukim.mk, the partners portal, staff; rebuilt by: Data / Import faculty structure',
+      hint: 'Source: the structure, academic calendar and staff pages of finki.ukim.mk, the partners portal, staff; rebuilt by: Data / Import faculty structure',
       writer: 'faculty_writer',
       writtenBy: 'faculty structure import',
     },
@@ -291,6 +291,7 @@ const collectionRoles = [
   facultyDerived('faculty_import_issues'),
   facultyDerived('partners'),
   facultyDerived('academic_calendar'),
+  facultyDerived('staff_consultations'),
   // The exam schedule import writes both; an edit of an exam session, a
   // course or an alias runs it again (exam-rebuild.ts).
   examDerived('exams'),

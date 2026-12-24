@@ -1,3 +1,5 @@
+import { key, roomResolvedSql } from '../teaching/sql.js';
+
 // The statements of the faculty structure import. Every one runs inside a
 // transaction that opened the guard of the faculty writer (the four
 // structure tables share it).
@@ -90,6 +92,22 @@ export const replaceCalendarSql: readonly string[] = [
 SELECT ?, r."name", r."starts", r."ends", r."sort", now()
 FROM json_to_recordset(?::json) AS r("name" text, "starts" text, "ends" text, "sort" integer)`,
 ];
+
+// The consultation slots, emptied before they are refilled, only when a
+// profile lists any.
+export const clearConsultationsSql = 'DELETE FROM "staff_consultations"';
+
+// Binding: the slots as JSON ({staff, day, starts, ends, place, online}).
+// The place is matched to a room as a timetable's classroom is.
+export const insertConsultationsSql = `WITH slots AS (
+  SELECT * FROM json_to_recordset(?::json) AS r("staff" integer, "day" integer, "starts" text, "ends" text, "place" text, "online" boolean)
+),
+${roomResolvedSql(`SELECT DISTINCT "place" AS "classroom", ${key('"place"')} AS "key" FROM slots WHERE "place" IS NOT NULL`)}
+INSERT INTO "staff_consultations" ("staff", "day", "starts", "ends", "place", "room", "online", "imported_at")
+SELECT s."staff", s."day", s."starts", s."ends", s."place",
+  (SELECT min(c."room") FROM classroom_rooms c WHERE c."classroom" = s."place"), s."online", now()
+FROM slots s
+ORDER BY s."staff", s."day", s."starts"`;
 
 // Binding: the defences as JSON ({candidate, title, mentor, mentor_name,
 // date}). Adds each defence whose day has passed (in Skopje) and whose
