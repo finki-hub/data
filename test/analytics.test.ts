@@ -13,6 +13,7 @@ import { flowFamilies } from '../src/flows/registry.js';
 
 const revision = '0123456789abcdef0123456789abcdef01234567';
 const sentinel = 'PRIVATE_SENTINEL_jane.doe@example.com';
+const outsidePathPattern = /(?:^(?:\/|\.\.|[a-z]:)|:\/)/iu;
 const token = '6c6b4e8e-5c1d-4b3f-9a0e-1f2d3c4b5a69';
 
 type WireEvent = {
@@ -261,7 +262,7 @@ describe('import_run', () => {
     expect(JSON.stringify(events)).not.toContain(sentinel);
   });
 
-  test('an unexpected error adds a categorical $exception', async () => {
+  test('an unexpected error adds an $exception with its class and frames', async () => {
     const { analytics } = await load();
     // Its stack names the message and this file's frames.
     const error = Object.assign(
@@ -294,20 +295,32 @@ describe('import_run', () => {
       job: 'faculty_import',
       service: 'data',
     });
-    expect(exception?.properties['$exception_list']).toStrictEqual([
+
+    const exceptions = exception?.properties['$exception_list'] as Array<{
+      stacktrace: { frames: Array<Record<string, unknown>> };
+    }>;
+    const frames = exceptions[0]?.stacktrace.frames ?? [];
+
+    expect(exceptions).toStrictEqual([
       expect.objectContaining({
-        stacktrace: { frames: [], type: 'raw' },
-        type: 'Error',
+        stacktrace: { frames, type: 'raw' },
+        type: 'TypeError',
         value: 'type_error',
       }),
     ]);
+    expect(frames.at(-1)).toMatchObject({ filename: 'test/analytics.test.ts' });
+
+    for (const frame of frames) {
+      // No path that names a host or a user.
+      expect(String(frame['filename'])).not.toMatch(outsidePathPattern);
+    }
 
     const wire = requests.map(({ body }) => body).join('\n');
     for (const forbidden of [
       sentinel,
-      'analytics.test',
-      'lineno',
-      'filename',
+      'context_line',
+      'pre_context',
+      'post_context',
     ]) {
       expect(wire).not.toContain(forbidden);
     }

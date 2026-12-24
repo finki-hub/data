@@ -1,10 +1,13 @@
 import { type EventOptions, PostHog } from 'posthog-node';
 
+import { redactError, redactFrames } from './redact-error.js';
+
 // Server-side PostHog analytics of the data operations: one personless
 // event per run of an import or a calculation, and a counter of the write
 // guard's refusals. Off without POSTHOG_KEY. Every property is an
-// enumeration, a count or a duration; nothing names a person, a Directus
-// user, an item or a request. A capture never throws and never waits.
+// enumeration, a count or a duration, or the class and code locations of an
+// unexpected error; nothing names a person, a Directus user, an item or a
+// request. A capture never throws and never waits.
 
 const SERVICE = 'data';
 const EVENT_OPTIONS: EventOptions = { process_person_profile: false };
@@ -71,6 +74,9 @@ export type ImportRun = {
   readonly category?: string | undefined;
   readonly counts?: Counts;
   readonly durationMs: null | number;
+  // What a failed run threw: an unexpected one is reported with its class and
+  // stack frames, never its message.
+  readonly error?: unknown;
   readonly job: Job;
   readonly outcome: Outcome;
   readonly phase?: 'promote' | 'stage';
@@ -153,7 +159,7 @@ export const codeCategory = (code: unknown): null | string =>
   typeof code === 'string' && knownCodes.has(code) ? code.toLowerCase() : null;
 
 // Reads only the `code` of an error, and keeps it only when it is a known
-// one; never the message, the stack, the cause or anything else.
+// one; never the message, the cause or anything else.
 export const errorCategory = (error: unknown): string => {
   try {
     const code =
@@ -199,6 +205,7 @@ const clientOf = (): null | PostHog => {
     key === ''
       ? null
       : new PostHog(key, {
+          beforeSend: redactFrames,
           disableGeoip: true,
           enableExceptionAutocapture: false,
           flushAt: 1,
@@ -254,14 +261,15 @@ const safeCategory = (category: string | undefined): string =>
     ? category
     : 'unknown';
 
-// $exception for an unexpected failure only: a fixed header with no
-// frames, so the SDK neither reads the error nor synthesizes a stack.
-const captureUnexpected = (job: Job, category: string): void => {
+// $exception for an unexpected failure only: the error's class and stack
+// frames, with the category in place of its message.
+const captureUnexpected = (
+  job: Job,
+  category: string,
+  error: unknown,
+): void => {
   try {
-    const safeError = new Error(category);
-    // eslint-disable-next-line unicorn/no-error-property-assignment -- Replace every frame with a fixed categorical header.
-    safeError.stack = `Error: ${category}`;
-    clientOf()?.captureException(safeError, {
+    clientOf()?.captureException(redactError(error, category), {
       distinctId: SERVICE,
       options: EVENT_OPTIONS,
       properties: {
@@ -290,7 +298,7 @@ export const captureImportRun = (run: ImportRun): void => {
       ...(run.trigger !== undefined && { trigger: run.trigger }),
     });
     if (category !== null && !isExpected(category)) {
-      captureUnexpected(run.job, category);
+      captureUnexpected(run.job, category, run.error);
     }
   } catch {
     // Analytics never fails a run.
@@ -342,6 +350,7 @@ export const trackedRun = async <T>(
       ...base,
       category: errorCategory(error),
       durationMs: Date.now() - startedAt,
+      error,
       outcome: 'failed',
     });
     throw error;
