@@ -3,8 +3,10 @@ import type { EventMessage } from 'posthog-node';
 const errorNamePattern = /^[$A-Z_a-z][\w$]{0,63}$/u;
 const functionPattern = /^[\w$.<>[\] #]{1,128}$/u;
 // A V8 frame: `at fn (file:line:col)`, `at file:line:col`, or a frame without a
-// position such as `at Array.map (<anonymous>)`.
-const callFramePattern = /^\s+at .+ \((?:.+:\d+:\d+|<anonymous>|native)\)$/u;
+// position such as `at Array.map (<anonymous>)` or
+// `at async Promise.all (index 0)`.
+const callFramePattern =
+  /^\s+at .+ \((?:.+:\d+:\d+|<anonymous>|native|index \d+)\)$/u;
 const locationFramePattern = /^\s+at .+:\d+:\d+$/u;
 const isStackFrame = (line: string): boolean =>
   callFramePattern.test(line) || locationFramePattern.test(line);
@@ -26,7 +28,11 @@ const stackFrames = ({ message, stack }: Error): string[] => {
 
   const frames = lines.slice(headerLength);
 
-  return frames.every((line) => isStackFrame(line)) ? frames : [];
+  // The SDK strips `file://`, which would make the host of a network path look
+  // like a relative directory, so such a path is made absolute first.
+  return frames.every((line) => isStackFrame(line))
+    ? frames.map((line) => line.replaceAll(/file:\/\/(?=[^/])/giu, 'file:////'))
+    : [];
 };
 
 // Keeps the error class and the stack frames but replaces the message with the
@@ -38,8 +44,9 @@ export const redactError = (error: unknown, category: string): Error => {
   try {
     if (error instanceof Error) {
       frames = stackFrames(error);
-      if (errorNamePattern.test(error.name)) {
-        name = error.name;
+      const errorName: unknown = error.name;
+      if (typeof errorName === 'string' && errorNamePattern.test(errorName)) {
+        name = errorName;
       }
     }
   } catch {
@@ -57,20 +64,31 @@ export const redactError = (error: unknown, category: string): Error => {
 };
 
 const nodeModules = 'node_modules/';
+const internalPattern = /^(?:<anonymous>|node:[\w/]+)$/u;
+const inlinePattern = /eval at |data:/iu;
+const queryPattern = /[#?]/u;
+const scriptPathPattern =
+  /^(?:(?!\.{1,2}\/)[\w@.+-]+\/)*[\w@.+-]+\.[cm]?[jt]sx?$/u;
 
 // The SDK makes paths relative to the working directory. A path outside it can
 // name a host or a user, so only its part from node_modules or its file name
-// is kept.
-const safeFilename = (value: string): string => {
-  const path = value.replaceAll('\\', '/');
-  const start = path.lastIndexOf(nodeModules);
-  if (start !== -1) {
-    return path.slice(start);
+// is kept. Inline source, eval locations and query strings are never kept.
+const safeFilename = (value: string): string | undefined => {
+  if (internalPattern.test(value)) {
+    return value;
+  }
+  if (inlinePattern.test(value)) {
+    return undefined;
   }
 
-  return path.startsWith('/') || path.startsWith('..') || path.includes(':/')
-    ? path.slice(path.lastIndexOf('/') + 1)
-    : path;
+  const [location = ''] = value.split(queryPattern);
+  const path = location.replaceAll('\\', '/');
+  const start = path.lastIndexOf(nodeModules);
+
+  return [
+    start === -1 ? path : path.slice(start),
+    path.slice(path.lastIndexOf('/') + 1),
+  ].find((candidate) => scriptPathPattern.test(candidate));
 };
 
 const field = (value: unknown, key: string): unknown =>

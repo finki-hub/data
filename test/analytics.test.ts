@@ -13,7 +13,7 @@ import { flowFamilies } from '../src/flows/registry.js';
 
 const revision = '0123456789abcdef0123456789abcdef01234567';
 const sentinel = 'PRIVATE_SENTINEL_jane.doe@example.com';
-const outsidePathPattern = /^(?:\/|\.\.|[a-z]:)/iu;
+const outsidePathPattern = /(?:^(?:\/|\.\.|[a-z]:)|:\/)/iu;
 const token = '6c6b4e8e-5c1d-4b3f-9a0e-1f2d3c4b5a69';
 
 type WireEvent = {
