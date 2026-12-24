@@ -20,8 +20,9 @@ import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 const rebuilt = { readOnly: true } as const;
 
 const stateChoices = labelledChoices(studentMatchStates, {
-  ambiguous: 'Several accounts',
+  ambiguous: 'Shared name',
   earlier_account: 'Name, account of earlier studies (likely)',
+  link_lost: 'Lost their account',
   manual: 'Linked by hand',
   manual_conflict: 'Manual link taken',
   manual_missing: 'Manual link not found',
@@ -95,7 +96,9 @@ export const studentCollections: readonly ModelCollection[] = [
         },
         label: 'Moodle user',
         note: 'Empty while the student waits for a person, or has no account.',
-        onDelete: 'CASCADE',
+        // A new snapshot replaces the accounts: the row stays, with
+        // last_profile, until the rebuild links it again.
+        onDelete: 'SET NULL',
         template: '{{Name}}',
       }),
       enumField('match', stateChoices, {
@@ -113,6 +116,11 @@ export const studentCollections: readonly ModelCollection[] = [
         ...rebuilt,
         label: 'Candidates',
         note: "The accounts that could be the student's, best first. Add a manual link to settle it.",
+      }),
+      scalar('last_profile', 'integer', {
+        ...rebuilt,
+        label: 'Last profile number',
+        note: 'The profile number of the account linked now, or of the last one. A student without an account who had one is listed in Needs attention.',
       }),
       scalar('matched_at', 'timestamp', { ...rebuilt, label: 'Changed' }),
     ],

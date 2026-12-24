@@ -577,7 +577,9 @@ rebuild matches them by name and lets the years settle a shared name:
   bachelor's thesis under each index number adds to it: most submit it in
   the year or two after their last course. It links only when one
   assignment is far likelier than every other; on linked students paired up
-  under a shared name, 99% came back right. A master's student (`YY9NNN`)
+  under a shared name, 99% came back right. It also decides one account
+  between two or three students, so a new student of the same name does not
+  take a linked one's account away; the others have none yet. A master's student (`YY9NNN`)
   is linked to the only account of the name with second-cycle courses in
   the four years after their enrollment.
 - **Name on the thesis (changed surname)**: no account carries the name, but
@@ -599,7 +601,7 @@ rebuild matches them by name and lets the years settle a shared name:
 A name only one student and one account carry is not linked when its years
 point clearly to someone else (**Years disagree**). Two students of one name
 who enrolled the same year, and whose courses and theses do not settle
-it, cannot be told apart (**Several accounts**), nor
+it, cannot be told apart (**Shared name**), nor
 can a student whose only similar accounts do not fit (**Similar names
 only**); Needs attention lists them with their candidates. Settle one with a
 row in **Manual Moodle links** (`student_moodle_overrides`): the student and
@@ -610,7 +612,11 @@ elimination. It takes the account from whoever the matching gave it to; when
 it is one person's second index number, tick **Shared account** and the
 other one keeps the account as well. Students with no account carrying their name or one like it
 (mostly the 2011 and 2012 groups, who rarely used the new Moodle) are
-**No account** and are not listed.
+**No account** and are not listed. A student who had an account and is left
+without any (a new student of the name took it, or it is gone from a new
+snapshot) is listed as **Lost their account**, with the profile number they
+had (**Last profile number**, kept across snapshots); a manual link, or one
+without a number, settles it.
 
 The rows are rebuilt after every write to a student, a manual link or a staff member, after
 the counts of a new Moodle snapshot complete (Data / Process pending), and

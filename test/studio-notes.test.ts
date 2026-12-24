@@ -155,6 +155,7 @@ const remainingNotes = [
   'student_moodle_links.match: How the account was found, or why the student has none yet.',
   "student_moodle_links.score: How well the account's years fit the index number: up to 5 when the year it was made and the year its course history starts both match.",
   "student_moodle_links.candidates: The accounts that could be the student's, best first. Add a manual link to settle it.",
+  'student_moodle_links.last_profile: The profile number of the account linked now, or of the last one. A student without an account who had one is listed in Needs attention.',
   'student_moodle_overrides.moodle_id: The number at the end of the profile link on courses.finki.ukim.mk (profile.php?id=…). Empty: the student has no account.',
   "student_moodle_overrides.shared: Tick it when this is one person's second index number: the other one keeps the account. Unticked, the account is taken from whoever the matching gave it to.",
   'student_moodle_overrides.note: What shows the account is theirs, so someone else can check it.',

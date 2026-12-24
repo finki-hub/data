@@ -49,7 +49,8 @@ const examIssueLabels = {
 };
 const examSessionsPage = collectionPage('exam_sessions');
 const studentReasonLabels = {
-  ambiguous: 'Several accounts',
+  ambiguous: 'Shared name',
+  link_lost: 'Lost their account',
   manual_conflict: 'Manual link taken',
   manual_missing: 'Manual link not found',
   similar_only: 'Similar names only',
@@ -315,7 +316,8 @@ const kindLabels = {
         Students whose account on courses.finki.ukim.mk the names and years
         could not settle. Each row lists the candidate accounts with the year
         the account was made and the year its courses start, against the year of
-        the index number. Add the right profile number (or none) in
+        the index number; a student who lost their account shows the profile
+        number they had. Add the right profile number (or none) in
         <router-link :to="manualLinksPage">Manual Moodle links</router-link>.
       </p>
       <ul>

@@ -4,6 +4,7 @@ import { completedEnrollments } from '../directus/extensions/directus-extension-
 import { registerStudentLinkRebuild } from '../directus/extensions/directus-extension-data-operations/src/student-link-rebuild.js';
 import {
   enrollmentYear,
+  type ManualLink,
   matchStudents,
   type MoodleUserRow,
   type StudentRow,
@@ -65,6 +66,12 @@ const user = (
   mail: null,
   moodleId,
   name,
+});
+
+const ana = (index: string, id: number): StudentRow => ({
+  id,
+  index,
+  name: 'Ана Анова',
 });
 
 const similar = (a: string, b: string): boolean =>
@@ -260,6 +267,39 @@ describe('matching students to Moodle accounts', () => {
       { method: 'name_and_courses', moodleUser: 92, score: 5, student: 1 },
       { method: 'name_and_courses', moodleUser: 91, score: 5, student: 2 },
     ]);
+  });
+
+  test('keeps the one account of a name with the student whose programme it fits', () => {
+    const { students, users } = cohort();
+    const account = {
+      ...user(91, 'Ана Анова', [3_060, 2_022]),
+      courses: [7, 8, 9],
+    };
+    const match = (...added: StudentRow[]) =>
+      matchStudents([...students, ...added], [...users, account]);
+
+    const { attention, links } = match(ana('223501', 1), ana('221501', 2));
+
+    expect(links.filter(({ student }) => student < 10)).toEqual([
+      { method: 'name_and_courses', moodleUser: 91, score: 5, student: 1 },
+    ]);
+    // The other one waits for no account that is taken.
+    expect(attention).toEqual([
+      { candidates: [], reason: 'no_account', student: 2 },
+    ]);
+
+    // Nobody learned what the students of programme 6 take, or both are in
+    // the same one: a person decides.
+    for (const other of ['226501', '223502']) {
+      const undecided = match(ana('223501', 1), ana(other, 2));
+
+      expect(
+        undecided.attention.map(({ reason, student }) => [student, reason]),
+      ).toEqual([
+        [1, 'ambiguous'],
+        [2, 'ambiguous'],
+      ]);
+    }
   });
 
   test("tells two students of one name, year and programme apart by a bachelor's thesis", () => {
@@ -653,7 +693,7 @@ describe('the rows of the student link rebuild', () => {
         user(91, 'Ана Анова', [3_060, 2_022]),
         user(92, 'Ана Анова', [3_061, null]),
       ],
-      [{ moodleId: null, student: 4 }],
+      { manual: [{ moodleId: null, student: 4 }], previous: new Map() },
     );
 
     expect(rows).toHaveLength(34);
@@ -668,6 +708,7 @@ describe('the rows of the student link rebuild', () => {
     expect(rows.slice(0, 4)).toEqual([
       {
         candidates,
+        last_profile: null,
         match: 'ambiguous',
         moodle_user: null,
         score: null,
@@ -675,6 +716,7 @@ describe('the rows of the student link rebuild', () => {
       },
       {
         candidates,
+        last_profile: null,
         match: 'ambiguous',
         moodle_user: null,
         score: null,
@@ -682,6 +724,7 @@ describe('the rows of the student link rebuild', () => {
       },
       {
         candidates: null,
+        last_profile: null,
         match: 'no_account',
         moodle_user: null,
         score: null,
@@ -689,12 +732,47 @@ describe('the rows of the student link rebuild', () => {
       },
       {
         candidates: null,
+        last_profile: null,
         match: 'manual_none',
         moodle_user: null,
         score: null,
         student: 4,
       },
     ]);
+  });
+
+  test('lists a student who lost their account, until a person settles it', () => {
+    const { students, users } = cohort();
+    const people = [
+      ...students,
+      { id: 1, index: '221501', name: 'Ана Анова' },
+      { id: 2, index: '221900', name: 'Нема Никаде' },
+    ];
+    const previous = new Map([[1, 3_060]]);
+    const rowsOf = (manual: ManualLink[]) =>
+      studentLinkRows(people, users, { manual, previous }).filter(
+        ({ student }) => student < 10 || student === 2_000,
+      );
+    const lost = {
+      candidates: 'profile 3060: linked before',
+      last_profile: 3_060,
+      match: 'link_lost',
+      moodle_user: null,
+      score: null,
+      student: 1,
+    };
+
+    expect(rowsOf([])).toEqual([
+      lost,
+      expect.objectContaining({ last_profile: null, match: 'no_account' }),
+      expect.objectContaining({ last_profile: 1_000, match: 'name' }),
+    ]);
+    expect(rowsOf([{ moodleId: null, student: 1 }])[0]).toEqual({
+      ...lost,
+      candidates: null,
+      last_profile: null,
+      match: 'manual_none',
+    });
   });
 
   test('writes a candidate with its profile number and years', () => {
