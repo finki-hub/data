@@ -98,8 +98,8 @@ union all
 select dp.code, dp.name, 'first', g.code, dp.active, c.id, c.name,
   coalesce(substring(st.state from 'сем\. (\d)')::int, e.semester),
   case when st.state like 'задолжителен%' then 'mandatory' else 'elective' end,
-  cc.credits, null, e.prerequisites,
-  -- "(4 г.)": so only in the four-year variant of the programme.
+  cc.credits, null, nullif(e.prerequisites, '---'),
+  -- "(4 г.)": mandatory only in the four-year variant of the programme.
   substring(st.state from '\((\d)\.? г')::int
 from ask.curriculum_entry_program_states st
 join ask.curriculum_entries e on e.id = st.entry
