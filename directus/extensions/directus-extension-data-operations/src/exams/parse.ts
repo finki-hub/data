@@ -55,7 +55,7 @@ const leadingDots = /^[\s.]+/u;
 // exam is in, only its title says ("... (223, 224, 225, 310, АМФ МФ)").
 const otherFaculties = /^електро\s*\/\s*машински$/iu;
 const namedRoom =
-  /(?<![\p{Letter}\d])(?:\d{3}|амф\s\p{Letter}+)(?![\p{Letter}\d])/giu;
+  /(?<![\p{Letter}\d])(?:\d{3}\p{Letter}{0,2}|амф\.?\s(?:финки\s(?:голем|г)|\p{Letter}+))(?![\p{Letter}\d])/giu;
 
 // What the schedules write in the grid or the list that is no exam: a
 // reserved or taken room ("зафатено", at times with a Latin "a"), the
@@ -267,7 +267,7 @@ const blocksOf = (sheet: Sheet, grid: Grid): Block[] => {
 };
 
 // The rooms of an exam, the column of the other faculties replaced by the
-// rooms its title names (if any) that no other column heads.
+// rooms its title names (if any) that none of its other columns heads.
 const roomsOf = (headings: readonly string[], title: string): string[] => {
   const others = headings.filter((room) => !otherFaculties.test(room));
   if (others.length === headings.length) {
@@ -322,8 +322,10 @@ const joined = (exams: readonly ExamRow[]): ExamRow[] => {
     }
     const rooms = (known.rooms ?? '').split(', ');
     const added = (exam.rooms ?? '').split(', ');
+    // A title can write a room in another case than its heading.
+    const listed = new Set(rooms.map((room) => room.toLowerCase()));
     for (const room of added) {
-      if (!rooms.includes(room)) {
+      if (!listed.has(room.toLowerCase())) {
         rooms.push(room);
       }
     }

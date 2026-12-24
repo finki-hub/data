@@ -400,6 +400,30 @@ describe('the schedule parser', () => {
     ]);
   });
 
+  test('reads whole room names from the title, each room once', () => {
+    const { exams } = parseSchedule([
+      sheetOf(
+        '16.11.2026',
+        {
+          B1: 'АМФ ФИНКИ Г',
+          C1: 'Електро/ Машински',
+          D1: '117',
+          E1: 'АМФ Педагошка',
+          ...times(2, 4),
+          B2: 'Физика (АМФ ФИНКИ Г, 200аб, Амф. МФ)',
+          C3: 'Бизнис статистика (амф педагошка, 223)',
+          E3: 'Бизнис статистика (амф педагошка, 223)',
+        },
+        ['B2:C2'],
+      ),
+    ]);
+
+    expect(exams.map(({ rooms }) => rooms?.toLowerCase())).toEqual([
+      'амф финки г, 200аб, амф. мф',
+      'амф педагошка, 223',
+    ]);
+  });
+
   test('leaves out reservations and headings, and the dots a name begins with', () => {
     const { exams } = parseSchedule([
       sheetOf('16.11.2026', {
