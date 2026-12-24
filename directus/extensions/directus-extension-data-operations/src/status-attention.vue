@@ -35,6 +35,7 @@ const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
 const issueKindLabels = {
   calendar_page: 'Academic calendar',
+  consultations: 'Consultation hours',
   deans_office: "Dean's office",
   defences_page: 'Defences page',
   missing_syllabus: 'No syllabus page',
@@ -209,9 +210,11 @@ const kindLabels = {
         names (or, for the tab, those on the page) to Doctoral Dissertations by
         hand once it has taken place. An academic calendar issue means the
         calendar page or a cycle's feed could not be read or changed shape: that
-        cycle's events stay as the last run left them. A UKIM repository issue
-        means the repository could not be read: nothing was added from it, and
-        the next run tries again.
+        cycle's events stay as the last run left them. A consultation hours
+        issue means a slot of a staff profile could not be read, so it is
+        missing from Consultation Hours, or that no profile lists any, which
+        keeps the last run's. A UKIM repository issue means the repository could
+        not be read: nothing was added from it, and the next run tries again.
       </p>
       <ul>
         <li

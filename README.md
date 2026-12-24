@@ -57,8 +57,8 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
-`exam_courses`, `exam_rooms`, `academic_calendar` and
-`anto_quotes`. Students are public only as council members, by name
+`exam_courses`, `exam_rooms`, `academic_calendar`,
+`staff_consultations` and `anto_quotes`. Students are public only as council members, by name
 (`students` does not show their index numbers); every other student, every Moodle user,
 the students' Moodle links, the operations bookkeeping and
 `faculty_import_issues` stay private. The theses give their students' names
@@ -457,6 +457,16 @@ that repeats keeps that cycle's events as the last run left them and is
 listed in **Needs attention**. An empty feed (the second cycle's, today)
 also keeps them, without an issue.
 
+It also reads the weekly consultation hours on the staff profiles into
+`staff_consultations`: the staff member, the `day` (1 Monday to 7 Sunday),
+`starts` and `ends` (HH:MM), the `place` as the page names it (empty when
+online only), the `room` it stands for (matched like a timetable's
+classroom, by name or room alias) and whether it can be attended `online`.
+One-off changes are not on the profiles, only on the staff member's
+consultations page (`staff.consultations`). Every run replaces them, unless
+no profile lists any. A slot that cannot be read, or an import that finds
+none, is listed in **Needs attention** and does not fail the run.
+
 It also reads the faculty's doctoral dissertations from the UKIM repository
 (`https://repository.ukim.mk`, its two dissertation collections: before
 and of the Doctoral School), those whose publisher is the faculty: the
@@ -494,7 +504,7 @@ the place for terms and history (`faculty_body_members` holds the current
 state only, replaced on every run); the import only flags a current term that differs from the Dean's
 office page in the same list. `institutes`, `institute_members`,
 `faculty_centers`, `faculty_body_members`, `faculty_import_issues`,
-`partners` and `academic_calendar` are written only by the import (the database refuses other writes); `photo` and
+`partners`, `academic_calendar` and `staff_consultations` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
 columns, tables and Flows) before the image that contains the extension.

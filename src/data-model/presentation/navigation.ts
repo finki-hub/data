@@ -74,6 +74,7 @@ export const folders: readonly Folder[] = [
     label: 'People',
     members: [
       'staff',
+      'staff_consultations',
       'deans_office',
       'faculty_body_members',
       'institutes',

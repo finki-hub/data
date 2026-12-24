@@ -9,6 +9,7 @@ import { UnrecognizedPageError } from '../directus/extensions/directus-extension
 import {
   buildPlan,
   type Pages,
+  type Plan,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/plan.js';
 
 // The academic calendar page of finki.ukim.mk and the first cycle's feed,
@@ -127,6 +128,7 @@ const pagesWith = (calendar: Pages['calendar']): Pages => ({
   bios: new Map(),
   calendar,
   centers: [],
+  consultations: new Map(),
   council: [],
   dean: { heads: [], members: [], officers: [] },
   defences: { defences: [], unreadable: [] },
@@ -136,6 +138,9 @@ const pagesWith = (calendar: Pages['calendar']): Pages => ({
   photos: new Map(),
   repository: [],
 });
+
+const calendarIssues = ({ issues }: Plan) =>
+  issues.filter(({ kind }) => kind === 'calendar_page');
 
 describe('the plan of the calendar', () => {
   test('replaces each cycle that lists events, numbered by start', () => {
@@ -155,7 +160,7 @@ describe('the plan of the calendar', () => {
     expect(plan.calendar[0]?.events.map(({ sort }) => sort)).toEqual([
       1, 2, 3, 4, 5,
     ]);
-    expect(plan.issues).toEqual([]);
+    expect(calendarIssues(plan)).toEqual([]);
   });
 
   test('keeps a cycle whose feed could not be read and lists it', () => {
@@ -170,7 +175,7 @@ describe('the plan of the calendar', () => {
     );
 
     expect(plan.calendar).toEqual([]);
-    expect(plan.issues).toEqual([
+    expect(calendarIssues(plan)).toEqual([
       {
         body: 'Academic calendar',
         detail: 'first cycle: calendar: the feed is not an iCalendar',
@@ -190,7 +195,7 @@ describe('the plan of the calendar', () => {
     );
 
     expect(plan.calendar).toEqual([]);
-    expect(plan.issues.map(({ detail }) => detail)).toEqual([
+    expect(calendarIssues(plan).map(({ detail }) => detail)).toEqual([
       'calendar: no calendar feed',
     ]);
   });

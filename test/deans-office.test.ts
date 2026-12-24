@@ -144,6 +144,7 @@ describe("the dean's office", () => {
       'headed_institutes',
       'institutes',
       'headed_centers',
+      'consultation_slots',
     ]);
 
     const terms = aliases.find(({ alias }) => alias.field === 'dean_terms');

@@ -6,6 +6,7 @@ import type { Log } from '../teaching-rebuild.js';
 
 import { affected, json, openGuard, run } from '../coordination/sql-run.js';
 import { parseCalendarFeed, parseCalendarPage } from './calendar.js';
+import { type ConsultationsRead, parseConsultations } from './consultations.js';
 import { UnrecognizedPageError } from './html.js';
 import { matcherOf, type StaffRef } from './match.js';
 import {
@@ -38,6 +39,7 @@ import {
   repositoryPageUrl,
 } from './repository.js';
 import {
+  clearConsultationsSql,
   clearPartnersSql,
   clearStructureSql,
   currentTermSql,
@@ -46,6 +48,7 @@ import {
   flaggedSyllabiSql,
   insertBodyMembersSql,
   insertCentersSql,
+  insertConsultationsSql,
   insertDefencesSql,
   insertDissertationsSql,
   insertInstitutesSql,
@@ -112,6 +115,8 @@ export type FacultyImportSummary = {
   // The academic calendar events written by this run, of every cycle.
   readonly calendar: number;
   readonly centers: number;
+  // The weekly consultation slots written by this run.
+  readonly consultations: number;
   readonly council: number;
   // The defences added to doctoral_dissertations by this run.
   readonly defences: number;
@@ -358,13 +363,17 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   }
 
   const bios = new Map<number, null | string>();
+  const consultations = new Map<number, ConsultationsRead>();
   for (const entry of kadar) {
-    bios.set(entry.id, parseBio(await source.text(onSite(entry.link))));
+    const page = await source.text(onSite(entry.link));
+    bios.set(entry.id, parseBio(page));
+    consultations.set(entry.id, parseConsultations(page));
   }
   return {
     bios,
     calendar,
     centers,
+    consultations,
     council,
     dean,
     defences,
@@ -549,6 +558,10 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
     await run(client, clearCalendar, [cycle]);
     await run(client, insertCalendar, [cycle, json(events)]);
   }
+  if (plan.consultations !== null) {
+    await run(client, clearConsultationsSql);
+    await run(client, insertConsultationsSql, [json(plan.consultations)]);
+  }
   if (plan.partners === null) {
     return;
   }
@@ -615,6 +628,7 @@ export const runFacultyImport = async (
         0,
       ),
       centers: plan.centers.length,
+      consultations: plan.consultations?.length ?? 0,
       council: plan.bodyMembers.filter(({ body }) => body === 'council').length,
       defences,
       dissertations,

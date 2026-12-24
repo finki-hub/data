@@ -118,6 +118,7 @@ describe('navigation', () => {
       folder_search: ['moodle_users'],
       folder_people: [
         'staff',
+        'staff_consultations',
         'deans_office',
         'faculty_body_members',
         'institutes',

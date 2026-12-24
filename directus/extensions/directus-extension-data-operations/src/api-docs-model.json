@@ -1277,6 +1277,14 @@
             "label": "Exam Rooms",
             "many": true
           }
+        },
+        "consultations": {
+          "label": "Consultation Hours",
+          "related": {
+            "collection": "staff_consultations",
+            "label": "Consultation Hours",
+            "many": true
+          }
         }
       },
       "plural": "Rooms",
@@ -1438,10 +1446,61 @@
             "label": "Centers",
             "many": true
           }
+        },
+        "consultation_slots": {
+          "label": "Consultation Hours",
+          "related": {
+            "collection": "staff_consultations",
+            "label": "Consultation Hours",
+            "many": true
+          }
         }
       },
       "plural": "Staff",
       "singular": "Staff Member"
+    },
+    "staff_consultations": {
+      "fields": {
+        "staff": {
+          "label": "Staff Member",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
+        "day": {
+          "label": "Day",
+          "note": "1 Monday to 7 Sunday."
+        },
+        "starts": {
+          "label": "Starts"
+        },
+        "ends": {
+          "label": "Ends"
+        },
+        "place": {
+          "label": "Place",
+          "note": "As the profile page names the room; empty when online only."
+        },
+        "room": {
+          "label": "Room",
+          "related": {
+            "collection": "rooms",
+            "label": "Room",
+            "many": false
+          }
+        },
+        "online": {
+          "label": "Online",
+          "note": "It can be attended online."
+        },
+        "imported_at": {
+          "label": "Imported"
+        }
+      },
+      "plural": "Consultation Hours",
+      "singular": "Consultation Slot"
     },
     "staff_openalex_profiles": {
       "fields": {
