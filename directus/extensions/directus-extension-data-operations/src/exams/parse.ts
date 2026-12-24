@@ -17,7 +17,8 @@ export type ExamRow = {
   readonly date: null | string;
   // HH:MM; null for an exam by arrangement.
   readonly ends: null | string;
-  // The rooms as the schedule heads them, joined with ", ".
+  // The rooms as the schedule heads them, joined with ", "; the rooms the
+  // title names in place of the column of other faculties' rooms.
   readonly rooms: null | string;
   readonly starts: null | string;
   // The title without its parenthesised notes: what the courses are
@@ -50,6 +51,11 @@ const weekdays = [
 const clockPattern = /^(?<hours>\d{1,2}):(?<minutes>\d{2})(?::\d{2})?$/u;
 const arrangementPattern = /договор/iu;
 const leadingDots = /^[\s.]+/u;
+// The column of the rooms of the neighbouring faculties: which of them an
+// exam is in, only its title says ("... (223, 224, 225, 310, АМФ МФ)").
+const otherFaculties = /^електро\s*\/\s*машински$/iu;
+const namedRoom =
+  /(?<![\p{Letter}\d])(?:\d{3}|амф\s\p{Letter}+)(?![\p{Letter}\d])/giu;
 
 // What the schedules write in the grid or the list that is no exam: a
 // reserved or taken room ("зафатено", at times with a Latin "a"), the
@@ -260,6 +266,23 @@ const blocksOf = (sheet: Sheet, grid: Grid): Block[] => {
   );
 };
 
+// The rooms of an exam, the column of the other faculties replaced by the
+// rooms its title names (if any) that no other column heads.
+const roomsOf = (headings: readonly string[], title: string): string[] => {
+  const others = headings.filter((room) => !otherFaculties.test(room));
+  if (others.length === headings.length) {
+    return [...headings];
+  }
+  const headed = new Set(others.map((room) => room.toLowerCase()));
+  const named = new Set(
+    title
+      .matchAll(namedRoom)
+      .map(([room]) => room)
+      .filter((room) => !headed.has(room.toLowerCase())),
+  );
+  return named.size === 0 ? [...headings] : [...others, ...named];
+};
+
 const examOf = (block: Block, grid: Grid, date: string): ExamRow | null => {
   const rooms: string[] = [];
   for (let column = block.left; column <= block.right; column += 1) {
@@ -279,7 +302,7 @@ const examOf = (block: Block, grid: Grid, date: string): ExamRow | null => {
     by_arrangement: false,
     date,
     ends: clock(ends),
-    rooms: rooms.join(', '),
+    rooms: roomsOf(rooms, block.text).join(', '),
     starts: clock(starts),
     subject: subjectOf(block.text),
     title: block.text,
