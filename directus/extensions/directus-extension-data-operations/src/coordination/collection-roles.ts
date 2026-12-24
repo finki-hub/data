@@ -309,6 +309,15 @@ const collectionRoles = [
     role: 'derived',
   },
   {
+    collection: 'staff_moodle_links',
+    guard: {
+      hint: 'Source: staff (the Moodle profile link, email and name) and moodle_users; rebuilt after an edit of a staff member and after Data / Process pending',
+      writer: 'staff_link_writer',
+      writtenBy: 'staff link rebuild',
+    },
+    role: 'derived',
+  },
+  {
     collection: 'moodle_import_rows',
     guard: {
       hint: 'Written by: Data / Import Moodle snapshot',

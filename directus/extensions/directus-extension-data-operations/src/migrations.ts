@@ -112,6 +112,8 @@ export const schemaConstraints: Migration = {
     'CREATE UNIQUE INDEX IF NOT EXISTS "student_moodle_links_student_unique" ON "student_moodle_links" ("student")',
     'CREATE INDEX IF NOT EXISTS "student_moodle_links_moodle_user_index" ON "student_moodle_links" ("moodle_user")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "student_moodle_overrides_student_unique" ON "student_moodle_overrides" ("student")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "staff_moodle_links_staff_unique" ON "staff_moodle_links" ("staff")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "staff_moodle_links_moodle_user_unique" ON "staff_moodle_links" ("moodle_user")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "master_thesis_students_thesis_unique" ON "master_thesis_students" ("thesis")',
     'CREATE INDEX IF NOT EXISTS "master_thesis_students_student_index" ON "master_thesis_students" ("student")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "bachelor_thesis_students_thesis_unique" ON "bachelor_thesis_students" ("thesis")',

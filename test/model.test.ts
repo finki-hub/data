@@ -130,6 +130,7 @@ describe('studio metadata', () => {
       'academic_calendar',
       'faculty_import_issues',
       'student_moodle_links',
+      'staff_moodle_links',
       'master_thesis_students',
       'bachelor_thesis_students',
       'doctoral_dissertation_students',

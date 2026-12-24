@@ -154,6 +154,7 @@ const remainingNotes = [
   "student_moodle_links.candidates: The accounts that could be the student's, best first. Add a manual link to settle it.",
   'student_moodle_overrides.moodle_id: The number at the end of the profile link on courses.finki.ukim.mk (profile.php?id=…). Empty: the student has no account.',
   "student_moodle_overrides.shared: Tick it when this is one person's second index number: the other one keeps the account. Unticked, the account is taken from whoever the matching gave it to.",
+  "staff_moodle_links.moodle_user: The courses in its history are those the person was in, not proof that they taught them. To fix a wrong or missing account, set the staff member's Moodle profile.",
   'master_thesis_students.student: Empty while the thesis waits for a person, or no student record carries the name.',
   "master_thesis_students.match: How the student was found: the thesis's index number, or the name with the index number's year 1 to 4 years before the defence; several are told apart by master's courses in Moodle, their own bachelor's theses, or (a hint only) their bachelor's mentor. Name only: the one student of the name who enrolled before the defence, often by their bachelor's index number.",
   'master_thesis_students.candidates: The students that could be the one, with their index number and group. Add a manual thesis student to settle it.',

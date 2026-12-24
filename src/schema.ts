@@ -181,6 +181,7 @@ export type ModelCollectionKey =
   | 'rooms'
   | 'staff'
   | 'staff_aliases'
+  | 'staff_moodle_links'
   | 'staff_openalex_profiles'
   | 'student_council'
   | 'student_moodle_links'

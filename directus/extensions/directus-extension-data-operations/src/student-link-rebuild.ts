@@ -4,7 +4,10 @@ import type { SqlDatabase } from './coordination/sql-port.js';
 
 import { onEnrollmentsCompleted } from './completion-listeners.js';
 import { sqlDatabase } from './coordinate.js';
-import { scheduleStudentLinks } from './students/schedule.js';
+import {
+  scheduleStaffLinks,
+  scheduleStudentLinks,
+} from './students/schedule.js';
 import { type Log, logOf, teachingEvents } from './teaching-rebuild.js';
 
 // The collections a student's link is read from that Studio edits: a
@@ -12,7 +15,8 @@ import { type Log, logOf, teachingEvents } from './teaching-rebuild.js';
 // again after the write committed. A new Moodle snapshot does through the
 // coordinator, once the counts of its course histories are complete
 // (coordinate.ts), and so does every start, which catches a rebuild a
-// restart cut short.
+// restart cut short. The staff links follow the same snapshot and start,
+// and a write to a staff member.
 export const studentLinkInputs = [
   'students',
   'student_moodle_overrides',
@@ -30,6 +34,11 @@ export const registerStudentLinkRebuild = (
       });
     }
   }
+  for (const event of teachingEvents) {
+    action(`staff.items.${event}`, () => {
+      void scheduleStaffLinks(database, log);
+    });
+  }
 };
 
 export default defineHook(({ action, init }, { database, logger }) => {
@@ -38,8 +47,10 @@ export default defineHook(({ action, init }, { database, logger }) => {
   registerStudentLinkRebuild(action, sql, log);
   onEnrollmentsCompleted((completed) => {
     void scheduleStudentLinks(completed, log);
+    void scheduleStaffLinks(completed, log);
   });
   init('app.after', () => {
     void scheduleStudentLinks(sql, log);
+    void scheduleStaffLinks(sql, log);
   });
 });

@@ -74,3 +74,30 @@ WHERE ("student_moodle_links"."moodle_user", "student_moodle_links"."match", "st
 // Binding: the students of the rebuild as JSON; the rows of any other go.
 export const clearOtherStudentLinksSql = `DELETE FROM "student_moodle_links"
 WHERE "student"::text NOT IN (SELECT json_array_elements_text(?::json))`;
+
+// Every staff member with what tells their Moodle account.
+export const staffSql = `SELECT "id", "name", "email", "courses" AS "profile" FROM "staff" ORDER BY "id"`;
+
+// The Moodle users a staff member can be, with their number on
+// courses.finki.ukim.mk: the one a profile link names, the one with their
+// email, or a staff account. The pattern holds no question mark, which
+// would be read as a binding.
+// Binding: the pattern of a staff account's mail.
+export const staffAccountsSql = `SELECT u."id", u."ID_new" AS "moodle_id", u."Name" AS "name", u."Mail" AS "mail"
+FROM "moodle_users" u
+WHERE lower(btrim(u."Mail")) LIKE ?
+  OR lower(btrim(u."Mail")) IN (SELECT lower(btrim("email")) FROM "staff" WHERE "email" IS NOT NULL)
+  OR u."ID_new"::text IN (SELECT substring("courses" from '[^a-z]id=([0-9]+)') FROM "staff" WHERE "courses" IS NOT NULL)
+ORDER BY u."id"`;
+
+// Binding: the links as JSON ({staff, moodle_user, match}). A staff member
+// whose link changed or went loses the row first, so an account can move
+// from one to another.
+export const clearOtherStaffLinksSql = `DELETE FROM "staff_moodle_links" l
+WHERE NOT EXISTS (SELECT 1 FROM json_to_recordset(?::json) AS r("staff" integer, "moodle_user" integer, "match" text)
+  WHERE r."staff" = l."staff" AND r."moodle_user" = l."moodle_user" AND r."match" = l."match")`;
+
+export const insertStaffLinksSql = `INSERT INTO "staff_moodle_links" ("staff", "moodle_user", "match")
+SELECT r."staff", r."moodle_user", r."match"
+FROM json_to_recordset(?::json) AS r("staff" integer, "moodle_user" integer, "match" text)
+ON CONFLICT ("staff") DO NOTHING`;
