@@ -189,11 +189,15 @@ export const clearTeachingSql = 'DELETE FROM "course_teaching"';
 
 // Every staff member's weekly periods of a course in each main timetable,
 // as professor or assistant by their position, whatever classes they held.
+// The position is today's: whoever defended their doctorate after a timetable
+// began was still an assistant in it. A defence known only by its year counts
+// from the start of that year.
 export const insertTeachingSql = `WITH ${resolvedSql}
 INSERT INTO "course_teaching" ("course", "staff", "timetable", "role", "periods")
 SELECT c."course", t."staff", l."timetable",
   CASE
-    WHEN m."position" IN (${literals(professorPositions)}) THEN 'professor'
+    WHEN m."position" IN (${literals(professorPositions)})
+      AND (d."presented" COLLATE "C" > tt."date_from") IS NOT TRUE THEN 'professor'
     ELSE 'assistant'
   END,
   sum(l."periods")
@@ -202,6 +206,10 @@ JOIN "timetables" tt ON tt."id" = l."timetable" AND tt."main"
 JOIN subject_courses c ON c."subject" = l."subject" AND c."course" IS NOT NULL
 JOIN teacher_staff t ON t."teacher" = l."teacher" AND t."staff" IS NOT NULL
 JOIN "staff" m ON m."id" = t."staff"
+LEFT JOIN (
+  SELECT "staff", min("presented" COLLATE "C") AS "presented"
+  FROM "doctoral_dissertations" WHERE "staff" IS NOT NULL GROUP BY "staff"
+) d ON d."staff" = m."id"
 GROUP BY 1, 2, 3, 4`;
 
 const matchOf = (resolved: string, column: string, target: string): string =>
