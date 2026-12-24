@@ -82,12 +82,14 @@ export const programmeScore = (
   return score;
 };
 
-// Every order of the items, for the few accounts of one name.
-export const permutations = <T>(items: readonly T[]): T[][] =>
-  items.length <= 1
-    ? [[...items]]
+// Every ordered choice of `size` of the items, for the few students and
+// accounts of one name.
+export const arrangements = <T>(items: readonly T[], size: number): T[][] =>
+  size === 0
+    ? [[]]
     : items.flatMap((item, index) =>
-        permutations(items.filter((_, other) => other !== index)).map(
-          (rest) => [item, ...rest],
-        ),
+        arrangements(
+          items.filter((_, other) => other !== index),
+          size - 1,
+        ).map((rest) => [item, ...rest]),
       );

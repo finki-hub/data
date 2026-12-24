@@ -264,7 +264,7 @@ describe('Needs attention', () => {
       [attentionListLimit],
       [thesisNamesYearsBack, attentionListLimit],
       [
-        '["ambiguous","years_disagree","similar_only","manual_missing","manual_conflict"]',
+        '["ambiguous","years_disagree","similar_only","manual_missing","manual_conflict","link_lost"]',
         attentionListLimit,
       ],
       [attentionListLimit],

@@ -15,6 +15,7 @@ import {
   clearOtherStudentLinksSql,
   manualLinksSql,
   moodleUsersSql,
+  previousLinksSql,
   studentLinkLockSql,
   studentsSql,
   upsertStudentLinksSql,
@@ -47,8 +48,15 @@ const manualRow = z.object({
   student: z.number().int(),
 });
 
+const previousRow = z.object({
+  last_profile: z.number().int(),
+  student: z.number().int(),
+});
+
 export type StudentLinkRow = {
   readonly candidates: null | string;
+  // The profile number of the account linked now, or else last.
+  readonly last_profile: null | number;
   readonly match: StudentMatchState;
   readonly moodle_user: null | number;
   readonly score: null | number;
@@ -84,16 +92,48 @@ export const candidateLine = (
   return `${profile}: ${user?.name ?? '?'} (${years.join(', ')}${candidate.similar ? ', similar name' : ''})`;
 };
 
+type Undated = Omit<StudentLinkRow, 'last_profile'>;
+
+// A row with the profile number it links or last linked. A student left
+// without any account who had one is not just another student without an
+// account: a person has to look. Marking them by hand as having none
+// settles it and forgets the number.
+const withLastProfile = (
+  row: Undated,
+  user: MoodleUserRow | undefined,
+  previous: null | number,
+): StudentLinkRow => {
+  if (row.match === 'manual_none') {
+    return { ...row, last_profile: null };
+  }
+  if (row.match !== 'no_account' || previous === null) {
+    return { ...row, last_profile: user?.moodleId ?? previous };
+  }
+  return {
+    ...row,
+    candidates: `profile ${String(previous)}: linked before`,
+    last_profile: previous,
+    match: 'link_lost',
+  };
+};
+
 // Every student's row: the account the matcher linked, a student marked
-// by hand as having none, or why the student waits for a person.
+// by hand as having none, or why the student waits for a person. `previous`
+// holds the profile number each student had before.
 export const studentLinkRows = (
   students: readonly StudentRow[],
   users: readonly MoodleUserRow[],
-  manual: readonly ManualLink[],
+  {
+    manual,
+    previous,
+  }: {
+    readonly manual: readonly ManualLink[];
+    readonly previous: ReadonlyMap<number, number>;
+  },
 ): StudentLinkRow[] => {
   const { attention, links } = matchStudents(students, users, manual);
   const usersById = new Map(users.map((user) => [user.id, user]));
-  const rows = new Map<number, StudentLinkRow>();
+  const rows = new Map<number, Undated>();
   for (const link of links) {
     rows.set(link.student, {
       candidates: null,
@@ -137,6 +177,13 @@ export const studentLinkRows = (
   }
   return rows
     .values()
+    .map((row) =>
+      withLastProfile(
+        row,
+        row.moodle_user === null ? undefined : usersById.get(row.moodle_user),
+        previous.get(row.student) ?? null,
+      ),
+    )
     .toArray()
     .toSorted((a, b) => a.student - b.student);
 };
@@ -185,7 +232,14 @@ export const rebuildStudentLinks = async (
       shared: row.shared,
       student: row.student,
     }));
-  const rows = studentLinkRows(students, users, manual);
+  const previousResult = await run(client, previousLinksSql);
+  const previous = new Map(
+    z
+      .array(previousRow)
+      .parse(previousResult.rows)
+      .map((row) => [row.student, row.last_profile]),
+  );
+  const rows = studentLinkRows(students, users, { manual, previous });
   await openGuard(client, 'student_moodle_links');
   await run(client, clearOtherStudentLinksSql, [
     json(students.map(({ id }) => id)),

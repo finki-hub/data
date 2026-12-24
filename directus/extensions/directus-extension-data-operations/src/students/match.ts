@@ -15,9 +15,9 @@
 import type { AttentionReason, LinkMethod } from './vocabulary.js';
 
 import {
+  arrangements,
   type CourseProfiles,
   learnProfiles,
-  permutations,
   programmeCode,
   programmeScore,
 } from './courses.js';
@@ -442,9 +442,16 @@ const matchName = (
     if (candidates.length > 0) {
       ledger.wait({
         candidates: candidates.slice(0, maxCandidates),
-        reason: free.length === 1 ? 'years_disagree' : 'ambiguous',
+        // The years of the one account can also fit two students alike.
+        reason:
+          free.length === 1 && (candidates[0]?.score ?? 0) < yearLead
+            ? 'years_disagree'
+            : 'ambiguous',
         student: student.id,
       });
+    } else {
+      // The accounts it waited for went to others of the name.
+      ledger.attention.delete(student.id);
     }
   }
 };
@@ -499,9 +506,9 @@ type Learned = {
   readonly profiles: CourseProfiles;
 };
 
-// An order of the accounts given to the students in turn, scored by how
-// well each account's courses fit its student's programme and its last
-// year their bachelor's thesis; undefined when a pair's years do not fit
+// The accounts given to the students in turn, scored by how well each
+// account's courses fit its student's programme and its last year their
+// bachelor's thesis; undefined when a pair's years do not fit
 // or a programme is unknown.
 const assignmentOf = (
   { graduations, profiles }: Learned,
@@ -598,9 +605,11 @@ const contenders = (
   return groups;
 };
 
-// Students of one name the years left open, as many as the free accounts
-// whose years fit them: linked when one assignment of the accounts fits
-// their programmes and theses clearly better than every other.
+// Students of one name the years left open, at least as many as the free
+// accounts whose years fit them: linked when one assignment of the accounts
+// fits their programmes and theses clearly better than every other. With
+// fewer accounts than students (a new student took the name of a linked
+// one), the students left over have none yet.
 const matchByCourses = (
   { learned, ledger }: { learned: Learned; ledger: Ledger },
   { free, open }: Contenders,
@@ -608,23 +617,31 @@ const matchByCourses = (
   if (
     open.length < 2 ||
     open.length > maxCourseGroup ||
-    free.length !== open.length
+    free.length === 0 ||
+    free.length > open.length
   ) {
     return;
   }
-  const orders = permutations(free);
+  // A student left over must have been weighed too.
+  const weighed = open.every(
+    (student) => programmeScore(learned.profiles, student, []) !== null,
+  );
+  if (free.length < open.length && !weighed) {
+    return;
+  }
+  const orders = arrangements(open, free.length);
   // The years alone decide when only one order fits every pair.
   const [yearsOnly, ...others] = orders.filter((order) =>
-    order.every((account, index) => {
-      const student = open[index];
+    order.every((student, index) => {
+      const account = free[index];
       return (
-        student !== undefined && yearScore(student.year, account) >= yearLead
+        account !== undefined && yearScore(student.year, account) >= yearLead
       );
     }),
   );
   if (yearsOnly !== undefined && others.length === 0) {
-    for (const [index, student] of open.entries()) {
-      const account = yearsOnly[index];
+    for (const [index, student] of yearsOnly.entries()) {
+      const account = free[index];
       if (account !== undefined) {
         ledger.link({
           method: 'name_and_year',
@@ -637,7 +654,7 @@ const matchByCourses = (
     return;
   }
   const [best, next] = orders
-    .map((order) => assignmentOf(learned, open, order))
+    .map((order) => assignmentOf(learned, order, free))
     .filter((assignment) => assignment !== undefined)
     .toSorted((a, b) => b.total - a.total);
   if (

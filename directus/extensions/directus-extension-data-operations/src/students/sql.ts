@@ -74,16 +74,23 @@ ORDER BY u."id"`;
 export const manualLinksSql = `SELECT "student", "moodle_id", coalesce("shared", false) AS "shared" FROM "student_moodle_overrides"
 WHERE "student" IS NOT NULL ORDER BY "id"`;
 
+// The profile number of the account each student has, or had last: a new
+// snapshot empties the account of every row and keeps the number.
+export const previousLinksSql = `SELECT l."student", coalesce(u."ID_new", u."ID_old", l."last_profile") AS "last_profile"
+FROM "student_moodle_links" l
+LEFT JOIN "moodle_users" u ON u."id" = l."moodle_user"
+WHERE coalesce(u."ID_new", u."ID_old", l."last_profile") IS NOT NULL`;
+
 // Binding: every student's row as JSON ({student, moodle_user, match,
-// score, candidates}). Only a changed row is written, so matched_at tells
+// score, candidates, last_profile}). Only a changed row is written, so matched_at tells
 // when a student's link last changed.
-export const upsertStudentLinksSql = `INSERT INTO "student_moodle_links" ("student", "moodle_user", "match", "score", "candidates", "matched_at")
-SELECT r."student", r."moodle_user", r."match", r."score", r."candidates", now()
-FROM json_to_recordset(?::json) AS r("student" integer, "moodle_user" integer, "match" text, "score" integer, "candidates" text)
+export const upsertStudentLinksSql = `INSERT INTO "student_moodle_links" ("student", "moodle_user", "match", "score", "candidates", "last_profile", "matched_at")
+SELECT r."student", r."moodle_user", r."match", r."score", r."candidates", r."last_profile", now()
+FROM json_to_recordset(?::json) AS r("student" integer, "moodle_user" integer, "match" text, "score" integer, "candidates" text, "last_profile" integer)
 ON CONFLICT ("student") DO UPDATE SET "moodle_user" = EXCLUDED."moodle_user", "match" = EXCLUDED."match",
-  "score" = EXCLUDED."score", "candidates" = EXCLUDED."candidates", "matched_at" = EXCLUDED."matched_at"
-WHERE ("student_moodle_links"."moodle_user", "student_moodle_links"."match", "student_moodle_links"."score", "student_moodle_links"."candidates")
-  IS DISTINCT FROM (EXCLUDED."moodle_user", EXCLUDED."match", EXCLUDED."score", EXCLUDED."candidates")`;
+  "score" = EXCLUDED."score", "candidates" = EXCLUDED."candidates", "last_profile" = EXCLUDED."last_profile", "matched_at" = EXCLUDED."matched_at"
+WHERE ("student_moodle_links"."moodle_user", "student_moodle_links"."match", "student_moodle_links"."score", "student_moodle_links"."candidates", "student_moodle_links"."last_profile")
+  IS DISTINCT FROM (EXCLUDED."moodle_user", EXCLUDED."match", EXCLUDED."score", EXCLUDED."candidates", EXCLUDED."last_profile")`;
 
 // Binding: the students of the rebuild as JSON; the rows of any other go.
 export const clearOtherStudentLinksSql = `DELETE FROM "student_moodle_links"

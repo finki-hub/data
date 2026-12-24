@@ -636,6 +636,7 @@ const englishLabels: readonly string[] = [
   'student_moodle_links.match: Match',
   'student_moodle_links.score: Year fit',
   'student_moodle_links.candidates: Candidates',
+  'student_moodle_links.last_profile: Last profile number',
   'student_moodle_links.matched_at: Changed',
   'student_moodle_overrides: Manual Moodle links / Manual Moodle link',
   'student_moodle_overrides.student: Student',

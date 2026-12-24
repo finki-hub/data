@@ -31,8 +31,8 @@ export type StaffLinkMethod = (typeof staffLinkMethods)[number];
 // Why a student has no account yet. Needs attention lists the reasons a
 // person can settle (`settledReasons`), not `no_account` or `manual_none`.
 export const attentionReasons = [
-  // Several accounts carry the student's name and no year hint tells them
-  // apart.
+  // Several accounts carry the student's name, or several students the name
+  // of one account, and neither years nor courses tell them apart.
   'ambiguous',
   // An account carries the name, but its years point to someone else.
   'years_disagree',
@@ -42,6 +42,9 @@ export const attentionReasons = [
   'manual_missing',
   // A manual link names the account of another student's manual link.
   'manual_conflict',
+  // The student had an account, and nothing links one any more: a new
+  // student of the name took it, or it left the Moodle snapshot.
+  'link_lost',
   // No account carries the name or one like it.
   'no_account',
 ] as const;
@@ -54,6 +57,7 @@ export const settledReasons = [
   'similar_only',
   'manual_missing',
   'manual_conflict',
+  'link_lost',
 ] as const satisfies readonly AttentionReason[];
 
 // Every state of a student's row: linked, marked by hand as having no
