@@ -20,6 +20,12 @@ export const linkMethods = [
 
 export type LinkMethod = (typeof linkMethods)[number];
 
+// How a staff member's account was found: by the number in their Moodle
+// profile link, by their email, or as the only staff account of their name.
+export const staffLinkMethods = ['profile', 'email', 'name'] as const;
+
+export type StaffLinkMethod = (typeof staffLinkMethods)[number];
+
 // Why a student has no account yet. Needs attention lists the reasons a
 // person can settle (`settledReasons`), not `no_account` or `manual_none`.
 export const attentionReasons = [

@@ -1,10 +1,13 @@
 import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
-import { studentMatchStates } from '../../directus/extensions/directus-extension-data-operations/src/students/vocabulary.js';
+import {
+  staffLinkMethods,
+  studentMatchStates,
+} from '../../directus/extensions/directus-extension-data-operations/src/students/vocabulary.js';
 import { dissertationStudentStates } from '../../directus/extensions/directus-extension-data-operations/src/theses/dissertation-vocabulary.js';
 import { thesisStudentStates } from '../../directus/extensions/directus-extension-data-operations/src/theses/student-vocabulary.js';
-import { studentTemplate } from './content-collections.js';
+import { staffTemplate, studentTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
 // Each student's account on courses.finki.ukim.mk (a Moodle user), and
@@ -31,6 +34,12 @@ const stateChoices = labelledChoices(studentMatchStates, {
   similar_only: 'Similar names only',
   thesis_name: 'Name on the thesis (changed surname)',
   years_disagree: 'Years disagree',
+});
+
+const staffLinkChoices = labelledChoices(staffLinkMethods, {
+  email: 'Email',
+  name: 'Name of a staff account',
+  profile: 'Moodle profile link',
 });
 
 const thesisStateChoices = labelledChoices(thesisStudentStates, {
@@ -144,6 +153,50 @@ export const studentCollections: readonly ModelCollection[] = [
     },
     singleton: false,
     sort: 50,
+  },
+  // Each staff member's account on courses.finki.ukim.mk, rebuilt after every
+  // snapshot like the students' (a snapshot replaces the Moodle users).
+  {
+    collection: 'staff_moodle_links',
+    displayTemplate: '{{staff.name}}',
+    fields: [
+      // No alias on the staff member: staff is public, the link private.
+      m2o('staff', 'staff', {
+        ...rebuilt,
+        label: 'Staff member',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: staffTemplate,
+      }),
+      m2o('moodle_user', 'moodle_users', {
+        ...rebuilt,
+        alias: {
+          field: 'staff_links',
+          fields: ['staff', 'match'],
+          label: 'Staff member',
+          readOnly: true,
+          template: '{{staff.name}}',
+        },
+        label: 'Moodle user',
+        note: "The courses in its history are those the person was in, not proof that they taught them. To fix a wrong or missing account, set the staff member's Moodle profile.",
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: '{{Name}}',
+      }),
+      enumField('match', staffLinkChoices, {
+        ...rebuilt,
+        label: 'Match',
+        nullable: false,
+      }),
+    ],
+    hidden: false,
+    icon: 'link',
+    label: {
+      plural: 'Staff Moodle links',
+      singular: 'Staff Moodle link',
+    },
+    singleton: false,
+    sort: 56,
   },
   // The student of each master's thesis: the one its index number names,
   // or, for the older theses FINKI's sheet gives only by name, the student
@@ -363,6 +416,18 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'unique',
     name: 'student_moodle_overrides_student_unique',
+  },
+  {
+    collection: 'staff_moodle_links',
+    columns: ['staff'],
+    kind: 'unique',
+    name: 'staff_moodle_links_staff_unique',
+  },
+  {
+    collection: 'staff_moodle_links',
+    columns: ['moodle_user'],
+    kind: 'unique',
+    name: 'staff_moodle_links_moodle_user_unique',
   },
   {
     collection: 'master_thesis_students',

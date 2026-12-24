@@ -699,6 +699,9 @@ describe('when the student links are rebuilt', () => {
       'student_moodle_overrides.items.create',
       'student_moodle_overrides.items.update',
       'student_moodle_overrides.items.delete',
+      'staff.items.create',
+      'staff.items.update',
+      'staff.items.delete',
     ]);
   });
 

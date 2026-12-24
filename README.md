@@ -608,6 +608,15 @@ posts how many students wait, without naming them, and posts again when the
 rows catch up. The Search bookmark finds a student's account by index
 number and shows the index numbers of its results.
 
+**Staff Moodle links** (`staff_moodle_links`, People, private too) does the
+same for the staff: the account whose number their Moodle profile link gives,
+else the one with their email (both must share a word of the name), else the
+only `@finki.ukim.mk` account of their name. A staff member none of these
+finds has no row; to link one or fix a wrong account, set their **Moodle
+profile**. The rows are rebuilt after a write to a staff member, after a new
+snapshot's counts and when Directus starts. The account's course history
+lists the courses the person was in, which does not prove they taught them.
+
 ## Theses' students
 
 **Master thesis students** (`master_thesis_students`) and **Bachelor

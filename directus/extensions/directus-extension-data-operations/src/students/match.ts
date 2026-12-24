@@ -28,6 +28,7 @@ import {
   learnGraduations,
 } from './graduations.js';
 import { keyOf, looseWord, nameKey, nameWords, similarNames } from './names.js';
+import { staffMailDomain } from './staff-match.js';
 
 export type Candidate = {
   readonly accountYear: null | number;
@@ -95,9 +96,6 @@ export type StudentRow = {
   // The year of the bachelor's thesis that carries the index number.
   readonly thesisYear?: null | number;
 };
-
-// The mail domain of staff accounts: never a student's.
-const staffMailDomain = '@finki.ukim.mk';
 
 // How many of the nearest learned accounts vote on an account's year, and
 // how many of them must agree.

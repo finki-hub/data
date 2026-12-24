@@ -128,6 +128,7 @@ describe('navigation', () => {
         'students',
         'student_moodle_links',
         'student_moodle_overrides',
+        'staff_moodle_links',
         'master_thesis_students',
         'bachelor_thesis_students',
         'doctoral_dissertation_students',

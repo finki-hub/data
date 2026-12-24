@@ -158,6 +158,7 @@ describe('write guards of the collection-role registry', () => {
         'exam_rooms',
         'exam_import_issues',
       ],
+      'finki_hub.staff_link_writer': ['staff_moodle_links'],
       'finki_hub.student_link_writer': ['student_moodle_links'],
     });
     expect(openGuardSql('moodle_counted_lines')).toBe(

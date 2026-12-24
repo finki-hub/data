@@ -94,8 +94,8 @@ const derivedCollection = (collection: string): boolean =>
 
 describe('target collections', () => {
   test('declares every collection exactly once, the imported content first', () => {
-    expect(dataModelCollectionKeys).toHaveLength(67);
-    expect(new Set(dataModelCollectionKeys).size).toBe(67);
+    expect(dataModelCollectionKeys).toHaveLength(68);
+    expect(new Set(dataModelCollectionKeys).size).toBe(68);
     expect(dataModelCollectionKeys.slice(0, 10)).toEqual([
       'courses',
       'staff',
@@ -330,6 +330,8 @@ describe('domain keys', () => {
       'unique student_moodle_links (student)',
       'index student_moodle_links (moodle_user)',
       'unique student_moodle_overrides (student)',
+      'unique staff_moodle_links (staff)',
+      'unique staff_moodle_links (moodle_user)',
       'unique master_thesis_students (thesis)',
       'index master_thesis_students (student)',
       'unique bachelor_thesis_students (thesis)',
@@ -719,6 +721,7 @@ describe('relations and aliases', () => {
       'staff.headed_centers',
       'students.moodle_link',
       'moodle_users.student_links',
+      'moodle_users.staff_links',
       'students.master_theses',
       'students.bachelor_theses',
       'students.doctoral_dissertations',
@@ -749,6 +752,7 @@ describe('relations and aliases', () => {
     expect(aliasesFor('moodle_users').map(({ alias }) => alias.field)).toEqual([
       'history_memberships',
       'student_links',
+      'staff_links',
     ]);
     expect(aliasesFor('students').map(({ alias }) => alias.field)).toEqual([
       'council_memberships',

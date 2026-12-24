@@ -2,6 +2,7 @@ import type { SqlDatabase } from '../coordination/sql-port.js';
 
 import { type Log, rebuildScheduler } from '../teaching-rebuild.js';
 import { rebuildStudentLinks } from './rebuild.js';
+import { rebuildStaffLinks } from './staff-rebuild.js';
 
 // One student link rebuild at a time per process, at most one more queued,
 // for every caller: the hook after a write to a student or a manual link,
@@ -18,4 +19,19 @@ export const scheduleStudentLinks = (
     'Student link',
   );
   return scheduler.run();
+};
+
+// The staff links the same way, apart: neither rebuild fails the other.
+const staffScheduler: { run: (() => Promise<void>) | null } = { run: null };
+
+export const scheduleStaffLinks = (
+  database: SqlDatabase,
+  log: Log = console,
+): Promise<void> => {
+  staffScheduler.run ??= rebuildScheduler(
+    () => database.transaction(rebuildStaffLinks),
+    log,
+    'Staff link',
+  );
+  return staffScheduler.run();
 };
