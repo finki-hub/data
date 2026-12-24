@@ -257,7 +257,8 @@ professor when their position is Редовен професор, Вонреде
 Доцент, Насловен вонреден професор, Насловен доцент, Визитинг професор or
 Професор во пензија and assistant otherwise, whatever classes they held. The
 position is today's, so whoever defended their doctorate
-(`doctoral_dissertations.staff`) after a timetable began is an assistant in
+(`doctoral_dissertations.staff`) after a timetable began, or less than 90
+days before it (the election as docent takes that long), is an assistant in
 it. A subject
 matches a course by its name, English name or a linked curriculum entry's
 name, and a combined slot "A / B" when each part does; a

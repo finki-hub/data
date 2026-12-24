@@ -355,10 +355,10 @@ describe('the timetable import', () => {
     ]);
     expect(statements.map(({ sql }) => sql)).toContain(insertTeachingSql);
     // Today's position does not make a professor of someone who defended
-    // their doctorate after the timetable began.
+    // their doctorate after the timetable began or shortly before it.
     expect(insertTeachingSql).toContain("'Насловен доцент'");
     expect(insertTeachingSql).toContain(
-      `(d."presented" COLLATE "C" > tt."date_from") IS NOT TRUE THEN 'professor'`,
+      `(d."presented" COLLATE "C" > to_char(tt."date_from"::date - 90, 'YYYY-MM-DD')) IS NOT TRUE THEN 'professor'`,
     );
     expect(statements.map(({ sql }) => sql).slice(-7, -1)).toEqual([
       matchLessonsSql,
