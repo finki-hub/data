@@ -75,6 +75,7 @@ const claimFailed = (error: unknown, trigger: Trigger, ms: number): void => {
   captureImportRun({
     category,
     durationMs: ms,
+    error,
     job: 'process_pending',
     outcome: 'failed',
     trigger,

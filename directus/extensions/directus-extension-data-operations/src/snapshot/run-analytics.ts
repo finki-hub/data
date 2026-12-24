@@ -49,6 +49,7 @@ export const trackedStaging = async <
     captureImportRun({
       category: errorCategory(error),
       durationMs: Date.now() - startedAt,
+      error,
       job: 'snapshot_import',
       outcome: 'failed',
       phase: 'stage',
