@@ -35,3 +35,12 @@ export const scheduleStaffLinks = (
   );
   return staffScheduler.run();
 };
+
+// The staff links, then the student links, which read them.
+export const scheduleAccountLinks = async (
+  database: SqlDatabase,
+  log: Log = console,
+): Promise<void> => {
+  await scheduleStaffLinks(database, log);
+  await scheduleStudentLinks(database, log);
+};

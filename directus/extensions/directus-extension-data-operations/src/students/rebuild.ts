@@ -24,6 +24,7 @@ const studentRow = z.object({
   id: z.number().int(),
   index: z.string(),
   name: z.string(),
+  staff_user: z.number().int().nullable(),
   thesis_names: z.array(z.string()),
   thesis_year: z.number().int().nullable(),
 });
@@ -154,6 +155,7 @@ export const rebuildStudentLinks = async (
       id: row.id,
       index: row.index,
       name: row.name,
+      staffUser: row.staff_user,
       thesisNames: row.thesis_names,
       thesisYear: row.thesis_year,
     }));

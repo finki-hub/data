@@ -91,6 +91,9 @@ export type StudentRow = {
   readonly id: number;
   readonly index: string;
   readonly name: string;
+  // The Moodle user of the staff member the student's own master's thesis
+  // or dissertation belongs to.
+  readonly staffUser?: null | number;
   // The names on the bachelor's theses that carry the index number.
   readonly thesisNames?: readonly string[];
   // The year of the bachelor's thesis that carries the index number.
@@ -890,6 +893,25 @@ const prepareAccounts = (
   }));
 };
 
+// A student without an account of their own who works at the faculty: their
+// staff account, which the name never links (prepareAccounts). Two index
+// numbers of one person share it.
+const matchStaffAccount = (
+  ledger: Ledger,
+  students: readonly Student[],
+): void => {
+  for (const { id, staffUser } of students) {
+    if (typeof staffUser === 'number' && !ledger.students.has(id)) {
+      ledger.link({
+        method: 'staff_account',
+        moodleUser: staffUser,
+        score: 0,
+        student: id,
+      });
+    }
+  }
+};
+
 export const matchStudents = (
   studentRows: readonly StudentRow[],
   userRows: readonly MoodleUserRow[],
@@ -929,6 +951,7 @@ export const matchStudents = (
   for (const [key, named] of studentsByKey) {
     matchEarlierAccount(ledger, named, accountsByKey.get(key) ?? []);
   }
+  matchStaffAccount(ledger, students);
   applyManual({ ledger, students }, shared, userRows);
   return {
     attention: ledger.attention

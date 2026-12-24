@@ -8,14 +8,28 @@ export const studentLinkLockSql =
 
 // Every student with the year of the first bachelor's thesis that carries
 // their index number, which a thesis can pad with zeros, and the names on
-// those theses.
-export const studentsSql = `SELECT s."id", s."index_number" AS "index", s."name", t."year" AS "thesis_year", coalesce(t."names", '{}') AS "thesis_names"
+// those theses; and the Moodle user of the one staff member their master's
+// thesis or dissertation belongs to. Not by a thesis whose student the
+// courses of their account told apart: that would prove the link by itself.
+export const studentsSql = `SELECT s."id", s."index_number" AS "index", s."name", t."year" AS "thesis_year", coalesce(t."names", '{}') AS "thesis_names", a."moodle_user" AS "staff_user"
 FROM "students" s
 LEFT JOIN (
   SELECT ltrim("student_index", '0') AS "index", min("year") AS "year",
     array_agg(DISTINCT "student_name") FILTER (WHERE "student_name" IS NOT NULL) AS "names"
   FROM "bachelor_theses" WHERE "student_index" IS NOT NULL GROUP BY 1
 ) t ON t."index" = s."index_number"
+LEFT JOIN (
+  SELECT "student", min("staff") AS "staff" FROM (
+    SELECT z."student", m."staff" FROM "master_thesis_students" z
+    JOIN "master_theses" m ON m."id" = z."thesis"
+    WHERE z."match" <> 'name_and_courses'
+    UNION ALL
+    SELECT z."student", d."staff" FROM "doctoral_dissertation_students" z
+    JOIN "doctoral_dissertations" d ON d."id" = z."thesis"
+  ) own
+  GROUP BY "student" HAVING count(DISTINCT "staff") = 1
+) o ON o."student" = s."id"
+LEFT JOIN "staff_moodle_links" a ON a."staff" = o."staff"
 ORDER BY s."id"`;
 
 // Every Moodle user with its account number (courses.finki.ukim.mk, or
