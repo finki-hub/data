@@ -63,6 +63,8 @@ services:
       RATE_LIMITER_DURATION: 1
       CACHE_ENABLED: "false"
       RETENTION_ENABLED: "true"
+      # Process pending logs a run every 15 seconds; edits keep the default 90 days.
+      FLOW_LOGS_RETENTION: 14d
       TELEMETRY: "false"
       SESSION_COOKIE_SECURE: "true"
       REFRESH_TOKEN_COOKIE_SECURE: "true"

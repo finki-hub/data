@@ -59,10 +59,10 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
 `exam_courses`, `exam_rooms`, `academic_calendar` and
 `anto_quotes`. Students are public only as council members, by name
-(their index numbers stay private); every other student, every Moodle user,
+(`students` does not show their index numbers); every other student, every Moodle user,
 the students' Moodle links, the operations bookkeeping and
-`faculty_import_issues` stay private. The theses name their students, as the
-faculty's own thesis lists do. These read permissions (and the `MCP` role's
+`faculty_import_issues` stay private. The theses give their students' names
+and index numbers, as the faculty's own thesis lists do. These read permissions (and the `MCP` role's
 identical ones) are declared in `src/data-model/access.ts` and created by
 `npm run setup`.
 
