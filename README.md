@@ -339,8 +339,8 @@ import and its rebuild.
 
 ## Exam schedules
 
-**Data / Import exam schedules daily** (05:15) reads the Excel file of every
-exam session into `exams`: one row per exam with its date, start and end,
+**Data / Import exam schedules every three hours** (from 02:15) reads the
+Excel file of every exam session into `exams`: one row per exam with its date, start and end,
 the rooms as the schedule heads them, and whether it is held by
 arrangement. FINKI's schedules put one day on each sheet (named or headed
 with the date; when the two differ only in the year, the weekday in the

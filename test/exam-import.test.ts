@@ -622,10 +622,13 @@ describe('the exam import operation', () => {
 });
 
 describe('the exam import Flows and keys', () => {
-  test('runs the import from the dashboard and every day', () => {
+  test('runs the import from the dashboard and every three hours', () => {
     expect(examImportFlow.name).toBe('Data / Import exam schedules');
     expect(examImportFlow.trigger).toBe('manual');
     expect(examScheduleFlow.trigger).toBe('schedule');
+    expect(examScheduleFlow.name).toBe(
+      'Data / Import exam schedules every three hours',
+    );
     expect(examScheduleFlow.options).toMatchObject({ cron: examImportCron });
   });
 
