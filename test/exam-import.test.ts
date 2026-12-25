@@ -374,6 +374,38 @@ describe('the schedule parser', () => {
     ]);
   });
 
+  test('keeps the day of an exam moved beside the rooms, with no time or room', () => {
+    const { exams } = parseSchedule([
+      sheetOf(
+        '09.01.2027',
+        {
+          B2: 'лаб. 138',
+          C2: '117',
+          ...times(3, 8),
+          B3: 'Физика',
+          F3: '1 година',
+          F7: 'Интернационални студенти',
+          H3: 'Физика (117)',
+          H8: 'Пресметување во облак',
+        },
+        ['B3:B5', 'H3:H5', 'H8:J10'],
+      ),
+    ]);
+
+    expect(exams).toEqual([
+      expect.objectContaining({ rooms: 'лаб. 138', title: 'Физика' }),
+      {
+        by_arrangement: false,
+        date: '2027-01-09',
+        ends: null,
+        rooms: null,
+        starts: null,
+        subject: 'Пресметување во облак',
+        title: 'Пресметување во облак',
+      },
+    ]);
+  });
+
   test("reads the other faculties' rooms from the title, and keeps their heading when it names none", () => {
     const { exams } = parseSchedule([
       sheetOf(
@@ -622,12 +654,12 @@ describe('the exam import operation', () => {
 });
 
 describe('the exam import Flows and keys', () => {
-  test('runs the import from the dashboard and every three hours', () => {
+  test('runs the import from the dashboard and every half hour', () => {
     expect(examImportFlow.name).toBe('Data / Import exam schedules');
     expect(examImportFlow.trigger).toBe('manual');
     expect(examScheduleFlow.trigger).toBe('schedule');
     expect(examScheduleFlow.name).toBe(
-      'Data / Import exam schedules every three hours',
+      'Data / Import exam schedules every half hour',
     );
     expect(examScheduleFlow.options).toMatchObject({ cron: examImportCron });
   });

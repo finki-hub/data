@@ -339,14 +339,16 @@ import and its rebuild.
 
 ## Exam schedules
 
-**Data / Import exam schedules every three hours** (from 02:15) reads the
+**Data / Import exam schedules every half hour** (at :15 and :45) reads the
 Excel file of every exam session into `exams`: one row per exam with its date, start and end,
 the rooms as the schedule heads them, and whether it is held by
 arrangement. FINKI's schedules put one day on each sheet (named or headed
 with the date; when the two differ only in the year, the weekday in the
 heading decides), the rooms across the row above the first time, a half-hour
 per row down column A and every exam as a block over its rooms and times;
-a sheet named "По договор" lists the exams held by arrangement. A session
+a sheet named "По договор" lists the exams held by arrangement. An exam the
+faculty moved beside the rooms, and scheduled nowhere else, keeps its date
+with no time or room. A session
 with a PDF schedule has no exams. A hidden sheet (a leftover of an earlier
 schedule) is skipped, and so is one that is neither a day nor that list, as
 are the reserved and taken rooms, enrolment days and headings the schedules
@@ -378,7 +380,8 @@ page, post, link or title that cannot be read fails the run, naming it,
 unless the sessions it names all have a file by the end of the run. What a
 run could not read (those schedules, and sessions whose stored file failed)
 is kept in `exam_import_issues` until a run reads it, listed in **Needs
-attention** and posted by the host alerts.
+attention** and posted by the host alerts once it stands for 40 minutes,
+so a failure the next run clears is not posted.
 
 Each exam's name is matched to courses as the timetables' subjects are (by
 name, English name, curriculum entry name, and through **Course Names**),

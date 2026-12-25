@@ -10,12 +10,14 @@ import {
 // above the first time, a half-hour per row down column A, and every exam
 // a block over its rooms and times, merged or a single cell. A sheet
 // named "По договор" lists the exams held by arrangement, one per cell.
+// An exam the faculty moved beside the rooms (until it finds it a new one)
+// is on that day with no time or room.
 
 export type ExamRow = {
   readonly by_arrangement: boolean;
   // YYYY-MM-DD; null for an exam by arrangement.
   readonly date: null | string;
-  // HH:MM; null for an exam by arrangement.
+  // HH:MM; null for an exam by arrangement or beside the rooms.
   readonly ends: null | string;
   // The rooms as the schedule heads them, joined with ", "; the rooms the
   // title names in place of the column of other faculties' rooms.
@@ -334,6 +336,34 @@ const joined = (exams: readonly ExamRow[]): ExamRow[] => {
   return byKey.values().toArray();
 };
 
+// The exams beside the rooms: blocks of several rows under no room. A lone
+// cell there is a note of the year legend ("1 година", "Интернационални
+// студенти"). The rows it lies beside are where it was dropped, not its time.
+const unplacedOf = (
+  blocks: readonly Block[],
+  grid: Grid,
+  date: string,
+): ExamRow[] => {
+  const last = Math.max(...grid.rooms.keys());
+  const titles = new Set(
+    blocks
+      .filter(({ bottom, left, top }) => left > last && bottom > top)
+      .map(({ text }) => text),
+  );
+  return titles
+    .values()
+    .map((title) => ({
+      by_arrangement: false,
+      date,
+      ends: null,
+      rooms: null,
+      starts: null,
+      subject: subjectOf(title),
+      title,
+    }))
+    .toArray();
+};
+
 const byTime = (left: ExamRow, right: ExamRow): number =>
   (left.starts ?? '').localeCompare(right.starts ?? '') ||
   left.title.localeCompare(right.title);
@@ -343,11 +373,12 @@ const daySheet = (sheet: Sheet, date: string): ExamRow[] | null => {
   if (grid === null) {
     return null;
   }
-  const exams = blocksOf(sheet, grid).flatMap((block) => {
+  const blocks = blocksOf(sheet, grid);
+  const exams = blocks.flatMap((block) => {
     const exam = examOf(block, grid, date);
     return exam === null ? [] : [exam];
   });
-  return joined(exams).toSorted(byTime);
+  return [...joined(exams).toSorted(byTime), ...unplacedOf(blocks, grid, date)];
 };
 
 const arrangementSheet = (sheet: Sheet): ExamRow[] => {
@@ -381,5 +412,16 @@ export const parseSchedule = (sheets: readonly Sheet[]): ParsedSchedule => {
     }
     exams.push(...rows);
   }
-  return { exams, skipped };
+  // An exam beside the rooms that is still scheduled elsewhere only lost one
+  // of its slots.
+  const scheduled = new Set(
+    exams.filter(({ rooms }) => rooms !== null).map(({ subject }) => subject),
+  );
+  return {
+    exams: exams.filter(
+      ({ by_arrangement: arranged, rooms, subject }) =>
+        arranged || rooms !== null || !scheduled.has(subject),
+    ),
+    skipped,
+  };
 };
