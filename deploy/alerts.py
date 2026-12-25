@@ -122,7 +122,7 @@ TIMETABLE_STALE_SECONDS = 26 * 3600
 THESES_STALE_SECONDS = 26 * 3600
 # The daily faculty structure import runs at 05:30; every success sets imported_at.
 FACULTY_STALE_SECONDS = 26 * 3600
-# The daily exam schedule import runs at 05:15; every run that gets to
+# The exam schedule import runs every three hours; every run that gets to
 # write stamps the exams it read again (a session it could not read is an
 # exam import issue instead).
 EXAMS_STALE_SECONDS = 26 * 3600

@@ -7,8 +7,8 @@ import {
 } from './flow-template.js';
 import { flowDescription, stepName } from './text-fragments.js';
 
-// An import family: a button on the Data operations dashboard and a daily
-// schedule, both running one import operation and answering its summary.
+// An import family: a button on the Data operations dashboard and a
+// schedule (daily for most), both running one import operation and answering its summary.
 export type ImportFlowSpec = {
   readonly answers: readonly string[];
   readonly confirmation: string;
@@ -25,6 +25,8 @@ export type ImportFlowSpec = {
   readonly note: string;
   readonly operation: string;
   readonly scheduleDoes: string;
+  // How the schedule's name says when it runs; daily unless given.
+  readonly scheduleEvery?: string;
   readonly scheduleOptions: Record<string, unknown>;
   readonly stepLabel: string;
 };
@@ -111,7 +113,7 @@ export const importFlows = (
     entry: id('31'),
     icon: 'schedule',
     id: id('02'),
-    name: `${spec.name} daily`,
+    name: `${spec.name} ${spec.scheduleEvery ?? 'daily'}`,
     operations: [
       step({
         edges: { reject: id('41'), resolve: id('32') },
