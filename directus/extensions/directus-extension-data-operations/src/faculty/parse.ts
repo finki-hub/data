@@ -613,20 +613,9 @@ const literatureHeadings = [
 const booksListStart = '<div class="finki-books-list">';
 const lineBreak = /<br\s*\/?>/iu;
 // Invisible direction marks the site leaves inside author names.
-const directionMarks = [
-  '\u{200E}',
-  '\u{200F}',
-  '\u{202A}',
-  '\u{202B}',
-  '\u{202C}',
-  '\u{202D}',
-  '\u{202E}',
-];
-const withoutDirectionMarks = (text: string): string => {
-  let rest = text;
-  for (const mark of directionMarks) rest = rest.replaceAll(mark, '');
-  return rest;
-};
+const directionMarks = /\p{Bidi_Control}/gu;
+const withoutDirectionMarks = (text: string): string =>
+  text.replaceAll(directionMarks, '');
 const bookNumber = /^\d+\.\s*/u;
 const bookYear = /\b(?<year>\d{4})\b/u;
 // The column header an empty list shows in place of books.

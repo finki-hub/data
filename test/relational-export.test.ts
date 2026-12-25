@@ -263,8 +263,8 @@ describe('the cases whose committed files differ from the parity files', () => {
 
 // The keys of a course row after `professors`, up to the first key that
 // is not an academic year label.
-const yearKeys = (row: Readonly<Record<string, string>> | undefined) => {
-  const keys = Object.keys(row ?? {});
+const yearKeys = (row: Readonly<Record<string, string>> = {}) => {
+  const keys = Object.keys(row);
   const first = keys.indexOf('professors') + 1;
   return keys.slice(first, keys.indexOf('2023-available'));
 };
@@ -716,11 +716,11 @@ describe('curriculum generations and study programs as rows', () => {
         programs: [false, true],
       }),
     );
-    const [first, ...rest] = both.courses;
+    const [first = {}, ...rest] = both.courses;
 
     expect(one.courses).toEqual([
       Object.fromEntries(
-        Object.entries(first ?? {}).filter(([key]) => key !== '2028-state-ab'),
+        Object.entries(first).filter(([key]) => key !== '2028-state-ab'),
       ),
       ...rest,
     ]);

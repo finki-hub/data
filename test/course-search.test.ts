@@ -668,6 +668,8 @@ const answered = (status: number, errors?: unknown) => ({
   response: { data: errors === undefined ? undefined : { errors }, status },
 });
 
+const byteOrderMark = '\u{FEFF}';
+
 describe('CSV export', () => {
   test("keeps each student's theses for the Theses column", () => {
     const [row] = exportRows.parse([
@@ -717,7 +719,7 @@ describe('CSV export', () => {
 
     expect(csv).toBe(
       [
-        '\u{FEFF}"Name","Mail","Index number","Group","Theses","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"',
+        `${byteOrderMark}"Name","Mail","Index number","Group","Theses","Moodle profile (new)","Moodle profile (old)","Courses count","Matched courses","Course history"`,
         '"Ана Петрова","","221001\n9994","2022\nСтари","Bachelor\'s thesis: Дипломска (2025)\nMaster\'s thesis: Магистерска","https://profiles.example/new","","2","Алгоритми","Алгоритми\nБази ""1"""',
         '',
       ].join('\r\n'),

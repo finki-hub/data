@@ -71,9 +71,11 @@ export const readSchedule = async (sql: SqlClient): Promise<ScheduledRun[]> => {
   }));
 };
 
+const keySeparator = '\u{0}';
+
 // The key of a bookmark in the map readBookmarks answers.
 export const bookmarkKey = (collection: string, bookmark: string): string =>
-  `${collection}\u{0}${bookmark}`;
+  `${collection}${keySeparator}${bookmark}`;
 
 // The id of each global bookmark of these names, by collection and name
 // (the oldest when two share both).

@@ -45,6 +45,7 @@ import {
   syntheticRow,
 } from './snapshot-import-helpers.js';
 
+const controlCharacter = '\u{1}';
 const missingIdOld = /missing ID_old/u;
 const repeatedName = /repeated Name/u;
 const privatePerson = /Synthetic Private Person|private@person/u;
@@ -369,7 +370,7 @@ describe('snapshot fingerprint', () => {
     const row = snapshotRow({
       ID_new: 1,
       Name: String.raw`a"b\c`,
-      Profile_new: 'x\ny\u{1}z',
+      Profile_new: `x\ny${controlCharacter}z`,
       Web_old: 'Ж😀',
     });
 

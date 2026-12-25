@@ -15,6 +15,11 @@ import {
   SnapshotRows,
 } from '../directus/extensions/directus-extension-data-operations/src/snapshot/rows.js';
 
+const nul = '\u{0}';
+const byteOrderMark = '\u{FEFF}';
+// A control character and an ideographic space, both \s to Python.
+const pythonSpaces = '\u{1C}\u{3000}';
+
 const limits = { maxCellChars: 1_000, maxCells: 8 };
 
 type Chunks =
@@ -159,7 +164,7 @@ describe('snapshot CSV reader', () => {
       line: 1,
       problem: 'bare_carriage_return',
     });
-    await expect(failureOf(['a,b\nc\u{0},d\n'])).resolves.toEqual({
+    await expect(failureOf([`a,b\nc${nul},d\n`])).resolves.toEqual({
       line: 2,
       problem: 'nul_character',
     });
@@ -228,9 +233,9 @@ describe('the scraper formula guard', () => {
       ["' -5", ' -5'],
       ["'@x", '@x'],
       ["'+1", '+1'],
-      ["'\t\u{1C}\u{3000}=x", '\t\u{1C}\u{3000}=x'],
+      [`'\t${pythonSpaces}=x`, `\t${pythonSpaces}=x`],
       ["'abc", "'abc"],
-      ["'\u{FEFF}=x", "'\u{FEFF}=x"],
+      [`'${byteOrderMark}=x`, `'${byteOrderMark}=x`],
       ["it's =", "it's ="],
       ['=raw', '=raw'],
       ["'", "'"],
