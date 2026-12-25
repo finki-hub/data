@@ -2,6 +2,7 @@ import type { DirectusRequest } from '../directus-request.js';
 
 import { examImportFlows } from './exam-import.js';
 import { facultyImportFlows } from './faculty-import.js';
+import { outdatedFlows } from './flow-drift.js';
 import {
   type FlowFamilyCode,
   flowFamilyCodes,
@@ -95,6 +96,8 @@ type FamilyReport = FlowInstallSummary & {
 
 type FlowFamiliesSummary = FlowInstallSummary & {
   readonly families: readonly FamilyReport[];
+  // The installed Flows that differ from their template, with what differs.
+  readonly outdated: readonly string[];
 };
 
 // Installs one registered family once (see installFlowTemplates).
@@ -112,7 +115,8 @@ export const installFlowFamily = async (
 
 // The one install loop of setup: every family in registry order, each Flow
 // once; a Flow whose id exists keeps every Studio edit. Reports the created
-// and skipped Flows in installation order and per family.
+// and skipped Flows in installation order and per family, and the installed
+// Flows that differ from their template: setup leaves those as they are.
 export const installFlowFamilies = async (
   request: DirectusRequest,
   families: readonly FlowFamily[] = flowFamilies,
@@ -128,6 +132,10 @@ export const installFlowFamilies = async (
   return {
     created: reports.flatMap(({ created }) => created),
     families: reports,
+    outdated: await outdatedFlows(
+      request,
+      families.flatMap(({ templates }) => templates),
+    ),
     skipped: reports.flatMap(({ skipped }) => skipped),
   };
 };
