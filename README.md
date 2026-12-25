@@ -350,7 +350,9 @@ a sheet named "По договор" lists the exams held by arrangement. A sessi
 with a PDF schedule has no exams. A hidden sheet (a leftover of an earlier
 schedule) is skipped, and so is one that is neither a day nor that list, as
 are the reserved and taken rooms, enrolment days and headings the schedules
-write among the exams. Saving an exam session, or replacing its file, runs
+write among the exams. The column "Електро/ Машински" stands for rooms of the
+neighbouring faculties: the rooms an exam's title names ("(223, 224, АМФ МФ)")
+take its place. Saving an exam session, or replacing its file, runs
 the import too, so an uploaded schedule shows up at once; **Data / Import exam
 schedules** on the dashboard runs it by hand. A session whose Excel file
 cannot be read keeps its last exams while the others are imported, and the

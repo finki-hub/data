@@ -315,6 +315,7 @@ describe('the schedule parser', () => {
     ).toMatchObject({
       date: '2026-11-17',
       ends: '19:30',
+      rooms: '315, Б1, Б2.2, Б3.2, АМФ ФИНКИ Г, 223, 224, 225, 310, АМФ МФ',
       starts: '16:30',
       subject: 'Математика 1 / Калкулус',
       title: 'Математика 1 / Калкулус (223, 224, 225, 310, АМФ МФ)',
@@ -370,6 +371,56 @@ describe('the schedule parser', () => {
         subject: 'Физика',
         title: 'Физика',
       },
+    ]);
+  });
+
+  test("reads the other faculties' rooms from the title, and keeps their heading when it names none", () => {
+    const { exams } = parseSchedule([
+      sheetOf(
+        '16.11.2026',
+        {
+          B1: '117',
+          C1: 'Електро/ Машински',
+          D1: 'АМФ Педагошка',
+          ...times(2, 4),
+          B2: 'Бизнис статистика 117, 223, 310, АМФ педагошка',
+          B3: 'Калкулус 1 (112)',
+          C4: 'Веројатност/Probability ( 224, АМФ МФ)',
+          C5: 'Неструктурирани бази на податоци',
+        },
+        ['B2:D2'],
+      ),
+    ]);
+
+    expect(exams.map(({ rooms }) => rooms)).toEqual([
+      '117, АМФ Педагошка, 223, 310',
+      '117',
+      '224, АМФ МФ',
+      'Електро/ Машински',
+    ]);
+  });
+
+  test('reads whole room names from the title, each room once', () => {
+    const { exams } = parseSchedule([
+      sheetOf(
+        '16.11.2026',
+        {
+          B1: 'АМФ ФИНКИ Г',
+          C1: 'Електро/ Машински',
+          D1: '117',
+          E1: 'АМФ Педагошка',
+          ...times(2, 4),
+          B2: 'Физика (АМФ ФИНКИ Г, 200аб, Амф. МФ)',
+          C3: 'Бизнис статистика (амф педагошка, 223)',
+          E3: 'Бизнис статистика (амф педагошка, 223)',
+        },
+        ['B2:C2'],
+      ),
+    ]);
+
+    expect(exams.map(({ rooms }) => rooms?.toLowerCase())).toEqual([
+      'амф финки г, 200аб, амф. мф',
+      'амф педагошка, 223',
     ]);
   });
 
