@@ -360,8 +360,8 @@ export const inferSchema = (value: unknown, top = true): JsonSchema => {
   const type = typeOf(value);
   if (type === 'array') {
     const items = (value as unknown[]).map((item) => inferSchema(item, false));
-    const [first, ...others] = items;
-    let merged = first ?? {};
+    const [first = {}, ...others] = items;
+    let merged = first;
     for (const item of others) {
       merged = mergeSchemas(merged, item);
     }

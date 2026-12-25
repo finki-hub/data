@@ -50,8 +50,10 @@ const cell = (value: null | number | string | undefined): string => {
   return `"${safe.replaceAll('"', '""')}"`;
 };
 
+const byteOrderMark = '\u{FEFF}';
+
 export const toCsv = (rows: readonly ExportRow[]): string =>
-  `\u{FEFF}${[
+  `${byteOrderMark}${[
     header,
     ...rows.map((row) => [
       row.Name,

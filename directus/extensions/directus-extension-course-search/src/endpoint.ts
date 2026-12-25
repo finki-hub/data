@@ -209,10 +209,10 @@ export const withMatchedLines = (
   rows: readonly unknown[],
   criteria: MatchCriteria,
 ): Array<Record<string, unknown>> =>
-  matchedRows.parse(rows).map(({ history_memberships, ...row }) => {
+  matchedRows.parse(rows).map(({ history_memberships = [], ...row }) => {
     const picked = new Set(
       criteria.match === 'course'
-        ? (history_memberships ?? []).flatMap(({ entry }) =>
+        ? history_memberships.flatMap(({ entry }) =>
             entry ? [entry.label] : [],
           )
         : criteria.include,
