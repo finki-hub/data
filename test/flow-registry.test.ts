@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { DirectusRequest } from '../src/directus-request.js';
 
+import { outdatedFlows } from '../src/flows/flow-drift.js';
 import {
   familyId,
   flowFamilyCodes,
@@ -328,6 +329,74 @@ describe('the Flow family registry', () => {
   // would hide its Flow from it.
   test('names every triggered Flow by a fixed id', () => {
     expect(flowTemplates().flatMap(templatedTargetsOf)).toEqual([]);
+  });
+});
+
+// A template as Directus answers it once installed.
+const installedAs = (template: FlowTemplate) => ({
+  description: template.description,
+  id: template.id,
+  name: template.name,
+  operation: template.entry,
+  operations: template.operations.map(
+    ({ id, key, name, options, reject, resolve, type }) => ({
+      id,
+      key,
+      name,
+      options,
+      reject,
+      resolve,
+      type,
+    }),
+  ),
+  options: template.options,
+  trigger: template.trigger,
+});
+
+const answering =
+  (rows: unknown): DirectusRequest =>
+  () =>
+    Promise.resolve(rows);
+
+describe('the installed Flows that differ from their template', () => {
+  test('names none when every Flow is as declared, or not installed', async () => {
+    const templates = flowTemplates();
+
+    await expect(
+      outdatedFlows(answering(templates.map(installedAs)), templates),
+    ).resolves.toEqual([]);
+    await expect(outdatedFlows(answering([]), templates)).resolves.toEqual([]);
+  });
+
+  test('names what differs, whatever the order of the keys', async () => {
+    const templates = flowTemplates();
+    const [changed, reordered] = templates.map(installedAs);
+    if (changed === undefined || reordered === undefined) {
+      throw new Error('two templates expected');
+    }
+    const [first, second, ...rest] = changed.operations;
+    if (first === undefined || second === undefined) {
+      throw new Error('two steps expected');
+    }
+    const added = { ...first, id: 'added', key: 'added' };
+    const rows = [
+      {
+        ...changed,
+        operation: null,
+        operations: [{ ...first, options: { other: true } }, added, ...rest],
+        options: { cron: '0 0 5 * * *' },
+      },
+      {
+        ...reordered,
+        options: Object.fromEntries(
+          Object.entries(reordered.options).toReversed(),
+        ),
+      },
+    ];
+
+    await expect(outdatedFlows(answering(rows), templates)).resolves.toEqual([
+      `${changed.name}: options; entry; step ${first.key} (options); step ${second.key} missing; step added not in the template`,
+    ]);
   });
 });
 

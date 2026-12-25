@@ -881,7 +881,10 @@ systemctl daemon-reload && systemctl enable --now directus-backup.timer
 
 Setup is idempotent: it creates what is missing, realigns enum choices,
 applies the migrations and never overwrites a Studio edit of a preset,
-Flow, panel, folder or permission. It never writes a data record. A request
+Flow, panel, folder or permission. So a Flow changed in the code does not
+change where it is installed: `flows.outdated` in the summary names every
+installed Flow that differs from its template and what differs; carry the
+change over in Studio or with a PATCH. It never writes a data record. A request
 the rate limiter refuses is retried, so setup runs with the limiter on.
 
 ## Changing the model
