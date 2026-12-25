@@ -122,10 +122,13 @@ TIMETABLE_STALE_SECONDS = 26 * 3600
 THESES_STALE_SECONDS = 26 * 3600
 # The daily faculty structure import runs at 05:30; every success sets imported_at.
 FACULTY_STALE_SECONDS = 26 * 3600
-# The exam schedule import runs every three hours; every run that gets to
+# The exam schedule import runs every half hour; every run that gets to
 # write stamps the exams it read again (a session it could not read is an
 # exam import issue instead).
 EXAMS_STALE_SECONDS = 26 * 3600
+# How long an exam import issue stands before it is posted: over one run, so
+# a page of the faculty that failed once is not.
+EXAM_ISSUE_SECONDS = 40 * 60
 
 
 def webhook() -> str:
@@ -274,17 +277,23 @@ def check_thesis_names(state: dict) -> list[str]:
 
 
 def check_exam_issues(state: dict) -> list[str]:
-    """What the last exam import could not read, each posted once. The
-    first check records the ones already there silently."""
+    """What the exam imports could not read for EXAM_ISSUE_SECONDS, each
+    posted once. The first check records the ones already there silently."""
     # One line each: a detail's line breaks (an error message's) folded.
     rows = sql("select kind || ': ' || regexp_replace(coalesce(detail, ''), "
                "'\\s+', ' ', 'g') from exam_import_issues order by 1")
     issues = rows.splitlines() if rows else []
-    baseline = "exam_issues" not in state
-    known = set(state.get("exam_issues", []))
-    state["exam_issues"] = issues
-    new = [issue for issue in issues if issue not in known]
-    if baseline or not new:
+    if "exam_issues" not in state:
+        state["exam_issues"] = issues
+        return []
+    now = time.time()
+    posted = [issue for issue in issues if issue in state["exam_issues"]]
+    seen = state.get("exam_issue_since", {})
+    since = {issue: seen.get(issue, now) for issue in issues if issue not in posted}
+    new = [issue for issue, at in since.items() if now - at >= EXAM_ISSUE_SECONDS]
+    state["exam_issues"] = posted + new
+    state["exam_issue_since"] = {i: at for i, at in since.items() if i not in new}
+    if not new:
         return []
     labels = {"schedule": "announced schedule", "session_file": "session file"}
     lines = []
