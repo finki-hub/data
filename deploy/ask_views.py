@@ -136,6 +136,17 @@ from ask.bachelor_theses
 union all
 select 'master', id, year, title, status, presented from ask.master_theses;
 
+-- The stages each bachelor's thesis changed to, with the day of the import that
+-- saw it. The first stage recorded for a thesis has no day, so it is left out.
+create view ask.thesis_stages as
+select b.id as thesis, b.title, b.year, s.status, s.since
+from ask.bachelor_thesis_stages s
+join (
+  select distinct on (student_index, submitted) id, title, year, student_index, submitted
+  from ask.bachelor_theses order by student_index, submitted, id
+) b on b.student_index = s.student_index and b.submitted = s.submitted
+where s.since is not null;
+
 create view ask.thesis_committee as
 select 'bachelor' as kind, b.thesis, b.role, b.staff as staff_id,
   coalesce(s.name, b.name) as staff

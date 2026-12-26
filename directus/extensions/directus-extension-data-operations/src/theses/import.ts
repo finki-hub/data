@@ -15,6 +15,7 @@ import {
   insertCommitteeSql,
   insertThesesSql,
   linkMasterAuthorsSql,
+  recordStagesSql,
   storedCountSql,
   thesisLockSql,
   unmatchedNamesSql,
@@ -171,6 +172,7 @@ export const runThesisImport = async (
       await run(client, clearThesesSql(thesis));
       await run(client, insertThesesSql(thesis), [json(values)]);
     }
+    await run(client, recordStagesSql);
     const committee = await rebuildCommittee(client);
     // The new theses' ids: their students again.
     await rebuildThesisStudents(client);
