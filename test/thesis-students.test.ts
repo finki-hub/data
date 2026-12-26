@@ -394,6 +394,76 @@ describe("the student of a master's thesis", () => {
     ]);
   });
 
+  // Two master's students of one name, and the thesis of the first.
+  const dragana = 'Драгана Стојановска';
+  const namesakes: StudentRecord[] = [
+    { group: '2013', id: 31, index: '139038', name: dragana },
+    { group: '2019', id: 32, index: '199026', name: dragana },
+  ];
+  const draganas =
+    '139038 Драгана Стојановска (2013)\n199026 Драгана Стојановска (2019)';
+
+  test('gives an undated thesis to the one who has not defended another', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(24, 'Стојановска Драгана', {}),
+          thesis(25, dragana, { year: 2_017 }),
+        ],
+        namesakes,
+      ),
+    ).toEqual([
+      {
+        candidates: draganas,
+        match: 'name_and_theses',
+        student: 32,
+        thesis: 24,
+      },
+      { candidates: null, match: 'name_and_year', student: 31, thesis: 25 },
+    ]);
+  });
+
+  test('leaves an undated thesis open while the other is not defended or both are', () => {
+    const open = {
+      candidates: draganas,
+      match: 'ambiguous',
+      student: null,
+      thesis: 26,
+    };
+
+    expect(
+      matchThesisStudents(
+        [thesis(26, dragana, {}), thesis(27, dragana, { index: '139038' })],
+        namesakes,
+      )[0],
+    ).toEqual(open);
+    expect(
+      matchThesisStudents(
+        [
+          thesis(26, dragana, {}),
+          thesis(28, dragana, { year: 2_017 }),
+          thesis(29, dragana, { year: 2_022 }),
+        ],
+        namesakes,
+      )[0],
+    ).toEqual(open);
+  });
+
+  test('does not count a thesis linked by a similar name as defended', () => {
+    expect(
+      matchThesisStudents(
+        [
+          thesis(30, dragana, {}),
+          thesis(31, 'Драгана Стојаноска', { year: 2_017 }),
+        ],
+        namesakes,
+      ).map(({ match, student }) => ({ match, student })),
+    ).toEqual([
+      { match: 'ambiguous', student: null },
+      { match: 'similar_name', student: 31 },
+    ]);
+  });
+
   test('rebuilds after an edit of a student, a manual thesis student or a dissertation', () => {
     expect(thesisStudentInputs).toEqual([
       'students',
