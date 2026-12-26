@@ -155,11 +155,11 @@ left join (
   where status = 'Одбрана' group by thesis
 ) st on st.thesis = b.id and b.status = 'Одбрана'
 union all
-select 'master', id, case when presented <= current_date::text then year end,
+select 'master', id, case when presented <= (now() at time zone 'Europe/Skopje')::date::text then year end,
   title, status,
-  coalesce(presented <= current_date::text, status like '24.%', false), null,
-  case when presented <= current_date::text then presented end,
-  case when presented > current_date::text then presented end
+  coalesce(presented <= (now() at time zone 'Europe/Skopje')::date::text, status like '24.%', false), null,
+  case when presented <= (now() at time zone 'Europe/Skopje')::date::text then presented end,
+  case when presented > (now() at time zone 'Europe/Skopje')::date::text then presented end
 from ask.master_theses;
 
 create view ask.thesis_committee as
