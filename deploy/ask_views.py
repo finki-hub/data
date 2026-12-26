@@ -147,6 +147,7 @@ where s.since is not null;
 -- master's with the day of its defence only, which may be a coming one.
 create view ask.theses as
 select 'bachelor' as kind, b.id, b.year, b.title, b.status,
+  b.status is not distinct from 'Одбрана' as is_defended,
   b.submitted as registered, st.since as defended, null as coming_defence
 from ask.bachelor_theses b
 left join (
@@ -155,7 +156,8 @@ left join (
 ) st on st.thesis = b.id and b.status = 'Одбрана'
 union all
 select 'master', id, case when presented <= current_date::text then year end,
-  title, status, null,
+  title, status,
+  coalesce(presented <= current_date::text, status like '24.%', false), null,
   case when presented <= current_date::text then presented end,
   case when presented > current_date::text then presented end
 from ask.master_theses;
