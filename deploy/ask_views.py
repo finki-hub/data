@@ -154,7 +154,8 @@ left join (
   where status = 'Одбрана' group by thesis
 ) st on st.thesis = b.id and b.status = 'Одбрана'
 union all
-select 'master', id, year, title, status, null,
+select 'master', id, case when presented <= current_date::text then year end,
+  title, status, null,
   case when presented <= current_date::text then presented end,
   case when presented > current_date::text then presented end
 from ask.master_theses;
