@@ -133,7 +133,7 @@ join ask.academic_years y on y.id = e.academic_year;
 -- The stages each bachelor's thesis changed to, with the day of the import that
 -- saw it and the days until the next change. The first stage recorded for a
 -- thesis has no day, so it is left out.
-create view ask.thesis_stages as
+create view ask.thesis_stage_changes as
 select b.id as thesis, b.title, b.year, s.status, s.since,
   lead(s.since::date) over (partition by b.id order by s.id) - s.since::date as days
 from ask.bachelor_thesis_stages s
@@ -150,7 +150,7 @@ select 'bachelor' as kind, b.id, b.year, b.title, b.status,
   b.submitted as registered, st.since as defended
 from ask.bachelor_theses b
 left join (
-  select thesis, max(since) as since from ask.thesis_stages
+  select thesis, max(since) as since from ask.thesis_stage_changes
   where status = 'Одбрана' group by thesis
 ) st on st.thesis = b.id and b.status = 'Одбрана'
 union all
