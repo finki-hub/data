@@ -193,6 +193,8 @@ type Lookup = {
   readonly byIndex: ReadonlyMap<string, Student>;
   readonly byKey: ReadonlyMap<string, readonly Student[]>;
   readonly byWord: ReadonlyMap<string, readonly Student[]>;
+  // The students who already defended another thesis of the kind.
+  readonly defended: ReadonlySet<number>;
   readonly kind: ThesisKind;
   readonly overrides: ReadonlyMap<string, null | number>;
 };
@@ -221,6 +223,7 @@ const lookupOf = (
     byIndex,
     byKey,
     byWord,
+    defended: new Set(),
     kind,
     overrides: new Map(
       overrides.map(({ name, student }) => [nameKey(name), student]),
@@ -259,7 +262,8 @@ const link = (
 // Several students who could be the one: the only one of them with
 // master's courses before the defence, else the only one whose bachelor's
 // thesis had its mentor (a master's thesis; a hint, marked as such), else
-// a person settles it.
+// the only one who has not defended another thesis, else a person settles
+// it.
 const settleSeveral = (
   lookup: Lookup,
   thesis: ThesisRow,
@@ -279,8 +283,15 @@ const settleSeveral = (
     ? students.filter((student) => sameMentor(student, thesis))
     : [];
   const [hinted] = mentored;
-  return mentored.length === 1 && hinted
-    ? link(thesis, 'name_and_mentor', { candidates: students, student: hinted })
+  if (mentored.length === 1 && hinted)
+    return link(thesis, 'name_and_mentor', {
+      candidates: students,
+      student: hinted,
+    });
+  const without = students.filter(({ id }) => !lookup.defended.has(id));
+  const [last] = without;
+  return without.length === 1 && last
+    ? link(thesis, 'name_and_theses', { candidates: students, student: last })
     : link(thesis, 'ambiguous', { candidates: students });
 };
 
@@ -439,7 +450,34 @@ const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
   return key === '' ? link(thesis, 'no_student') : byName(lookup, thesis);
 };
 
-// One link for every thesis.
+// The matches sure enough to say a student has defended: not a similar name
+// or a shared mentor, which are hints.
+const hints: ReadonlySet<ThesisStudentState> = new Set([
+  'name_and_mentor',
+  'similar_name',
+]);
+
+// The students linked to a master's thesis already defended (one with a
+// year): an index number is given for one degree, so it has one thesis.
+const defendedStudents = (
+  theses: readonly ThesisRow[],
+  links: readonly ThesisStudentLink[],
+): ReadonlySet<number> => {
+  const defended = new Set(
+    theses.filter(({ year }) => year !== null).map(({ id }) => id),
+  );
+  return new Set(
+    links.flatMap(({ match, student, thesis }) =>
+      student !== null && defended.has(thesis) && !hints.has(match)
+        ? [student]
+        : [],
+    ),
+  );
+};
+
+// One link for every thesis. A master's thesis several students could have
+// written is tried again once the others are linked, without the students
+// who defended one of those.
 export const matchThesisStudents = (
   theses: readonly ThesisRow[],
   students: readonly StudentRecord[],
@@ -452,5 +490,13 @@ export const matchThesisStudents = (
   } = {},
 ): ThesisStudentLink[] => {
   const lookup = lookupOf(kind, students, overrides);
-  return theses.map((thesis) => matchThesis(lookup, thesis));
+  const links = theses.map((thesis) => matchThesis(lookup, thesis));
+  if (!kind.masterDegree) return links;
+  const again = { ...lookup, defended: defendedStudents(theses, links) };
+  return theses.map((thesis, index) => {
+    const first = links[index];
+    return first && first.match !== 'ambiguous'
+      ? first
+      : matchThesis(again, thesis);
+  });
 };

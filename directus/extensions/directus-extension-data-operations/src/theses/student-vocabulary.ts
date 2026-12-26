@@ -5,8 +5,8 @@
 // How a thesis's student was found: by the index number the thesis gives,
 // set by hand, the only student of the name whose index year fits the
 // thesis, the one of several who took master's courses before the
-// defence, the one of several left once their own bachelor's theses rule
-// the others out, the one of several whose bachelor's thesis had the
+// defence, the one of several left once their own bachelor's theses, or
+// a master's thesis they already defended, rule the others out, the one of several whose bachelor's thesis had the
 // mentor (a hint), the one of the name who holds the thesis's degree (a
 // master's index number, or not one), the only student of the name who enrolled before it,
 // or the only student with a similar name whose year fits or who enrolled
