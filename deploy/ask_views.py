@@ -130,22 +130,37 @@ from ask.course_enrollments e
 join ask.courses c on c.id = e.course
 join ask.academic_years y on y.id = e.academic_year;
 
-create view ask.theses as
-select 'bachelor' as kind, id, year, title, status, submitted as date
-from ask.bachelor_theses
-union all
-select 'master', id, year, title, status, presented from ask.master_theses;
-
 -- The stages each bachelor's thesis changed to, with the day of the import that
--- saw it. The first stage recorded for a thesis has no day, so it is left out.
-create view ask.thesis_stages as
-select b.id as thesis, b.title, b.year, s.status, s.since
+-- saw it and the days until the next change. The first stage recorded for a
+-- thesis has no day, so it is left out.
+create view ask.thesis_stage_changes as
+select b.id as thesis, b.title, b.year, s.status, s.since,
+  lead(s.since::date) over (partition by b.id order by s.id) - s.since::date as days
 from ask.bachelor_thesis_stages s
 join (
   select distinct on (student_index, submitted) id, title, year, student_index, submitted
   from ask.bachelor_theses order by student_index, submitted, id
 ) b on b.student_index = s.student_index and b.submitted = s.submitted
 where s.since is not null;
+
+-- A bachelor's thesis is published with the day it was registered only, a
+-- master's with the day of its defence only, which may be a coming one.
+create view ask.theses as
+select 'bachelor' as kind, b.id, b.year, b.title, b.status,
+  b.status is not distinct from 'Одбрана' as is_defended,
+  b.submitted as registered, st.since as defended, null as coming_defence
+from ask.bachelor_theses b
+left join (
+  select thesis, max(since) as since from ask.thesis_stage_changes
+  where status = 'Одбрана' group by thesis
+) st on st.thesis = b.id and b.status = 'Одбрана'
+union all
+select 'master', id, case when presented <= (now() at time zone 'Europe/Skopje')::date::text then year end,
+  title, status,
+  coalesce(presented <= (now() at time zone 'Europe/Skopje')::date::text, status like '24.%', false), null,
+  case when presented <= (now() at time zone 'Europe/Skopje')::date::text then presented end,
+  case when presented > (now() at time zone 'Europe/Skopje')::date::text then presented end
+from ask.master_theses;
 
 create view ask.thesis_committee as
 select 'bachelor' as kind, b.thesis, b.role, b.staff as staff_id,
