@@ -27,6 +27,8 @@ describe('the doctoral defences page', () => {
       {
         candidate: 'Сијче Печкова',
         date: '2026-12-17',
+        document:
+          'https://finki.ukim.mk/wp-content/uploads/2026/12/sijce-pechkova.pdf',
         mentors: ['Миле Јованов'],
         title:
           'Тополошки карактеристики на рендгенски снимки на гради и учење со фракциони ортогонални јадра и невронски мрежи',
@@ -34,6 +36,8 @@ describe('the doctoral defences page', () => {
       {
         candidate: 'Стефан Мирчевски',
         date: '2026-12-18',
+        document:
+          'https://finki.ukim.mk/wp-content/uploads/2026/11/stefan-mircevski-doktorska.pdf',
         mentors: ['Верица Бакева Смиљкова'],
         title:
           'Моделирање и оптимизација кај едноканални и тандем системи за повеќефазно масовно опслужување',
@@ -52,6 +56,7 @@ describe('the doctoral defences page', () => {
       {
         candidate: 'Ана Петрова',
         date: '2027-03-05',
+        document: null,
         mentors: ['Марјан Гушев', 'Соња Филипоска'],
         title: 'Наслов',
       },
@@ -96,6 +101,22 @@ describe('the doctoral defences page', () => {
         ),
       ).defences[0],
     ).toMatchObject({ mentors: ['Марјан Гушев'], title: 'Наслов' });
+  });
+
+  test('keeps no document when the title links to a page or another text is linked', () => {
+    const documents = [
+      '„<a href="https://finki.ukim.mk/odbrana/">Наслов</a>“',
+      '„Наслов“ (<a href="https://finki.ukim.mk/pravilnik.pdf">правилник</a>)',
+    ].map(
+      (title) =>
+        parseDefences(
+          announcement(
+            `На 5.3.2027 кандидатот Иван Иванов ќе го брани трудот ${title}.`,
+          ),
+        ).defences[0]?.document,
+    );
+
+    expect(documents).toEqual([null, null]);
   });
 
   test('ends the tab at its own closing tag, before the next tab', () => {
@@ -193,6 +214,8 @@ describe('the defences of the faculty structure plan', () => {
       {
         candidate: 'Стефан Мирчевски',
         date: '2026-12-18',
+        document:
+          'https://finki.ukim.mk/wp-content/uploads/2026/11/stefan-mircevski-doktorska.pdf',
         mentor: 22,
         mentor_name: 'Верица Бакева Смиљкова',
         title:
@@ -208,6 +231,7 @@ describe('the defences of the faculty structure plan', () => {
           {
             candidate: 'Ана Петрова',
             date: '2026-12-01',
+            document: null,
             mentors: ['Верица Бакева Смиљкова', 'Надворешен Ментор'],
             title: 'Наслов',
           },

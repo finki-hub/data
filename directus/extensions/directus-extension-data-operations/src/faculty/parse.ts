@@ -53,6 +53,8 @@ export type Defence = {
   readonly candidate: string;
   // The day of the defence, YYYY-MM-DD.
   readonly date: string;
+  // The PDF the title links to, or null when it links to none.
+  readonly document: null | string;
   // The mentors as the page names them, without their titles; none when
   // the announcement names none.
   readonly mentors: readonly string[];
@@ -361,8 +363,9 @@ const mentorStart = /под (?:ко)?менторство на /u;
 const mentorEnd = / ?Скопје(?!\p{Letter})/u;
 // A title ends at its stop or a space: "Доце" is a name, not доц.
 const leadingTitles = /^(?:(?:ред|вонр|проф|доц|д-р|м-р)(?:\. ?| ))+/iu;
-// The longest name doctoral_dissertations keeps (varchar(255)).
+// The longest name or link doctoral_dissertations keeps (varchar(255)).
 const longestName = 255;
+const pdfLink = /^https?:\/\/\S+\.pdf$/iu;
 const sectionTag = /<(?<close>\/)?section\b[^>]*>/giu;
 const mentorSeparator = / и |, ?/u;
 const trailingStop = /\.$/u;
@@ -419,7 +422,10 @@ const titleOf = (text: string): null | string => {
 
 // An announcement, or null when it names no date (or one no calendar has),
 // candidate or title, or a name too long to keep.
-const defenceOf = (text: string): Defence | null => {
+const defenceOf = (
+  text: string,
+  documents: ReadonlyMap<string, string>,
+): Defence | null => {
   const date = defenceDate.exec(text)?.groups;
   const candidate = between(text, candidateStart, candidateEnd);
   // The title the candidate defends: quotes before them name something else.
@@ -446,10 +452,22 @@ const defenceOf = (text: string): Defence | null => {
   return {
     candidate,
     date: `${year}-${padded(month)}-${padded(day)}`,
+    document: documents.get(title) ?? null,
     mentors,
     title,
   };
 };
+
+// The PDFs the tab links to, by the text of their link.
+const documentsOf = (tab: string): Map<string, string> =>
+  new Map(
+    elements(tab, 'a').flatMap(({ inner, open }) => {
+      const link = attribute(open, 'href')?.trim() ?? '';
+      return pdfLink.test(link) && link.length <= longestName
+        ? [[textOf(inner), link] as const]
+        : [];
+    }),
+  );
 
 // The tab's HTML from its opening tag to its own closing tag: the tabs
 // hold sections of their own, so the first closing tag need not be its end.
@@ -478,8 +496,10 @@ export const parseDefences = (html: string): DefencesPage => {
   if (panel === undefined) {
     throw new UnrecognizedPageError('defences: no defences tab');
   }
-  const tab = textOf(tabOf(html, html.indexOf(panel.open) + panel.open.length));
-  const [before = '', ...announcements] = tab.split(announcementHeading);
+  const tab = tabOf(html, html.indexOf(panel.open) + panel.open.length);
+  const documents = documentsOf(tab);
+  const [before = '', ...announcements] =
+    textOf(tab).split(announcementHeading);
   const defences: Defence[] = [];
   // Text before the first announcement is one written in a way not known
   // here.
@@ -487,7 +507,7 @@ export const parseDefences = (html: string): DefencesPage => {
     before.trim() === '' ? [] : [before.trim().slice(0, 120)];
   for (const announcement of announcements) {
     const text = announcement.trim();
-    const defence = defenceOf(text);
+    const defence = defenceOf(text, documents);
     if (defence === null) {
       unreadable.push(text.slice(0, 120));
     } else {

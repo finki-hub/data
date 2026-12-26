@@ -286,7 +286,7 @@ export const thesisCollections: readonly ModelCollection[] = [
       }),
       scalar('document', 'string', {
         label: 'Document',
-        note: 'The full text (PDF) the UKIM repository serves.',
+        note: 'The full text (PDF), from the UKIM repository or the defence announcement.',
       }),
     ],
     hidden: false,
