@@ -146,7 +146,7 @@ const remainingNotes = [
   'doctoral_dissertations.year: The year it was defended, for grouping.',
   'doctoral_dissertations.abstract: As the UKIM repository gives it.',
   "doctoral_dissertations.repository: The dissertation's page in the UKIM repository.",
-  'doctoral_dissertations.document: The full text (PDF) the UKIM repository serves.',
+  'doctoral_dissertations.document: The full text (PDF), from the UKIM repository or the defence announcement.',
   "institutes.head: As the management board (Деканатска управа) page names the head of the institute; the institute's own page can disagree.",
   'institutes.imported_at: Every import replaces the structure; the host alerts when it gets old.',
   'academic_calendar.starts: YYYY-MM-DD, the first day.',

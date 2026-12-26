@@ -110,19 +110,19 @@ FROM slots s
 ORDER BY s."staff", s."day", s."starts"`;
 
 // Binding: the defences as JSON ({candidate, title, mentor, mentor_name,
-// date}). Adds each defence whose day has passed (in Skopje) and whose
+// date, document}). Adds each defence whose day has passed (in Skopje) and whose
 // candidate the table does not have yet, once per candidate: the latest
 // announcement, so a defence moved to a later day waits for that day. A row
 // of the same title and year is the same defence, its candidate's name
 // corrected by hand. The
 // rows stay editable by hand and are never changed or removed here.
-export const insertDefencesSql = `INSERT INTO "doctoral_dissertations" ("student_name", "title", "mentor", "mentor_name", "presented", "year")
-SELECT r."candidate", r."title", r."mentor", r."mentor_name", r."date", left(r."date", 4)::integer
+export const insertDefencesSql = `INSERT INTO "doctoral_dissertations" ("student_name", "title", "mentor", "mentor_name", "presented", "year", "document")
+SELECT r."candidate", r."title", r."mentor", r."mentor_name", r."date", left(r."date", 4)::integer, r."document"
 FROM (
   SELECT DISTINCT ON (j."key") j.*
   FROM (
     SELECT x.*, lower(trim(regexp_replace(x."candidate", '[[:space:]]+', ' ', 'g'))) AS "key"
-    FROM json_to_recordset(?::json) AS x("candidate" text, "title" text, "mentor" integer, "mentor_name" text, "date" text)
+    FROM json_to_recordset(?::json) AS x("candidate" text, "title" text, "mentor" integer, "mentor_name" text, "date" text, "document" text)
   ) j
   ORDER BY j."key", j."date" DESC
 ) r

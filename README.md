@@ -324,7 +324,8 @@ the title (Macedonian and English, when known), the program,
 the defence date (only the year, `YYYY`, when the source gives no day) and
 the mentor, linked to **Staff** (whose form lists their **Mentored
 Dissertations**) and kept as written, and, from the repository, the
-abstract, the repository page and the full text. The faculty's list of
+abstract, the repository page and the full text (for a newly announced
+defence, the PDF its announcement links to). The faculty's list of
 defended dissertations, its defence announcements and the UKIM repository
 are the sources; the older announcements name no mentor or program, and
 the repository names no day or program. The faculty structure import adds
@@ -447,7 +448,7 @@ and **Needs attention** lists the partners page.
 It also reads the announced public defences of doctoral dissertations (the
 **Јавни одбрани на докторски дисертации** tab of
 `/studii-2/vidovi-studii/doktorski-studii/`): the date, the candidate, the
-title as quoted and the mentors. The day after a defence, a candidate
+title as quoted, the PDF it links to and the mentors. The day after a defence, a candidate
 `doctoral_dissertations` does not have yet (by name, case and spacing
 aside, or by title and year) is added with them once, the mentor linked to staff when a single
 one matches by name; program and English title stay for a person to fill

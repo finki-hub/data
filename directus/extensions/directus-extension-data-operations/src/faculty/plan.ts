@@ -108,6 +108,7 @@ export type Plan = {
   readonly defences: null | ReadonlyArray<{
     readonly candidate: string;
     readonly date: string;
+    readonly document: null | string;
     readonly mentor: null | number;
     readonly mentor_name: null | string;
     readonly title: string;
@@ -537,25 +538,28 @@ export const buildPlan = (
     defences:
       'failed' in pages.defences
         ? null
-        : pages.defences.defences.map(({ candidate, date, mentors, title }) => {
-            const linked = new Set(
-              mentors.flatMap((name) => {
-                const id = resolver.match({
-                  email: null,
-                  name,
-                  profile: null,
-                })?.staff;
-                return id === undefined ? [] : [id];
-              }),
-            );
-            return {
-              candidate,
-              date,
-              mentor: linked.size === 1 ? ([...linked][0] ?? null) : null,
-              mentor_name: mentors.length === 0 ? null : mentors.join(', '),
-              title,
-            };
-          }),
+        : pages.defences.defences.map(
+            ({ candidate, date, document, mentors, title }) => {
+              const linked = new Set(
+                mentors.flatMap((name) => {
+                  const id = resolver.match({
+                    email: null,
+                    name,
+                    profile: null,
+                  })?.staff;
+                  return id === undefined ? [] : [id];
+                }),
+              );
+              return {
+                candidate,
+                date,
+                document,
+                mentor: linked.size === 1 ? ([...linked][0] ?? null) : null,
+                mentor_name: mentors.length === 0 ? null : mentors.join(', '),
+                title,
+              };
+            },
+          ),
     institutes,
     issues,
     members,
