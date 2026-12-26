@@ -144,17 +144,20 @@ join (
 where s.since is not null;
 
 -- A bachelor's thesis is published with the day it was registered only, a
--- master's with the day of its defence only.
+-- master's with the day of its defence only, which may be a coming one.
 create view ask.theses as
 select 'bachelor' as kind, b.id, b.year, b.title, b.status,
-  b.submitted as registered, st.since as defended
+  b.submitted as registered, st.since as defended, null as coming_defence
 from ask.bachelor_theses b
 left join (
   select thesis, max(since) as since from ask.thesis_stage_changes
   where status = 'Одбрана' group by thesis
 ) st on st.thesis = b.id and b.status = 'Одбрана'
 union all
-select 'master', id, year, title, status, null, presented from ask.master_theses;
+select 'master', id, year, title, status, null,
+  case when presented <= current_date::text then presented end,
+  case when presented > current_date::text then presented end
+from ask.master_theses;
 
 create view ask.thesis_committee as
 select 'bachelor' as kind, b.thesis, b.role, b.staff as staff_id,
