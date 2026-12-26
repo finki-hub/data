@@ -120,6 +120,7 @@ describe('studio metadata', () => {
       'exam_import_issues',
       'bachelor_theses',
       'bachelor_thesis_staff',
+      'bachelor_thesis_stages',
       'master_theses',
       'master_thesis_staff',
       'faculty_body_members',

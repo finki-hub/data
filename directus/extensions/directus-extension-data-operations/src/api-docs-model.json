@@ -143,6 +143,27 @@
       "plural": "Bachelor Thesis Staff",
       "singular": "Bachelor Thesis Staff"
     },
+    "bachelor_thesis_stages": {
+      "fields": {
+        "student_index": {
+          "label": "Index Number"
+        },
+        "submitted": {
+          "label": "Submitted",
+          "note": "YYYY-MM-DD."
+        },
+        "status": {
+          "label": "Status",
+          "note": "The step the thesis was at, as the faculty system names it."
+        },
+        "since": {
+          "label": "Since",
+          "note": "YYYY-MM-DD, the day an import first saw the thesis at the step; empty for the first step recorded."
+        }
+      },
+      "plural": "Bachelor Thesis Stages",
+      "singular": "Bachelor Thesis Stage"
+    },
     "course_accreditation_staff": {
       "fields": {
         "course": {

@@ -153,6 +153,34 @@ export const thesisCollections: readonly ModelCollection[] = [
     staffAliasLabel: 'Bachelor theses',
     thesis: 'bachelor_theses',
   }),
+  // Not related to the thesis's row: every import replaces those, and the
+  // stages outlive them.
+  {
+    collection: 'bachelor_thesis_stages',
+    displayTemplate: '{{student_index}}: {{status}} ({{since}})',
+    fields: [
+      text('student_index', 'Index number'),
+      text('submitted', 'Submitted', 'YYYY-MM-DD.'),
+      text(
+        'status',
+        'Status',
+        'The step the thesis was at, as the faculty system names it.',
+      ),
+      text(
+        'since',
+        'Since',
+        'YYYY-MM-DD, the day an import first saw the thesis at the step; empty for the first step recorded.',
+      ),
+    ],
+    hidden: false,
+    icon: 'timeline',
+    label: {
+      plural: 'Bachelor thesis stages',
+      singular: 'Bachelor thesis stage',
+    },
+    singleton: false,
+    sort: 57,
+  },
   {
     collection: 'master_theses',
     displayTemplate: thesisTemplate,
@@ -274,19 +302,27 @@ export const thesisCollections: readonly ModelCollection[] = [
 
 // The keys of the thesis data, applied by the schema-constraints
 // migration.
-export const thesisKeys: readonly CompositeKey[] = (
-  ['bachelor_thesis_staff', 'master_thesis_staff'] as const
-).flatMap((collection): CompositeKey[] => [
+export const thesisKeys: readonly CompositeKey[] = [
+  ...(['bachelor_thesis_staff', 'master_thesis_staff'] as const).flatMap(
+    (collection): CompositeKey[] => [
+      {
+        collection,
+        columns: ['thesis', 'staff', 'role'],
+        kind: 'unique',
+        name: `${collection}_thesis_staff_role_unique`,
+      },
+      {
+        collection,
+        columns: ['staff'],
+        kind: 'index',
+        name: `${collection}_staff_index`,
+      },
+    ],
+  ),
   {
-    collection,
-    columns: ['thesis', 'staff', 'role'],
-    kind: 'unique',
-    name: `${collection}_thesis_staff_role_unique`,
-  },
-  {
-    collection,
-    columns: ['staff'],
+    collection: 'bachelor_thesis_stages',
+    columns: ['student_index', 'submitted'],
     kind: 'index',
-    name: `${collection}_staff_index`,
+    name: 'bachelor_thesis_stages_student_index_submitted_index',
   },
-]);
+];

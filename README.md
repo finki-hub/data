@@ -53,7 +53,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `course_teaching`, `course_accreditation_staff`, `timetables`,
 `timetable_lessons`, `timetable_slots`, `timetable_slot_staff`, `timetable_slot_courses`, `room_aliases`, `bachelor_theses`,
 `master_theses`,
-`bachelor_thesis_staff`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
+`bachelor_thesis_staff`, `bachelor_thesis_stages`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
@@ -308,6 +308,13 @@ Import theses** on the dashboard runs it by hand. An empty or unexpected
 list is refused without writing anything, and so is a list shorter than
 the stored theses, since the faculty never deletes one; the button's
 **Accept fewer theses** lets through a run that is meant to shrink.
+
+The faculty publishes no day a thesis changed stage or was defended, so the
+import also records it: `bachelor_thesis_stages` gets a row whenever a
+bachelor's thesis (known by its index number and the day it was submitted)
+is at another stage than the last one recorded, with the day of that import
+as **Since**. The first stage recorded for a thesis has no day, and the rows
+are never replaced.
 
 **Doctoral Dissertations** (`doctoral_dissertations`) are kept by hand, with
 new defences and the dissertations of the UKIM repository added by the

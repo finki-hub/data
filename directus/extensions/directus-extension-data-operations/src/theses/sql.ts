@@ -39,6 +39,26 @@ SELECT ${values}, left(r.${quoted(date)}, 4)::integer, now()
 FROM json_to_recordset(?::json) AS r(${types})`;
 };
 
+// Records the stage of each bachelor's thesis that differs from the last one
+// recorded for it. A thesis is known by its student's index number and the
+// day it was submitted. The first stage recorded for it has no day: the
+// thesis may have reached it long before it was listed.
+export const recordStagesSql = `INSERT INTO "bachelor_thesis_stages" ("student_index", "submitted", "status", "since")
+SELECT t."student_index", t."submitted", t."status",
+  CASE WHEN l."status" IS NOT NULL THEN to_char(now() AT TIME ZONE 'Europe/Skopje', 'YYYY-MM-DD') END
+FROM (
+  SELECT DISTINCT ON ("student_index", "submitted") "student_index", "submitted", "status"
+  FROM "bachelor_theses"
+  WHERE "student_index" IS NOT NULL AND "submitted" IS NOT NULL AND "status" IS NOT NULL
+  ORDER BY "student_index", "submitted", "status"
+) t
+LEFT JOIN (
+  SELECT DISTINCT ON ("student_index", "submitted") "student_index", "submitted", "status"
+  FROM "bachelor_thesis_stages"
+  ORDER BY "student_index", "submitted", "id" DESC
+) l ON l."student_index" = t."student_index" AND l."submitted" = t."submitted"
+WHERE l."status" IS DISTINCT FROM t."status"`;
+
 // Every name a thesis of the table gives a staff member, with its role
 // and the table the thesis is in.
 const namesOf = ({ names, table }: ThesisTable): string => {

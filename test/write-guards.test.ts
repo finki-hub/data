@@ -137,6 +137,7 @@ describe('write guards of the collection-role registry', () => {
       'finki_hub.thesis_writer': [
         'bachelor_theses',
         'bachelor_thesis_staff',
+        'bachelor_thesis_stages',
         'master_theses',
         'master_thesis_staff',
         'master_thesis_students',

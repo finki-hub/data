@@ -101,6 +101,7 @@ export const schemaConstraints: Migration = {
     'CREATE UNIQUE INDEX IF NOT EXISTS "course_accreditation_staff_course_staff_generation_unique" ON "course_accreditation_staff" ("course", "staff", "generation")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "bachelor_thesis_staff_thesis_staff_role_unique" ON "bachelor_thesis_staff" ("thesis", "staff", "role")',
     'CREATE INDEX IF NOT EXISTS "bachelor_thesis_staff_staff_index" ON "bachelor_thesis_staff" ("staff")',
+    'CREATE INDEX IF NOT EXISTS "bachelor_thesis_stages_student_index_submitted_index" ON "bachelor_thesis_stages" ("student_index", "submitted")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "master_thesis_staff_thesis_staff_role_unique" ON "master_thesis_staff" ("thesis", "staff", "role")',
     'CREATE INDEX IF NOT EXISTS "master_thesis_staff_staff_index" ON "master_thesis_staff" ("staff")',
     'CREATE UNIQUE INDEX IF NOT EXISTS "institute_members_institute_staff_unique" ON "institute_members" ("institute", "staff")',

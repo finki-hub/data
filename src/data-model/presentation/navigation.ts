@@ -132,6 +132,7 @@ export const folders: readonly Folder[] = [
       'bachelor_theses',
       'master_theses',
       'bachelor_thesis_staff',
+      'bachelor_thesis_stages',
       'master_thesis_staff',
       'doctoral_dissertations',
     ],

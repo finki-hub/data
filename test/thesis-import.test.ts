@@ -25,6 +25,7 @@ import {
   insertCommitteeSql,
   insertThesesSql,
   linkMasterAuthorsSql,
+  recordStagesSql,
   storedCountSql,
   thesisLockSql,
   unmatchedNamesSql,
@@ -186,6 +187,7 @@ describe('the thesis import', () => {
       clearCommitteeSql(masterTable),
       clearThesesSql(masterTable),
       insertThesesSql(masterTable),
+      recordStagesSql,
       thesisLockSql,
       openGuardSql('bachelor_thesis_staff'),
       clearCommitteeSql(bachelorTable),
@@ -354,6 +356,7 @@ describe('the thesis import Flows and keys', () => {
       'index bachelor_thesis_staff (staff)',
       'unique master_thesis_staff (thesis, staff, role)',
       'index master_thesis_staff (staff)',
+      'index bachelor_thesis_stages (student_index, submitted)',
     ]);
   });
 });
