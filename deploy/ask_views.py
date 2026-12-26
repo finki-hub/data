@@ -121,6 +121,15 @@ join ask.course_equivalency_members m on m.equivalency = e.id
 join ask.courses c on c.id = e.course
 left join ask.curriculum_generations g on g.id = m.generation;
 
+-- The year as people write it: academic_year in course_enrollments is an id, and
+-- the ids run backwards.
+create view ask.course_students as
+select c.id as course_id, c.name as course, y.label as academic_year,
+  e.count as students
+from ask.course_enrollments e
+join ask.courses c on c.id = e.course
+join ask.academic_years y on y.id = e.academic_year;
+
 create view ask.theses as
 select 'bachelor' as kind, id, year, title, status, submitted as date
 from ask.bachelor_theses
