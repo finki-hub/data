@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // Smoke tests of the Studio side of the extensions on a disposable
 // Directus that setup has installed: the course-history search (layout,
-// course pickers and results) and the Data operations dashboard panels
+// course pickers and results), the thesis search and the Data operations dashboard panels
 // render, work and throw nothing. Run by `npm run test:e2e`.
 
 // A run panel's button, named after its play_arrow icon and label.
@@ -92,6 +92,24 @@ test.beforeAll(async ({ request }) => {
     headers: admin,
   });
   expect(response.ok()).toBe(true);
+  const theses = await request.post('/items/doctoral_dissertations', {
+    data: [
+      {
+        mentor_name: 'Пробен Ментор',
+        presented: '2026-01-02',
+        student_name: 'Пробен Докторанд',
+        title: 'Синтетички графови',
+      },
+      {
+        mentor_name: 'Пробен Ментор',
+        presented: '2026-01-01',
+        student_name: 'Пробен Докторанд',
+        title: 'Синтетичка форензика',
+      },
+    ],
+    headers: admin,
+  });
+  expect(theses.ok()).toBe(true);
 });
 
 test('the course-history search finds users by the courses they took', async ({
@@ -125,6 +143,34 @@ test('the course-history search finds users by the courses they took', async ({
 
   await remove.click();
   await expect(remove).toHaveCount(0);
+});
+
+test('the thesis search finds theses by title and mentor in Latin', async ({
+  page,
+}) => {
+  const bookmark = await firstId(
+    page.request,
+    '/presets?fields=id&filter[bookmark][_eq]=Thesis%20Search&filter[collection][_eq]=bachelor_theses',
+  );
+  await page.goto(`/admin/content/bachelor_theses?bookmark=${bookmark}`);
+  await expect(
+    page.getByRole('heading', { name: 'Thesis search' }),
+  ).toBeVisible();
+
+  const results = page.getByRole('region', { name: 'Matching theses' });
+  await expect(results.getByText('Синтетичка форензика')).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Title, student or index number' })
+    .fill('sinteticki graf');
+  await expect(results.getByText('Синтетички графови')).toBeVisible();
+  await expect(results.getByText('Синтетичка форензика')).toHaveCount(0);
+
+  await page
+    .getByRole('textbox', { name: 'Mentor or committee member' })
+    .fill('nepoznat');
+  await expect(
+    page.getByRole('heading', { name: '0 matching theses' }),
+  ).toBeVisible();
 });
 
 test('the Data operations dashboard shows its run and status panels', async ({

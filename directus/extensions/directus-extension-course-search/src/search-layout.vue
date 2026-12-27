@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useApi } from '@directus/extensions-sdk';
+
 import type { SearchController } from './index.js';
 
 import { countText, rangeText } from './count-text.js';
@@ -9,6 +11,7 @@ import SearchResults from './search-results.vue';
 
 defineOptions({ inheritAttrs: false });
 const { controller } = defineProps<{ controller: SearchController }>();
+const api = useApi();
 
 function changeGroup(event: Event) {
   controller.setGroup((event.target as HTMLSelectElement).value);
@@ -29,6 +32,16 @@ function changeStudents(event: Event) {
 
 function changeYear(event: Event) {
   controller.setYear((event.target as HTMLSelectElement).value);
+}
+
+// Every user matching the criteria.
+async function readCsv() {
+  const response = await api.post<Blob>(
+    '/finki-hub-course-history/export',
+    controller.criteria,
+    { responseType: 'blob' },
+  );
+  return response.data;
 }
 </script>
 
@@ -240,7 +253,8 @@ function changeYear(event: Event) {
             >
             <CsvDownload
               v-if="controller.total && !controller.error"
-              :criteria="controller.criteria"
+              file="moodle-users.csv"
+              :read="readCsv"
             />
           </div>
         </div>

@@ -16,7 +16,7 @@ export type ExportRow = {
   readonly students: readonly StudentOf[];
 };
 
-const kindNames = {
+export const kindNames = {
   bachelor: "Bachelor's thesis",
   doctoral: 'Doctoral dissertation',
   master: "Master's thesis",
@@ -52,8 +52,16 @@ const cell = (value: null | number | string | undefined): string => {
 
 const byteOrderMark = '\u{FEFF}';
 
+// Rows of cells as such a file, the header first.
+export const csvFile = (
+  lines: ReadonlyArray<ReadonlyArray<null | number | string | undefined>>,
+): string =>
+  `${byteOrderMark}${lines
+    .map((line) => line.map(cell).join(','))
+    .join('\r\n')}\r\n`;
+
 export const toCsv = (rows: readonly ExportRow[]): string =>
-  `${byteOrderMark}${[
+  csvFile([
     header,
     ...rows.map((row) => [
       row.Name,
@@ -69,6 +77,4 @@ export const toCsv = (rows: readonly ExportRow[]): string =>
       row.matched.join('\n'),
       splitHistory(row.Courses).join('\n'),
     ]),
-  ]
-    .map((line) => line.map(cell).join(','))
-    .join('\r\n')}\r\n`;
+  ]);

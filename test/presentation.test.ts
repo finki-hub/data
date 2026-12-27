@@ -7,6 +7,7 @@ import { installPresentation } from '../src/data-model/presentation.js';
 import { baselineFieldMeta } from '../src/data-model/presentation/baseline.js';
 import {
   searchBookmark,
+  thesisSearchBookmark,
   unmappedLinesBookmark,
 } from '../src/data-model/presentation/bookmarks.js';
 import {
@@ -513,6 +514,7 @@ describe('setup and the bookmarks', () => {
 
     expect(createdBookmarks(mutations(requests))).toEqual([
       searchBookmark.bookmark,
+      thesisSearchBookmark.bookmark,
       unmappedLinesBookmark.bookmark,
     ]);
   });

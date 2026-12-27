@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { useApi } from '@directus/extensions-sdk';
 import { ref } from 'vue';
 
 import { failureText } from './failure-text.js';
 
-// Every user matching the criteria, saved as a CSV file.
-const { criteria } = defineProps<{ criteria: Record<string, unknown> }>();
-const api = useApi();
+// The matches, as `read` answers them, saved as a CSV file.
+const { file, read } = defineProps<{
+  file: string;
+  read: () => Promise<Blob>;
+}>();
 const busy = ref(false);
 const error = ref<null | string>(null);
 
@@ -15,12 +16,7 @@ async function download() {
   busy.value = true;
   error.value = null;
   try {
-    const response = await api.post<Blob>(
-      '/finki-hub-course-history/export',
-      criteria,
-      { responseType: 'blob' },
-    );
-    save(response.data);
+    save(await read());
   } catch (error_) {
     error.value = failureText('Download', error_);
   } finally {
@@ -28,11 +24,11 @@ async function download() {
   }
 }
 
-function save(file: Blob) {
-  const url = URL.createObjectURL(file);
+function save(blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'moodle-users.csv';
+  link.download = file;
   link.click();
   // The browser reads the file after the click returns.
   setTimeout(() => {

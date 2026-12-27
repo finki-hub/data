@@ -38,3 +38,18 @@ export const unmappedLinesBookmark: TabularPreset = tabularPresetSchema.parse({
 // directus/presets/course-search.json.
 export const searchBookmark: PresetDefinition =
   presetSchema.parse(courseSearch);
+
+// The shared Thesis Search bookmark, over every kind of thesis although a
+// bookmark belongs to one collection.
+export const thesisSearchBookmark: PresetDefinition = presetSchema.parse({
+  bookmark: 'Thesis Search',
+  collection: 'bachelor_theses',
+  filter: null,
+  icon: 'manage_search',
+  layout: 'finki-hub-thesis-search',
+  layout_options: {},
+  layout_query: {},
+  role: null,
+  search: null,
+  user: null,
+});

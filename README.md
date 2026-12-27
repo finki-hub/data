@@ -15,7 +15,7 @@ The live instance is <https://data.finki-hub.com>.
 | `src/data-model/`                                         | The schema as code: every collection, field, relation, label and Studio presentation `npm run setup` installs.                                                                                                                                                              |
 | `src/flows/`                                              | The managed Flows: Moodle snapshot import, history index, enrollment counts and their schedule, and the timetable, thesis and faculty structure imports.                                                                                                                    |
 | `directus/extensions/directus-extension-data-operations/` | The coordinator of the derived data, the snapshot import, the write guards, the dashboard panels, the status endpoint, the `/catalog` endpoint and the `/docs` API reference.                                                                                               |
-| `directus/extensions/directus-extension-course-search/`   | The **Search** layout over Moodle users (by name in Cyrillic or Latin, or the name in a mail address; has all of / none of these courses, matched by course or by exact Moodle course name; students only; active in an academic year; the matching users download as CSV). |
+| `directus/extensions/directus-extension-course-search/`   | The **Search** layout over Moodle users (by name in Cyrillic or Latin, or the name in a mail address; has all of / none of these courses, matched by course or by exact Moodle course name; students only; active in an academic year; the matching users download as CSV), and the **Thesis Search** layout over the theses. |
 | `directus/branding/`                                      | Logo, login artwork and theme, applied by `npm run brand`.                                                                                                                                                                                                                  |
 | `test/`                                                   | Unit and contract tests (`npm test`), plus two opt-in integration suites.                                                                                                                                                                                                   |
 
@@ -716,6 +716,14 @@ five collections are private; the theses themselves stay as their sources give
 them. Search shows each result's theses under its index number, and its CSV
 export has them in a Theses column, for users who may read them.
 
+The **Thesis Search** bookmark (Bachelor Theses) searches the bachelor's and
+master's theses and the doctoral dissertations together: by title, student
+or index number and by mentor or committee member, in Cyrillic or Latin, by
+kind and by year, with a CSV of the matches. It reads the theses whole and
+searches them in the browser, so it finds only what the user may read;
+without the private student collections a master's thesis or dissertation
+shows no index number.
+
 ## The Data operations dashboard
 
 **Insights → Data operations** starts with **Needs attention**, the data
@@ -953,8 +961,8 @@ a project holding data:
 - `npm run test:integration` (the public and private reads and every
   `/catalog` file) on a project setup has installed, named by
   `DIRECTUS_INTEGRATION_URL` and `DIRECTUS_INTEGRATION_TOKEN`;
-- `npm run test:e2e` (Playwright: the course-history search and the Data
-  operations dashboard in Studio) on the same project, named by
+- `npm run test:e2e` (Playwright: the course-history search, the thesis
+  search and the Data operations dashboard in Studio) on the same project, named by
   `DIRECTUS_E2E_URL`, `DIRECTUS_E2E_EMAIL`, `DIRECTUS_E2E_PASSWORD` and
   `DIRECTUS_E2E_TOKEN`.
 
