@@ -79,19 +79,20 @@ export const nameWords = (text: null | string | undefined): string[] => {
   return folded.split(wordSeparators).filter((word) => word.length > 0);
 };
 
+// Whether every wanted word starts some word, in any order.
+export const wordsMatch = (
+  wanted: readonly string[],
+  words: readonly string[],
+): boolean =>
+  wanted.every((prefix) => words.some((word) => word.startsWith(prefix)));
+
 // A matcher for a typed query: every query word starts some word of the
 // name, in any order. A query without words matches nothing.
 export const nameMatcher = (
   query: string,
 ): ((name: null | string | undefined) => boolean) => {
   const wanted = nameWords(query);
-  return (name) => {
-    if (wanted.length === 0) return false;
-    const words = nameWords(name);
-    return wanted.every((prefix) =>
-      words.some((word) => word.startsWith(prefix)),
-    );
-  };
+  return (name) => wanted.length > 0 && wordsMatch(wanted, nameWords(name));
 };
 
 // The part of a mail address before the @, where a student's address

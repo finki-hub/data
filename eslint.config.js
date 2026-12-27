@@ -23,7 +23,7 @@ const config = [
     ...browser,
     files: [
       'directus/extensions/**/*.vue',
-      'directus/extensions/directus-extension-course-search/src/index.ts',
+      'directus/extensions/directus-extension-course-search/src/{index,thesis-search}.ts',
       'directus/extensions/directus-extension-data-operations/src/{app,data-status,panel,run-operation,run-signal,run-status,snapshot-import-app,snapshot-promote-app,status-panel,studio-name}.ts',
     ],
   },
@@ -55,8 +55,9 @@ const config = [
     },
   },
   {
-    // Flow scripts answer Directus field names such as academic_year.
-    files: ['directus/flows/**/*.cjs'],
+    // Flow scripts and Studio tests write Directus field names such as
+    // academic_year.
+    files: ['directus/flows/**/*.cjs', 'e2e/**/*.ts'],
     rules: {
       camelcase: 'off',
     },

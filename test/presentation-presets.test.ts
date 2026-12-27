@@ -7,13 +7,14 @@ import type {
 
 import {
   searchBookmark,
+  thesisSearchBookmark,
   unmappedLinesBookmark,
 } from '../src/data-model/presentation/bookmarks.js';
 import { presetDefinitions } from '../src/data-model/presentation/presets.js';
 import { resolves } from './presentation-test-helpers.js';
 
-// The shared presets setup installs: the default table views, Search and
-// Unmapped Moodle Courses.
+// The shared presets setup installs: the default table views, Search,
+// Thesis Search and Unmapped Moodle Courses.
 
 const isTabular = (preset: PresetDefinition): preset is TabularPreset =>
   preset.layout === 'tabular';
@@ -36,10 +37,10 @@ const unresolvedPresetPaths = presetDefinitions
   );
 
 describe('presets', () => {
-  test('declares Search and Unmapped Moodle Courses as its only shared bookmarks, and none per generation', () => {
+  test('declares Search, Thesis Search and Unmapped Moodle Courses as its only shared bookmarks, and none per generation', () => {
     expect(
       presetDefinitions.filter(({ bookmark }) => bookmark !== null),
-    ).toEqual([searchBookmark, unmappedLinesBookmark]);
+    ).toEqual([searchBookmark, thesisSearchBookmark, unmappedLinesBookmark]);
     // No preset names a generation row: a new row needs none.
     expect(
       presetDefinitions.filter(({ filter }) =>

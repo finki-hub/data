@@ -37,11 +37,11 @@ export const tabularPresetSchema = z.object({
 
 export type TabularPreset = z.infer<typeof tabularPresetSchema>;
 
-// The course-history layout of the course-search extension, which keeps
-// no options or query of its own.
+// The course-history and thesis layouts of the course-search extension,
+// which keep no options or query of their own.
 const searchPresetSchema = z.object({
   ...sharedPreset,
-  layout: z.literal('finki-hub-course-search'),
+  layout: z.enum(['finki-hub-course-search', 'finki-hub-thesis-search']),
   layout_options: z.strictObject({}),
   layout_query: z.strictObject({}),
 });

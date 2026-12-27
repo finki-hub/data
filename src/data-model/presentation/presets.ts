@@ -1,4 +1,8 @@
-import { searchBookmark, unmappedLinesBookmark } from './bookmarks.js';
+import {
+  searchBookmark,
+  thesisSearchBookmark,
+  unmappedLinesBookmark,
+} from './bookmarks.js';
 import {
   defaultView,
   type PresetDefinition,
@@ -117,13 +121,14 @@ const defaultViews: readonly TabularPreset[] = [
   ),
 ];
 
-// Every shared preset setup installs: the default table views, the Search
-// bookmark and the Unmapped Moodle Courses bookmark, each once by
+// Every shared preset setup installs: the default table views, the Search,
+// Thesis Search and Unmapped Moodle Courses bookmarks, each once by
 // collection and bookmark name, keeping an existing one. The
 // incomplete-data bookmarks come from the import
 // (src/import/incomplete-data-bookmarks.ts).
 export const presetDefinitions: readonly PresetDefinition[] = [
   ...defaultViews,
   searchBookmark,
+  thesisSearchBookmark,
   unmappedLinesBookmark,
 ];
