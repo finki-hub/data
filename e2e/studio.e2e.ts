@@ -156,7 +156,7 @@ test('the thesis search finds theses by title and mentor in Latin', async ({
   );
   await page.goto(`/admin/content/bachelor_theses?bookmark=${bookmark}`);
   await expect(
-    page.getByRole('heading', { name: 'Thesis search' }),
+    page.getByRole('heading', { exact: true, name: 'Thesis search' }),
   ).toBeVisible();
 
   const results = page.getByRole('region', { name: 'Matching theses' });
