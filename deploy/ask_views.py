@@ -130,11 +130,9 @@ from ask.course_enrollments e
 join ask.courses c on c.id = e.course
 join ask.academic_years y on y.id = e.academic_year;
 
--- The stages each bachelor's thesis changed to, with the day of the import that
--- saw it and the days until the next change. The first stage recorded for a
--- thesis has no day, so it is left out.
 -- Electives with whether each was held the last time its term came round: in the
 -- timetable, or with enrolled students (some are held without classes).
+-- A course mandatory only in the four-year variant is an elective of the other.
 create view ask.elective_courses as
 with term as (
   -- For each term: its newest timetable, and the newest one with classes under
@@ -160,7 +158,10 @@ with term as (
   where t.main order by h.course, t.date_from desc
 )
 select p.program_code, p.program, p.accreditation, p.course_id, p.course,
-  p.study_year, p.semester, term.term, p.credits, p.only_years, p.prerequisites,
+  p.study_year, p.semester, term.term, p.credits,
+  case p.only_years when 4 then 'three-year' when 3 then 'four-year' else 'all' end
+    as elective_for,
+  p.prerequisites,
   replace(c.tags, ' ', '') as tags, h.course is not null as in_timetable, term.timetable_year,
   coalesce(e.count, 0) as students, term.students_year,
   h.course is not null or coalesce(e.count, 0) > 0 as recently_held,
@@ -172,8 +173,12 @@ left join held h on h.course = p.course_id and h.timetable = term.timetable
 left join ask.course_enrollments e
   on e.course = p.course_id and e.academic_year = term.students_year_id
 left join last_held l on l.course = p.course_id
-where p.cycle = 'first' and p.kind = 'elective' and p.program_active;
+where p.cycle = 'first' and p.program_active
+  and (p.kind = 'elective' or p.only_years is not null);
 
+-- The stages each bachelor's thesis changed to, with the day of the import that
+-- saw it and the days until the next change. The first stage recorded for a
+-- thesis has no day, so it is left out.
 create view ask.thesis_stage_changes as
 select b.id as thesis, b.title, b.year, s.status, s.since,
   lead(s.since::date) over (partition by b.id order by s.id) - s.since::date as days
