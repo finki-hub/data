@@ -133,7 +133,8 @@ join ask.academic_years y on y.id = e.academic_year;
 -- Electives with whether each was held the last time its term came round: in the
 -- timetable, or with enrolled students (some are held without classes).
 -- A course can be mandatory in one variant only, so the three-year one has rows of
--- its own, with '_3' after the program's code. A timetable newer than the
+-- its own, with '_3' after the program's code, where every course of semesters 7
+-- and 8 but the thesis is an elective too. A timetable newer than the
 -- enrolments decides alone.
 create view ask.elective_courses as
 with offered as (
@@ -144,8 +145,9 @@ with offered as (
     program_active, course_id, course, study_year, semester, kind, credits, group_name,
     prerequisites, only_years
   from ask.program_courses
-  where cycle = 'first' and program_active and semester <= 6
-    and (kind = 'elective' or only_years = 4)
+  where cycle = 'first' and program_active
+    and (kind = 'elective' or only_years = 4
+      or (semester >= 7 and course <> 'Дипломска работа'))
     and program_code in (
       select program_code from ask.program_courses where only_years is not null)
 ), term as (
