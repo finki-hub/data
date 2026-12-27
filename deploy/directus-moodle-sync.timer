@@ -2,8 +2,8 @@
 Description=Weekly FINKI Hub Moodle snapshot refresh
 
 [Timer]
-# After the nightly backup (02:30 UTC).
-OnCalendar=Sun *-*-* 03:30:00 UTC
+# In the morning: FINKI's login often fails between 03:30 and 04:10 UTC.
+OnCalendar=Sun *-*-* 07:00:00 UTC
 RandomizedDelaySec=30m
 Persistent=true
 
