@@ -132,9 +132,23 @@ join ask.academic_years y on y.id = e.academic_year;
 
 -- Electives with whether each was held the last time its term came round: in the
 -- timetable, or with enrolled students (some are held without classes).
--- A course mandatory only in the four-year variant is an elective of the other.
+-- A course can be mandatory in one variant only, so the three-year one has rows of
+-- its own, with '_3' after the program's code. A timetable newer than the
+-- enrolments decides alone.
 create view ask.elective_courses as
-with term as (
+with offered as (
+  select * from ask.program_courses
+  where cycle = 'first' and program_active and (kind = 'elective' or only_years = 3)
+  union all
+  select program_code || '_3', program || ' (тригодишни)', cycle, accreditation,
+    program_active, course_id, course, study_year, semester, kind, credits, group_name,
+    prerequisites, only_years
+  from ask.program_courses
+  where cycle = 'first' and program_active and semester <= 6
+    and (kind = 'elective' or only_years = 4)
+    and program_code in (
+      select program_code from ask.program_courses where only_years is not null)
+), term as (
   -- For each term: its newest timetable, and the newest one with classes under
   -- way for a month, whose enrolments are in.
   select distinct on (t.term) t.term, t.id as timetable, y.label as timetable_year,
@@ -159,22 +173,19 @@ with term as (
 )
 select p.program_code, p.program, p.accreditation, p.course_id, p.course,
   p.study_year, p.semester, term.term, p.credits,
-  case p.only_years when 4 then 'three-year' when 3 then 'four-year' else 'all' end
-    as elective_for,
   p.prerequisites,
   replace(c.tags, ' ', '') as tags, h.course is not null as in_timetable, term.timetable_year,
   coalesce(e.count, 0) as students, term.students_year,
-  h.course is not null or coalesce(e.count, 0) > 0 as recently_held,
+  h.course is not null or (term.timetable_year = term.students_year
+    and coalesce(e.count, 0) > 0) as recently_held,
   l.label as last_classes
-from ask.program_courses p
+from offered p
 join ask.courses c on c.id = p.course_id
 join term on term.term = case p.semester % 2 when 1 then 'winter' else 'summer' end
 left join held h on h.course = p.course_id and h.timetable = term.timetable
 left join ask.course_enrollments e
   on e.course = p.course_id and e.academic_year = term.students_year_id
-left join last_held l on l.course = p.course_id
-where p.cycle = 'first' and p.program_active
-  and (p.kind = 'elective' or p.only_years is not null);
+left join last_held l on l.course = p.course_id;
 
 -- The stages each bachelor's thesis changed to, with the day of the import that
 -- saw it and the days until the next change. The first stage recorded for a
