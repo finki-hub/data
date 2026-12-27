@@ -848,7 +848,8 @@ Public policy: for every collection anonymous callers can read,
 `ask.<collection>` shows the same columns and rows (the policy's row filters
 are translated to SQL, and a filter it cannot translate fails the run instead
 of showing more), plus a few views made for questions, built only from those
-(`current_teaching`, `current_schedule`, `program_courses`, `theses`,
+(`current_teaching`, `current_schedule`, `program_courses`,
+`elective_courses`, `theses`,
 `thesis_committee`, `course_names` and others). The MCP server's `query_data`
 tool reads them as `ask_reader`, a login that can read `ask` and nothing
 else, read-only with a 5-second statement timeout.
