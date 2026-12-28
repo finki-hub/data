@@ -237,15 +237,17 @@ union all
 select 'master', m.thesis, m.role, m.staff, coalesce(s.name, m.name)
 from ask.master_thesis_staff m left join ask.staff s on s.id = m.staff;
 
--- An exam several courses share has a row for each.
+-- One row per exam, with every course that shares it.
 create view ask.exam_schedule as
-select es.name as session, c.id as course_id,
-  coalesce(c.name, e.subject) as course, e.title, e.date, e.starts, e.ends,
-  e.rooms, e.by_arrangement
+select es.name as session, l.course_ids, coalesce(l.courses, e.subject) as courses,
+  e.title, e.date, e.starts, e.ends, e.rooms, e.by_arrangement
 from ask.exams e
 join ask.exam_sessions es on es.id = e.session
-left join ask.exam_courses x on x.exam = e.id
-left join ask.courses c on c.id = x.course
+left join lateral (
+  select array_agg(c.id order by c.name) as course_ids,
+    string_agg(c.name, ' / ' order by c.name) as courses
+  from ask.exam_courses x join ask.courses c on c.id = x.course
+  where x.exam = e.id) l on true
 -- An ignored name is a booking of a room, such as a training.
 where e.course_match is distinct from 'ignored';
 """
