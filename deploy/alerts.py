@@ -19,6 +19,8 @@
     - the thesis import not succeeding for over a day
     - the faculty structure import not succeeding for over a day
     - the exam schedule import not succeeding for over a day
+    - names in the recent exam sessions that match no course (each posted
+      once, when it first appears)
     - what the exam schedule import could not read: a schedule finki.ukim.mk
       announces, or a session's stored file (each posted once, when it first
       appears)
@@ -113,6 +115,17 @@ where btrim(coalesce(n.name, '')) <> ''
   and not exists (select 1 from staff_aliases a where a.staff is null
     and lower(regexp_replace(btrim(a.name), '\s+', ' ', 'g'))
       = lower(regexp_replace(btrim(n.name), '\s+', ' ', 'g')))
+order by 1
+"""
+# Exam names that match no course, in the sessions with an exam in the last 180
+# days or still to come (as in attention-reads.ts).
+EXAMS_UNMATCHED = r"""
+select distinct regexp_replace(btrim(x.subject), '\s+', ' ', 'g') from exams x
+where x.course_match = 'unmatched' and btrim(coalesce(x.subject, '')) <> ''
+  and x.session in (
+    select session from exams group by session
+    having max(date)::date >= current_date - 180
+  )
 order by 1
 """
 CATALOG = "https://data.finki-hub.com/catalog/courses.json"
@@ -273,6 +286,26 @@ def check_thesis_names(state: dict) -> list[str]:
         + (f" and {len(new) - 10} more" if len(new) > 10 else "")
         + ". Add the person under Staff, or the name under Internals → "
         "Staff Names in Studio (without a staff member to ignore it)."
+    ]
+
+
+def check_exam_names(state: dict) -> list[str]:
+    """Exam names of the recent sessions that match no course, each posted
+    once. The first check records the ones already there silently."""
+    rows = sql(EXAMS_UNMATCHED)
+    unmatched = rows.splitlines() if rows else []
+    baseline = "exam_unmatched" not in state
+    known = set(state.get("exam_unmatched", []))
+    state["exam_unmatched"] = unmatched
+    new = [name for name in unmatched if name not in known]
+    if baseline or not new:
+        return []
+    return [
+        "⚠️ **New exam names that match no course**: "
+        + ", ".join(f'"{name}"' for name in new[:10])
+        + (f" and {len(new) - 10} more" if len(new) > 10 else "")
+        + ". Add the name under Internals → Course Names in Studio "
+        "(without a course to ignore it)."
     ]
 
 
@@ -656,6 +689,7 @@ def watch() -> None:
         *check_operations(state),
         *check_health(state),
         *check_timetable_names(state),
+        *check_exam_names(state),
         *check_thesis_names(state),
         *check_stale(state, key="timetables_stale", table="timetables",
                      column="checked_at", limit=TIMETABLE_STALE_SECONDS,

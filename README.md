@@ -808,6 +808,7 @@ once when it is resolved:
   could not read;
 - new names in the published timetables that match no course, staff member
   or room;
+- new names in the recent exam sessions that match no course;
 - new names on this year's and last year's theses that match no staff
   member or Staff Name;
 - new Moodle courses that are not counted although their name starts with a
