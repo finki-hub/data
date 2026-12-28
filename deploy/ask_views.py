@@ -68,9 +68,17 @@ select sl.id as slot_id, sl.day,
   case sl.kind when 'п' then 'предавања' when 'ав' then 'вежби'
     when 'п+ав' then 'предавања и вежби' end as kind,
   sl.groups, sl.classroom as room, sl.room as room_id,
-  (select string_agg(st.name, ', ' order by st.name)
-     from ask.timetable_slot_staff ss join ask.staff st on st.id = ss.staff
-     where ss.slot = sl.id) as staff
+  -- The linked staff, then the teachers no link stands for ("Демонстратор 4").
+  nullif(concat_ws(', ',
+    (select string_agg(st.name, ', ' order by st.name)
+       from ask.timetable_slot_staff ss join ask.staff st on st.id = ss.staff
+       where ss.slot = sl.id),
+    (select string_agg(btrim(n.name), ', ' order by n.at)
+       from unnest(string_to_array(sl.teachers, ',')) with ordinality n(name, at)
+       where btrim(n.name) <> '' and not exists (
+         select 1 from ask.timetable_slot_staff ss
+         where ss.slot = sl.id and ss.staff is not null
+           and ss.teacher = btrim(n.name)))), '') as staff
 from ask.timetable_slots sl
 where sl.timetable = (select id from ask.current_timetable);
 
@@ -229,12 +237,15 @@ union all
 select 'master', m.thesis, m.role, m.staff, coalesce(s.name, m.name)
 from ask.master_thesis_staff m left join ask.staff s on s.id = m.staff;
 
+-- An exam several courses share has a row for each.
 create view ask.exam_schedule as
-select es.name as session, e.course as course_id,
-  coalesce(c.name, e.subject) as course, e.date, e.starts, e.ends, e.rooms
+select es.name as session, c.id as course_id,
+  coalesce(c.name, e.subject) as course, e.title, e.date, e.starts, e.ends,
+  e.rooms, e.by_arrangement
 from ask.exams e
 join ask.exam_sessions es on es.id = e.session
-left join ask.courses c on c.id = e.course
+left join ask.exam_courses x on x.exam = e.id
+left join ask.courses c on c.id = x.course
 -- An ignored name is a booking of a room, such as a training.
 where e.course_match is distinct from 'ignored';
 """
