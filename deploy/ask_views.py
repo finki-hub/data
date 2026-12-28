@@ -234,7 +234,9 @@ select es.name as session, e.course as course_id,
   coalesce(c.name, e.subject) as course, e.date, e.starts, e.ends, e.rooms
 from ask.exams e
 join ask.exam_sessions es on es.id = e.session
-left join ask.courses c on c.id = e.course;
+left join ask.courses c on c.id = e.course
+-- An ignored name is a booking of a room, such as a training.
+where e.course_match is distinct from 'ignored';
 """
 # Drops `ask` before a change to a table it may read, so the change goes
 # through; the next sync builds `ask` again.
