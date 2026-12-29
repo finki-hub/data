@@ -46,6 +46,30 @@ const sharedFields = (): ModelField[] => [
   ),
 ];
 
+// The staff member who wrote the thesis, with the thesis on their form.
+const authorField = ({
+  alias,
+  aliasLabel,
+  note,
+}: {
+  readonly alias: string;
+  readonly aliasLabel: string;
+  readonly note: string;
+}) =>
+  m2o('staff', 'staff', {
+    ...imported,
+    alias: {
+      field: alias,
+      fields: ['title', 'year'],
+      label: aliasLabel,
+      readOnly: true,
+      template: '{{title}} ({{year}})',
+    },
+    label: 'Staff member',
+    note,
+    template: staffTemplate,
+  });
+
 const documentField = () =>
   text(
     'file_id',
@@ -130,6 +154,11 @@ export const thesisCollections: readonly ModelCollection[] = [
     displayTemplate: thesisTemplate,
     fields: [
       ...sharedFields(),
+      authorField({
+        alias: 'own_bachelor_thesis',
+        aliasLabel: "Own bachelor's thesis",
+        note: 'The student, where they teach or taught at the faculty: matched by name when they graduated shortly before and no namesake is possible.',
+      }),
       text('submitted', 'Submitted', 'YYYY-MM-DD.'),
       yearField('The year it was submitted, for grouping.'),
       documentField(),
@@ -186,18 +215,10 @@ export const thesisCollections: readonly ModelCollection[] = [
     displayTemplate: thesisTemplate,
     fields: [
       ...sharedFields(),
-      m2o('staff', 'staff', {
-        ...imported,
-        alias: {
-          field: 'own_master_thesis',
-          fields: ['title', 'year'],
-          label: "Own master's thesis",
-          readOnly: true,
-          template: '{{title}} ({{year}})',
-        },
-        label: 'Staff member',
+      authorField({
+        alias: 'own_master_thesis',
+        aliasLabel: "Own master's thesis",
         note: 'The student, where they teach or taught at the faculty, matched by name.',
-        template: staffTemplate,
       }),
       text('presented', 'Defended', 'YYYY-MM-DD; empty until it is set.'),
       yearField('The year it was defended, for grouping.'),

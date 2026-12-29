@@ -73,6 +73,15 @@
           "label": "Status",
           "note": "The step the thesis is at, as the faculty system names it."
         },
+        "staff": {
+          "label": "Staff Member",
+          "note": "The student, where they teach or taught at the faculty: matched by name when they graduated shortly before and no namesake is possible.",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
         "submitted": {
           "label": "Submitted",
           "note": "YYYY-MM-DD."
@@ -1401,6 +1410,14 @@
           "related": {
             "collection": "course_accreditation_staff",
             "label": "Accreditation Teachers",
+            "many": true
+          }
+        },
+        "own_bachelor_thesis": {
+          "label": "Own Bachelor's Thesis",
+          "related": {
+            "collection": "bachelor_theses",
+            "label": "Bachelor Theses",
             "many": true
           }
         },

@@ -1,4 +1,5 @@
-import { key, staffResolvedSql } from '../teaching/sql.js';
+import { key, literals, staffResolvedSql } from '../teaching/sql.js';
+import { graduatePositions } from '../teaching/vocabulary.js';
 import { type ThesisTable, thesisTables } from './vocabulary.js';
 
 // The statements of the thesis import and of the committee rebuild, per
@@ -94,13 +95,59 @@ const masterAuthorsSql = `SELECT DISTINCT "student_name" AS "teacher", ${key('"s
 
 // Links each master's thesis to the staff member who wrote it, matched as
 // the committee names are (reversed names and married surnames included).
-// The bachelor's theses are left out: some staff names on them are
-// namesakes'.
 export const linkMasterAuthorsSql = `WITH ${staffResolvedSql(masterAuthorsSql)}
 UPDATE "master_theses" t SET "staff" = a."staff"
 FROM "master_theses" m
 LEFT JOIN teacher_staff a ON a."teacher" = m."student_name"
 WHERE m."id" = t."id" AND t."staff" IS DISTINCT FROM a."staff"`;
+
+const bachelorAuthorsSql = `SELECT DISTINCT "student_name" AS "teacher", ${key('"student_name"')} AS "key" FROM "bachelor_theses" WHERE "student_name" IS NOT NULL`;
+
+// The index numbers of a bachelor's student: the third digit of a
+// master's or doctoral one is 9 or 0. The five-digit numbers before 2011
+// are bachelor's.
+const bachelorIndexSql = (index: string): string =>
+  `${index} !~ '^[0-9]{2}[09][0-9]{3}$'`;
+
+// Links each bachelor's thesis to the staff member who wrote it. Many
+// staff names on them are namesakes', so the name alone is not enough:
+// - the staff member holds a position a recent graduate does, or wrote a
+//   linked master's thesis no earlier than this one;
+// - they were on no committee more than a year before it;
+// - no other bachelor's student has the name, or the thesis has the mentor
+//   of their master's thesis.
+// A staff member with two such theses gets neither. Runs after the
+// committees and the master's authors, which it reads.
+export const linkBachelorAuthorsSql = `WITH ${staffResolvedSql(bachelorAuthorsSql)},
+name_indexes AS (
+  SELECT ${key('"name"')} AS "key", "index_number" AS "index" FROM "students"
+  UNION
+  SELECT ${key('"student_name"')}, "student_index" FROM "bachelor_theses"
+),
+shared_names AS (
+  SELECT "key" FROM name_indexes WHERE ${bachelorIndexSql('"index"')}
+  GROUP BY "key" HAVING count(DISTINCT "index") > 1
+),
+candidates AS (
+  SELECT b."id", s."id" AS "staff", count(*) OVER (PARTITION BY s."id") AS "theses"
+  FROM "bachelor_theses" b
+  JOIN teacher_staff a ON a."teacher" = b."student_name"
+  JOIN "staff" s ON s."id" = a."staff"
+  WHERE (s."position" IN (${literals(graduatePositions)})
+      OR EXISTS (SELECT 1 FROM "master_theses" m WHERE m."staff" = s."id" AND m."year" >= b."year"))
+    AND NOT EXISTS (
+      SELECT 1 FROM (
+        SELECT "staff", "year" FROM "bachelor_thesis_staff"
+        UNION ALL
+        SELECT "staff", "year" FROM "master_thesis_staff"
+      ) c WHERE c."staff" = s."id" AND c."year" < b."year" - 1)
+    AND (${key('b."student_name"')} NOT IN (SELECT "key" FROM shared_names WHERE "key" IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM "master_theses" m WHERE m."staff" = s."id" AND ${key('m."mentor"')} = ${key('b."mentor"')}))
+)
+UPDATE "bachelor_theses" t SET "staff" = c."staff"
+FROM "bachelor_theses" b
+LEFT JOIN candidates c ON c."id" = b."id" AND c."theses" = 1
+WHERE b."id" = t."id" AND t."staff" IS DISTINCT FROM c."staff"`;
 
 // The names of either kind of thesis no staff member or alias stands for,
 // most frequent first.

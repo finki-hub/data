@@ -43,6 +43,13 @@ export const academicTitles = ['д-р', 'м-р', 'dr', 'dr.', 'mr', 'mr.'] as co
 // of the defence began before the proposal, and a later one after it.
 export const docentElectionDays = 90;
 
+// The positions someone holds while they are a master's or doctoral
+// student.
+export const graduatePositions = [
+  'Демонстратор',
+  'Асистент докторанд',
+] as const;
+
 // The positions whose holders are professors; everyone else who teaches is
 // an assistant.
 export const professorPositions = [

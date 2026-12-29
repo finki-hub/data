@@ -121,6 +121,7 @@ const remainingNotes = [
   'exams.by_arrangement: Listed under "По договор": no day, time or room.',
   'exam_rooms.name: As the schedule heads the room.',
   'bachelor_theses.status: The step the thesis is at, as the faculty system names it.',
+  'bachelor_theses.staff: The student, where they teach or taught at the faculty: matched by name when they graduated shortly before and no namesake is possible.',
   'bachelor_theses.submitted: YYYY-MM-DD.',
   'bachelor_theses.year: The year it was submitted, for grouping.',
   'bachelor_theses.file_id: The id theses-listing downloads the document by.',
