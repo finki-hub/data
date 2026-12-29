@@ -6,7 +6,6 @@
     - a failed data operation (enrollment counts, history index; a run that
       was only overtaken by a newer edit and reran is not a failure)
     - a failed Moodle snapshot import
-    - the Directus container not healthy
     - /catalog/courses.json not answering 200
     - names in the published timetables that match no course, staff member
       or room
@@ -26,8 +25,6 @@
       appears)
     - names on this year's and last year's theses that match no staff
       member or Staff Name (each posted once, when it first appears)
-    - a FINKI Hub container (chat API, web, database, embedding worker, MCP
-      server, Discord bot) not running, or not healthy where it has a check
     - the bachelors or masters API serving a list read over a day ago (the
       FINKI site behind it has been down that long)
     - student Moodle links the student link rebuild has fallen behind on
@@ -173,14 +170,6 @@ def sql(query: str) -> str:
     ).stdout.strip()
 
 
-def container_health() -> str:
-    result = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Health.Status}}", "directus-directus-1"],
-        capture_output=True, text=True, timeout=30,
-    )
-    return result.stdout.strip() or "missing"
-
-
 def catalog_status() -> int:
     try:
         request = urllib.request.Request(CATALOG, headers={"User-Agent": "finki-hub-alerts"})
@@ -219,16 +208,8 @@ def check_operations(state: dict) -> list[str]:
 
 
 def check_health(state: dict) -> list[str]:
-    """The health of the container and of the public files."""
+    """The health of the public files."""
     messages = []
-    health = container_health()
-    if health != state.get("health", "healthy"):
-        messages.append(
-            "✅ Directus is healthy again" if health == "healthy"
-            else f"🔴 **Directus container is {health}**"
-        )
-    state["health"] = health
-
     status = catalog_status()
     was_ok = state.get("catalog", 200) == 200
     if (status == 200) != was_ok:
@@ -341,56 +322,11 @@ def check_exam_issues(state: dict) -> list[str]:
     ]
 
 
-STACK = (
-    "finki-hub-chat-bot-api-1",
-    "finki-hub-chat-bot-web-1",
-    "finki-hub-chat-bot-db-1",
-    "finki-hub-chat-bot-embedding-worker-1",
-    "finki-hub-mcp-local-mcp-1",
-    "finki-hub-discord-bot-bot-1",
-)
 THESIS_APIS = {
     "bachelors": "https://bachelors-api.finki-hub.com/diplomas",
     "masters": "https://masters-api.finki-hub.com/masters",
 }
 THESIS_STALE_SECONDS = 24 * 3600
-
-
-def container_state(name: str) -> str:
-    """running, healthy or unhealthy (when it has a check), or what it is instead."""
-    result = subprocess.run(
-        ["docker", "inspect", "-f",
-         "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", name],
-        capture_output=True, text=True, timeout=30,
-    )
-    status, _, health = result.stdout.strip().partition(" ")
-    if status != "running":
-        return status or "missing"
-    return health or "running"
-
-
-def check_stack(state: dict) -> list[str]:
-    """Each FINKI Hub container, posted when it goes down and when it is back.
-    A container that is starting is left for the next check, and one must be
-    down on two checks in a row, so a Watchtower redeploy is not posted."""
-    messages = []
-    known = state.setdefault("stack", {})
-    misses = state.setdefault("stack_misses", {})
-    for name in STACK:
-        current = container_state(name)
-        if current == "starting":
-            continue
-        ok = current in ("running", "healthy")
-        misses[name] = 0 if ok else misses.get(name, 0) + 1
-        if not ok and misses[name] < 2:
-            continue
-        if ok != known.get(name, True):
-            messages.append(
-                f"✅ {name} is {current} again" if ok
-                else f"🔴 **{name} is {current}**"
-            )
-        known[name] = ok
-    return messages
 
 
 # Conversations whose last message is the user's, asked between 15 minutes
@@ -706,7 +642,6 @@ def watch() -> None:
                      what="exam schedule", flow="Import exam schedules"),
         *check_exam_issues(state),
         *check_moodle(state),
-        *check_stack(state),
         *check_thesis_apis(state),
         *check_unanswered(state),
         *check_student_links(state),

@@ -800,8 +800,7 @@ To deploy a change:
 once when it is resolved:
 
 - a failed data operation or Moodle snapshot import;
-- the Directus container not healthy, or `/catalog/courses.json` not
-  answering 200;
+- `/catalog/courses.json` not answering 200;
 - the timetable, thesis, faculty structure or exam schedule import not
   succeeding for over a day;
 - new schedules the exam import could not take, and exam session files it
@@ -814,12 +813,13 @@ once when it is resolved:
 - new Moodle courses that are not counted although their name starts with a
   course's name, English name or alias (a Moodle pattern that misses a new
   spelling, an English group or a Latin letter typed for a Cyrillic one);
-- a FINKI Hub container (chat API, web, database, embedding worker, MCP
-  server, Discord bot) not running, or not healthy where it has a check;
 - the bachelors or masters API serving a list read over a day ago;
 - a chat-bot question still without an answer after 15 minutes;
 - more than 20 of this academic year's Moodle accounts without a student: the
   newly enrolled students are not in the list yet (nothing imports them).
+
+Containers that are down or not healthy are reported by Grafana, from the
+[monitoring](https://github.com/finki-hub/monitoring) repository.
 
 `directus-links.timer` runs `alerts.py links` every Monday. It checks the
 links in the chat-bot's FAQs, saved links and document sources, and posts the
