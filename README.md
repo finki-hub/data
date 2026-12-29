@@ -905,6 +905,49 @@ install -m 644 deploy/directus-backup.service deploy/directus-backup.timer \
 systemctl daemon-reload && systemctl enable --now directus-backup.timer
 ```
 
+### Restoring a backup
+
+These steps replace the whole database. If the current one can still be read,
+run `/root/directus/backup.sh` first. On a new host, first put the Compose file
+and the env files back and start `db` with `docker compose up -d db`.
+
+1. Pick a backup. The last 7 days are in `/root/directus/backups`; older ones
+   are in the bucket, under `daily/` and `weekly/`:
+
+   ```sh
+   cd /root/directus
+   set -a; . ./backup.env; set +a
+   export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
+     RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
+     RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+     RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT"
+   rclone lsf "r2:$R2_BUCKET/daily/"
+   stamp=20261229T023610Z # the one to restore
+   rclone copy "r2:$R2_BUCKET/daily/directus-$stamp.dump" backups/
+   rclone copy "r2:$R2_BUCKET/daily/uploads-$stamp.tar.zst" backups/
+   ```
+
+2. On a new host, create the `ask_reader` login as shown above. A dump does not
+   contain logins, and the restore stops without it.
+
+3. Restore the database and the uploads:
+
+   ```sh
+   docker compose stop directus
+   docker compose exec -T db dropdb -U directus --if-exists --force directus
+   docker compose exec -T db createdb -U directus directus
+   docker compose exec -T db pg_restore -U directus -d directus --exit-on-error \
+     < "backups/directus-$stamp.dump"
+   zstd -dc "backups/uploads-$stamp.tar.zst" \
+     | docker run --rm -i -v directus_uploads:/uploads alpine:3.22 tar -C /uploads -xf -
+   docker compose up -d
+   ```
+
+4. Check that `/server/ping` answers and that Studio shows the data.
+
+The files Directus stores in R2 are not part of a dump. Only if they are lost,
+copy `files/` of the backup bucket back into `directus/` of the storage bucket.
+
 Setup is idempotent: it creates what is missing, realigns enum choices,
 applies the migrations and never overwrites a Studio edit of a preset,
 Flow, panel, folder or permission. So a Flow changed in the code does not
