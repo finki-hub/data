@@ -14,6 +14,7 @@ import {
   clearThesesSql,
   insertCommitteeSql,
   insertThesesSql,
+  linkBachelorAuthorsSql,
   linkMasterAuthorsSql,
   recordStagesSql,
   storedCountSql,
@@ -91,8 +92,8 @@ export class ThesisImportError extends Error {
   }
 }
 
-// Rebuilds the master's theses' authors on staff and both staff tables from the stored theses, the staff and
-// staff_aliases, and answers how many rows they hold. The caller's
+// Rebuilds both staff tables and the theses' authors on staff from the
+// stored theses, the students, the staff and staff_aliases, and answers how many rows they hold. The caller's
 // transaction must not have opened another writer's guard.
 export const rebuildCommittee = async (client: SqlClient): Promise<number> => {
   await run(client, thesisLockSql);
@@ -103,6 +104,7 @@ export const rebuildCommittee = async (client: SqlClient): Promise<number> => {
     committee += await affected(client, insertCommitteeSql(thesis));
   }
   await run(client, linkMasterAuthorsSql);
+  await run(client, linkBachelorAuthorsSql);
   return committee;
 };
 

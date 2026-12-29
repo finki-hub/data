@@ -12,7 +12,7 @@ import {
 // The room type of the laboratories, which schedules also name "лаб. <name>".
 const laboratory = 'Лабораторија';
 
-const literals = (values: readonly string[]): string =>
+export const literals = (values: readonly string[]): string =>
   values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
 
 // The key two names match by: lower case, inner whitespace collapsed.

@@ -130,6 +130,19 @@ export const thesisCollections: readonly ModelCollection[] = [
     displayTemplate: thesisTemplate,
     fields: [
       ...sharedFields(),
+      m2o('staff', 'staff', {
+        ...imported,
+        alias: {
+          field: 'own_bachelor_thesis',
+          fields: ['title', 'year'],
+          label: "Own bachelor's thesis",
+          readOnly: true,
+          template: '{{title}} ({{year}})',
+        },
+        label: 'Staff member',
+        note: 'The student, where they teach or taught at the faculty: matched by name when they graduated shortly before and no namesake is possible.',
+        template: staffTemplate,
+      }),
       text('submitted', 'Submitted', 'YYYY-MM-DD.'),
       yearField('The year it was submitted, for grouping.'),
       documentField(),

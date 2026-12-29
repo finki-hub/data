@@ -342,8 +342,11 @@ exactly as the timetables' teachers are, so **Staff Names**
 member or an alias rebuilds them. The import answers the names still
 unmatched, most frequent first. The same matching links a master's thesis to
 the **Staff Member** who wrote it (`master_theses.staff`), when they teach or
-taught here. All four tables are written only by the
-import and its rebuild.
+taught here, and a bachelor's thesis (`bachelor_theses.staff`) only when a
+namesake is ruled out: the staff member is a demonstrator or a doctoral
+assistant, or has a linked later master's thesis, and no other bachelor's
+student has the name (or both theses have the same mentor). All four tables
+are written only by the import and its rebuild.
 
 ## Exam schedules
 
