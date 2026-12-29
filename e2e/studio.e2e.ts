@@ -92,11 +92,11 @@ test.beforeAll(async ({ request }) => {
     headers: admin,
   });
   expect(response.ok()).toBe(true);
-  const years = await request.post('/items/academic_years', {
+  // Refused on a retry, which finds the years of the first run.
+  await request.post('/items/academic_years', {
     data: [{ label: '2097/2098' }, { label: '2098/2099' }],
     headers: admin,
   });
-  expect(years.ok()).toBe(true);
   const theses = await request.post('/items/doctoral_dissertations', {
     data: [
       {
@@ -161,7 +161,7 @@ test('the course-history search takes several academic years', async ({
   );
   await page.goto(`/admin/content/moodle_users?bookmark=${bookmark}`);
 
-  await page.getByPlaceholder('any year').click();
+  await page.locator('.years .v-input').click();
   await page.getByText('2097/2098', { exact: true }).click();
   const searched = page.waitForRequest(
     (sent) =>
