@@ -10,7 +10,7 @@ import { enumField, labelledChoices, m2o, required, scalar } from './fields.js';
 // of every exam session (one sheet per day, rooms across, half-hours
 // down) into one row per exam, and matches each exam's name to courses as
 // the timetables' subjects are (by name and through course_aliases). A
-// session with a PDF schedule has no exams.
+// session with a PDF schedule has only the exams loaded for it by hand.
 
 const imported = { readOnly: true } as const;
 

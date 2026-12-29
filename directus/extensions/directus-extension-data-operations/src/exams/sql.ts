@@ -9,8 +9,10 @@ import { courseResolvedSql, key, roomResolvedSql } from '../teaching/sql.js';
 export const examLockSql =
   "SELECT pg_advisory_xact_lock(hashtext('finki_hub.exam_writer'))";
 
-// Every exam session with its schedule file.
-export const sessionFilesSql = `SELECT e."id" AS "session", e."name", f."id" AS "file", f."type", f."filename_download"
+// Every exam session with its schedule file, and whether its exams were
+// stored after the file was uploaded (a replaced file is uploaded again).
+export const sessionFilesSql = `SELECT e."id" AS "session", e."name", f."id" AS "file", f."type", f."filename_download",
+  EXISTS (SELECT 1 FROM "exams" x WHERE x."session" = e."id" AND x."imported_at" > f."uploaded_on") AS "loaded"
 FROM "exam_sessions" e
 JOIN "directus_files" f ON f."id" = e."file"
 ORDER BY e."id"`;
@@ -25,8 +27,8 @@ export const clearExamCoursesSql = 'DELETE FROM "exam_courses"';
 
 export const clearExamRoomsSql = 'DELETE FROM "exam_rooms"';
 
-// Binding: the sessions whose file could not be read, as JSON: their
-// exams stay as the last good file gave them.
+// Binding: the sessions whose exams stay, as JSON: the ones whose file
+// could not be read and the PDFs whose exams were loaded.
 export const clearExamsSql = `DELETE FROM "exams"
 WHERE "session"::text NOT IN (SELECT json_array_elements_text(?::json))`;
 

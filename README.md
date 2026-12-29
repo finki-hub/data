@@ -356,8 +356,10 @@ heading decides), the rooms across the row above the first time, a half-hour
 per row down column A and every exam as a block over its rooms and times;
 a sheet named "По договор" lists the exams held by arrangement. An exam the
 faculty moved beside the rooms, and scheduled nowhere else, keeps its date
-with no time or room. A session
-with a PDF schedule has no exams. A hidden sheet (a leftover of an earlier
+with no time or room. The
+import cannot read a PDF schedule: its session keeps the exams loaded for it
+by hand (the PDFs of 2020/2021 to 2022/2023 were loaded once) until the file
+is replaced. A hidden sheet (a leftover of an earlier
 schedule) is skipped, and so is one that is neither a day nor that list, as
 are the reserved and taken rooms, enrolment days and headings the schedules
 write among the exams. The column "Електро/ Машински" stands for rooms of the

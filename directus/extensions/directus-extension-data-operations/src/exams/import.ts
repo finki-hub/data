@@ -23,9 +23,9 @@ import { readXlsx } from './xlsx.js';
 
 // The exam schedule import: reads the Excel file of every exam session,
 // replaces the stored exams with the ones the files schedule and matches
-// them to courses, all in one transaction. A session with a PDF has no
-// exams; one whose Excel file cannot be read keeps its last exams and is
-// reported.
+// them to courses, all in one transaction. A session with a PDF keeps the
+// exams loaded for that PDF; one whose Excel file cannot be read keeps its
+// last exams and is reported.
 
 // The bytes of a Directus file.
 export type ExamFileSource = (file: string) => Promise<Uint8Array>;
@@ -46,6 +46,8 @@ const sessionRows = z.array(
   z.object({
     file: z.string(),
     filename_download: z.string().nullable(),
+    // Whether its exams are newer than its file.
+    loaded: z.boolean(),
     name: z.string(),
     session: z.coerce.number().int(),
     type: z.string().nullable(),
@@ -86,7 +88,8 @@ const messageOf = (error: unknown): string =>
 
 type SessionExams = {
   readonly failed: readonly string[];
-  readonly failedSessions: readonly number[];
+  // The sessions whose stored exams stay.
+  readonly kept: readonly number[];
   readonly rows: ReadonlyArray<ExamRow & { readonly session: number }>;
   readonly sessions: number;
 };
@@ -96,11 +99,14 @@ const readSessions = async (
   source: ExamFileSource,
 ): Promise<SessionExams> => {
   const failed: string[] = [];
-  const failedSessions: number[] = [];
+  const kept: number[] = [];
   const rows: Array<ExamRow & { readonly session: number }> = [];
   let read = 0;
   for (const session of sessions) {
     if (!isExcel(session.type, session.filename_download)) {
+      if (session.loaded) {
+        kept.push(session.session);
+      }
       continue;
     }
     try {
@@ -114,10 +120,10 @@ const readSessions = async (
       read += 1;
     } catch (error) {
       failed.push(`${session.name}: ${messageOf(error)}`);
-      failedSessions.push(session.session);
+      kept.push(session.session);
     }
   }
-  return { failed, failedSessions, rows, sessions: read };
+  return { failed, kept, rows, sessions: read };
 };
 
 // Imports every session's file and records what it could not read in
@@ -136,7 +142,7 @@ export const runExamImport = async (
     await openGuard(client, 'exams');
     await run(client, clearExamCoursesSql);
     await run(client, clearExamRoomsSql);
-    await run(client, clearExamsSql, [json(read.failedSessions.map(String))]);
+    await run(client, clearExamsSql, [json(read.kept.map(String))]);
     const exams = await affected(client, insertExamsSql, [json(read.rows)]);
     const unmatched = await rebuildExamCourses(client);
     const issues = [
