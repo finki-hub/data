@@ -9,9 +9,18 @@
   "dependencies": {
     "@directus/extensions-sdk": "^18.1.3",
     "@directus/types": "20.0.0",
-    "posthog-node": "^6.13.5",
+    "posthog-node": "^6.14.0",
     "vue": "3.5.43",
     "zod": "^4.6.7"
+  },
+  "overrides": {
+    "@directus/composables": {
+      "axios": "^1.23.0"
+    },
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   },
   "directus:extension": {
     "type": "bundle",
