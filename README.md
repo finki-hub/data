@@ -359,7 +359,9 @@ heading decides), the rooms across the row above the first time, a half-hour
 per row down column A and every exam as a block over its rooms and times;
 a sheet named "По договор" lists the exams held by arrangement. An exam the
 faculty moved beside the rooms, and scheduled nowhere else, keeps its date
-with no time or room. The
+with no time or room. One file
+can schedule two sessions (June and September 2023), a day of each on a
+sheet ("13.6 и 21.8.2023"): each session takes its own days. The
 import cannot read a PDF schedule: its session keeps the exams loaded for it
 by hand (the PDFs of 2020/2021 to 2022/2023 were loaded once) until the file
 is replaced. A hidden sheet (a leftover of an earlier

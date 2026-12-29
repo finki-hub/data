@@ -110,7 +110,10 @@ const readSessions = async (
       continue;
     }
     try {
-      const { exams } = parseSchedule(readXlsx(await source(session.file)));
+      const { exams } = parseSchedule(
+        readXlsx(await source(session.file)),
+        session.name,
+      );
       if (exams.length === 0) {
         throw new Error('no exams found');
       }
