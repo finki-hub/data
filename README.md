@@ -911,18 +911,23 @@ These steps replace the whole database. If the current one can still be read,
 run `/root/directus/backup.sh` first. On a new host, first put the Compose file
 and the env files back and start `db` with `docker compose up -d db`.
 
-1. Pick a backup. The last 7 days are in `/root/directus/backups`; older ones
-   are in the bucket, under `daily/` and `weekly/`:
+1. Pick a backup by the time in its name. The last 7 days are in
+   `/root/directus/backups`:
 
    ```sh
    cd /root/directus
+   stamp=20261229T023610Z # the one to restore
+   ```
+
+   Copy an older one from the bucket, where it is under `daily/` or `weekly/`:
+
+   ```sh
    set -a; . ./backup.env; set +a
    export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
      RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
      RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT"
    rclone lsf "r2:$R2_BUCKET/daily/"
-   stamp=20261229T023610Z # the one to restore
    rclone copy "r2:$R2_BUCKET/daily/directus-$stamp.dump" backups/
    rclone copy "r2:$R2_BUCKET/daily/uploads-$stamp.tar.zst" backups/
    ```
@@ -930,17 +935,27 @@ and the env files back and start `db` with `docker compose up -d db`.
 2. On a new host, create the `ask_reader` login as shown above. A dump does not
    contain logins, and the restore stops without it.
 
-3. Restore the database and the uploads:
+3. Restore the database and the uploads. The timers use the database, so they
+   are stopped meanwhile; on a new host, leave out both `systemctl` lines. If a
+   command fails, the rest do not run and Directus stays stopped, because it
+   would set up a new, empty instance in an empty database. Fix the cause and
+   run it all again:
 
    ```sh
-   docker compose stop directus
-   docker compose exec -T db dropdb -U directus --if-exists --force directus
-   docker compose exec -T db createdb -U directus directus
-   docker compose exec -T db pg_restore -U directus -d directus --exit-on-error \
-     < "backups/directus-$stamp.dump"
-   zstd -dc "backups/uploads-$stamp.tar.zst" \
-     | docker run --rm -i -v directus_uploads:/uploads alpine:3.22 tar -C /uploads -xf -
-   docker compose up -d
+   (
+     set -euo pipefail
+     ls "backups/directus-$stamp.dump" "backups/uploads-$stamp.tar.zst"
+     systemctl stop directus-ask-views.timer directus-watch.timer
+     docker compose stop directus
+     docker compose exec -T db dropdb -U directus --if-exists --force directus
+     docker compose exec -T db createdb -U directus directus
+     docker compose exec -T db pg_restore -U directus -d directus --exit-on-error \
+       < "backups/directus-$stamp.dump"
+     zstd -dc "backups/uploads-$stamp.tar.zst" \
+       | docker run --rm -i -v directus_uploads:/uploads alpine:3.22 tar -C /uploads -xf -
+     docker compose up -d
+     systemctl start directus-ask-views.timer directus-watch.timer
+   )
    ```
 
 4. Check that `/server/ping` answers and that Studio shows the data.
