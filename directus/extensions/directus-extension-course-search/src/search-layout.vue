@@ -30,8 +30,9 @@ function changeStudents(event: Event) {
   controller.setStudents((event.target as HTMLInputElement).checked);
 }
 
-function changeYear(event: Event) {
-  controller.setYear((event.target as HTMLSelectElement).value);
+// The select gives null once the last year is unpicked.
+function changeYears(years: null | string[]) {
+  controller.setYears(years ?? []);
 }
 
 // Every user matching the criteria.
@@ -133,36 +134,39 @@ async function readCsv() {
             </option>
           </select></label
         >
+        <div class="years">
+          <span id="years-label">Active in</span>
+          <v-select
+            :model-value="controller.pickedYears"
+            :items="
+              controller.years.map((year) => ({ text: year, value: year }))
+            "
+            multiple
+            show-deselect
+            placeholder="any year"
+            aria-labelledby="years-label"
+            @update:model-value="changeYears"
+          />
+        </div>
         <label
-          >Active in
-          <select
-            :value="controller.year"
-            @change="changeYear"
-          >
-            <option value="">any year</option>
-            <option
-              v-for="year in controller.years"
-              :key="year"
-              :value="year"
-            >
-              {{ year }}
-            </option>
-          </select></label
-        >
-        <label v-if="controller.match === 'course' && controller.year"
+          v-if="controller.match === 'course' && controller.pickedYears.length"
           ><input
             type="checkbox"
             :checked="controller.inYear"
             @change="changeInYear"
-          />Has these courses in that year</label
+          />Has these courses in
+          {{
+            controller.pickedYears.length === 1 ? 'that year' : 'those years'
+          }}</label
         >
         <p>
           Students leaves out staff and outside mail addresses; an account
           without a visible address stays. Group keeps the accounts linked to a
           student of that group: the year of enrollment, which the index
-          number's first two digits tell. Active in a year means a Moodle course
-          counted for that academic year; by course, Has these courses in that
-          year asks the same of every course in Has all these courses.
+          number's first two digits tell. Active in keeps the accounts with a
+          Moodle course counted for any of the picked academic years; by course,
+          Has these courses in those years asks the same of every course in Has
+          all these courses.
         </p>
       </fieldset>
 
@@ -408,6 +412,15 @@ p {
   );
   color: var(--theme--foreground);
   font: inherit;
+}
+.years {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.years :deep(.v-select),
+.years :deep(.v-input) {
+  width: 260px;
 }
 .narrow select:focus-visible {
   outline: 2px solid var(--theme--primary);

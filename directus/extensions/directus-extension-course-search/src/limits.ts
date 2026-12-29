@@ -19,3 +19,6 @@ export const searchLength = 1_000;
 
 // Characters of an academic year, such as 2025/2026.
 export const yearLength = 20;
+
+// Academic years a search is narrowed to.
+export const yearLimit = 50;

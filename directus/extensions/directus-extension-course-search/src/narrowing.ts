@@ -5,7 +5,7 @@ import { z } from 'zod';
 type Reader = (query: Record<string, unknown>) => Promise<readonly unknown[]>;
 
 // The two narrowings of Search beside the courses: students only, and
-// active in an academic year.
+// active in any of the picked academic years.
 
 // The mail domain of student accounts.
 export const studentMailDomain = '@students.finki.ukim.mk';
@@ -21,13 +21,14 @@ export const studentsOnlyCondition: Filter = {
   ],
 };
 
-// Active in a year: a history line the last count counted for that
-// academic year, for any course. A line no rule counts places no one in a
-// year.
-export const activeInYearCondition = (year: string): Filter => ({
+// Active in any of the years: a history line the last count counted for one
+// of them, for any course. A line no rule counts places no one in a year.
+export const activeInYearsCondition = (years: readonly string[]): Filter => ({
   history_memberships: {
     _some: {
-      entry: { counted_for: { academic_year: { label: { _eq: year } } } },
+      entry: {
+        counted_for: { academic_year: { label: { _in: [...years] } } },
+      },
     },
   },
 });
@@ -43,25 +44,30 @@ type Criteria = {
   readonly include: readonly string[];
   readonly inYear?: boolean;
   readonly match?: string;
-  readonly year?: null | string | undefined;
+  readonly years?: readonly string[];
 };
 
-// The year the required courses must be taken in, when the criteria ask
+// The years the required courses must be taken in, when the criteria ask
 // for it: by course, with a year and at least one required course.
-export const courseYear = (criteria: Criteria): string | undefined =>
-  criteria.match === 'course' &&
-  criteria.inYear === true &&
-  criteria.year &&
-  criteria.include.length > 0
-    ? criteria.year
+export const courseYears = ({
+  include,
+  inYear,
+  match,
+  years = [],
+}: Criteria): readonly string[] | undefined =>
+  match === 'course' &&
+  inYear === true &&
+  years.length > 0 &&
+  include.length > 0
+    ? years
     : undefined;
 
 // The history lines the last count counted for each of these courses in
-// this academic year.
-export const linesInYear = async (
+// any of these academic years.
+export const linesInYears = async (
   read: Reader,
   courses: readonly string[],
-  year: string,
+  years: readonly string[],
 ): Promise<Map<string, Array<number | string>>> => {
   const rows = countedRows.parse(
     await read({
@@ -69,7 +75,7 @@ export const linesInYear = async (
       filter: {
         _and: [
           { course: { name: { _in: [...courses] } } },
-          { academic_year: { label: { _eq: year } } },
+          { academic_year: { label: { _in: [...years] } } },
         ],
       },
       limit: -1,

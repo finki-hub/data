@@ -752,6 +752,7 @@ describe('CSV export', () => {
       match: 'line',
       sort: 'Name',
       students: false,
+      years: [],
     });
   });
 });
