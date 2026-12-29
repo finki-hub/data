@@ -107,6 +107,7 @@ const sessions = [
   {
     file: 'file-pdf',
     filename_download: 'leten.pdf',
+    loaded: false,
     name: 'PDF',
     session: 1,
     type: 'application/pdf',
@@ -114,6 +115,7 @@ const sessions = [
   {
     file: 'file-good',
     filename_download: 'kol.xlsx',
+    loaded: true,
     name: 'Good',
     session: 2,
     type: excel,
@@ -121,9 +123,18 @@ const sessions = [
   {
     file: 'file-broken',
     filename_download: 'broken.xlsx',
+    loaded: true,
     name: 'Broken',
     session: 3,
     type: excel,
+  },
+  {
+    file: 'file-pdf-loaded',
+    filename_download: 'zimski.pdf',
+    loaded: true,
+    name: 'Loaded PDF',
+    session: 4,
+    type: 'application/pdf',
   },
 ];
 
@@ -513,7 +524,7 @@ describe('the schedule parser', () => {
 });
 
 describe('the exam schedule import', () => {
-  test('reads the Excel sessions, keeps a broken one and rebuilds the matches', async () => {
+  test('reads the Excel sessions, keeps a broken one and a loaded PDF, and rebuilds the matches', async () => {
     const { database, transactions } = fakeDatabase();
     const summary = await runExamImport(database, source);
 
@@ -544,7 +555,7 @@ describe('the exam schedule import', () => {
       clearExamIssuesSql,
       insertExamIssuesSql,
     ]);
-    expect(log[4]?.bindings).toEqual(['["3"]']);
+    expect(log[4]?.bindings).toEqual(['["3","4"]']);
     // Without the discovery only the session file issues are read again.
     expect(log[14]?.bindings).toEqual(['["session_file"]']);
     expect(JSON.parse(z.string().parse(log[15]?.bindings[0]))).toEqual([
