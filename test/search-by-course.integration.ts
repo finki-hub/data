@@ -235,24 +235,36 @@ test('leaves out anyone who took an excluded course', async () => {
 });
 
 test('active in a year: any course counted for it, beside the required ones', async () => {
-  assert.deepEqual(await names({ include: [courseA], year: later }), [
+  assert.deepEqual(await names({ include: [courseA], years: [later] }), [
     'Search A And C',
     'Search A Only',
     'Search Both Split',
   ]);
+  assert.deepEqual(
+    await names({ include: [courseA], years: [earlier, later] }),
+    await names({ include: [courseA] }),
+  );
 });
 
 test('the required courses in that year, marking only that year', async () => {
   assert.deepEqual(
-    await names({ include: [courseA, courseB], inYear: true, year: earlier }),
+    await names({
+      include: [courseA, courseB],
+      inYear: true,
+      years: [earlier],
+    }),
     ['Search Both Same Year'],
   );
-  const found = await search({ include: [courseA], inYear: true, year: later });
+  const found = await search({
+    include: [courseA],
+    inYear: true,
+    years: [later],
+  });
   assert.deepEqual(found, [
     { matched: [line(courseA, later)], Name: 'Search A Only' },
   ]);
   assert.deepEqual(
-    await names({ include: [courseC], inYear: true, year: earlier }),
+    await names({ include: [courseC], inYear: true, years: [earlier] }),
     [],
   );
 });

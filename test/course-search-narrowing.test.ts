@@ -14,14 +14,14 @@ import {
   entryCondition,
 } from '../directus/extensions/directus-extension-course-search/src/history.js';
 import {
-  activeInYearCondition,
-  courseYear,
-  linesInYear,
+  activeInYearsCondition,
+  courseYears,
+  linesInYears,
   studentsOnlyCondition,
   yearNames,
 } from '../directus/extensions/directus-extension-course-search/src/narrowing.js';
 
-// Search narrowed to students, or to the users active in an academic year.
+// Search narrowed to students, or to the users active in the picked academic years.
 
 const base = { exclude: [], include: [], page: 1 };
 
@@ -42,36 +42,38 @@ describe('Search narrowing', () => {
     });
   });
 
-  test('places a user in a year by the lines counted for it', () => {
-    expect(activeInYearCondition('2025/2026')).toEqual({
+  test('places a user in any of the years by the lines counted for them', () => {
+    expect(activeInYearsCondition(['2025/2026', '2024/2025'])).toEqual({
       history_memberships: {
         _some: {
           entry: {
-            counted_for: { academic_year: { label: { _eq: '2025/2026' } } },
+            counted_for: {
+              academic_year: { label: { _in: ['2025/2026', '2024/2025'] } },
+            },
           },
         },
       },
     });
   });
 
-  test('asks for the courses in the year only by course, with a year and a required course', () => {
+  test('asks for the courses in the years only by course, with a year and a required course', () => {
     const criteria = {
       include: ['A'],
       inYear: true,
       match: 'course',
-      year: '2025/2026',
+      years: ['2025/2026', '2024/2025'],
     };
 
-    expect(courseYear(criteria)).toBe('2025/2026');
-    expect(courseYear({ ...criteria, inYear: false })).toBeUndefined();
-    expect(courseYear({ ...criteria, match: 'line' })).toBeUndefined();
-    expect(courseYear({ ...criteria, year: null })).toBeUndefined();
-    expect(courseYear({ ...criteria, include: [] })).toBeUndefined();
+    expect(courseYears(criteria)).toEqual(['2025/2026', '2024/2025']);
+    expect(courseYears({ ...criteria, inYear: false })).toBeUndefined();
+    expect(courseYears({ ...criteria, match: 'line' })).toBeUndefined();
+    expect(courseYears({ ...criteria, years: [] })).toBeUndefined();
+    expect(courseYears({ ...criteria, include: [] })).toBeUndefined();
   });
 
-  test("reads each course's lines of the year", async () => {
+  test("reads each course's lines of the years", async () => {
     const queries: unknown[] = [];
-    const lines = await linesInYear(
+    const lines = await linesInYears(
       (query) => {
         queries.push(query);
         return Promise.resolve([
@@ -81,7 +83,7 @@ describe('Search narrowing', () => {
         ]);
       },
       ['A', 'B'],
-      '2025/2026',
+      ['2025/2026', '2024/2025'],
     );
 
     expect(Object.fromEntries(lines)).toEqual({ A: [1, 2], B: [7] });
@@ -91,7 +93,9 @@ describe('Search narrowing', () => {
         filter: {
           _and: [
             { course: { name: { _in: ['A', 'B'] } } },
-            { academic_year: { label: { _eq: '2025/2026' } } },
+            {
+              academic_year: { label: { _in: ['2025/2026', '2024/2025'] } },
+            },
           ],
         },
         limit: -1,
@@ -130,39 +134,47 @@ describe('Search narrowing', () => {
     });
     expect(
       buildSearchQuery(
-        { ...criteria, students: true, year: '2025/2026' },
+        { ...criteria, students: true, years: ['2025/2026'] },
         { ids: [3] },
       ).filter,
     ).toEqual({
       _and: [
         { id: { _in: [3] } },
         studentsOnlyCondition,
-        activeInYearCondition('2025/2026'),
+        activeInYearsCondition(['2025/2026']),
         courseCondition('A'),
       ],
     });
   });
 
   test('reads every user and any year by default', () => {
-    expect(criteriaSchema.parse(base)).toMatchObject({ students: false });
-    expect(criteriaSchema.parse(base).year).toBeUndefined();
+    expect(criteriaSchema.parse(base)).toMatchObject({
+      students: false,
+      years: [],
+    });
     expect(
-      criteriaSchema.parse({ ...base, students: true, year: '2025/2026' }),
-    ).toMatchObject({ students: true, year: '2025/2026' });
+      criteriaSchema.parse({ ...base, students: true, years: ['2025/2026'] }),
+    ).toMatchObject({ students: true, years: ['2025/2026'] });
   });
 
   test('refuses a students flag that is not a boolean and a bad year', () => {
     expect(refusal({ ...base, students: 'yes' })).toBe(
       'Invalid criteria: students: expected true or false',
     );
-    expect(refusal({ ...base, year: '' })).toBe(
-      'Invalid criteria: year: empty',
+    expect(refusal({ ...base, years: [''] })).toBe(
+      'Invalid criteria: years.0: empty',
     );
-    expect(refusal({ ...base, year: 'x'.repeat(21) })).toBe(
-      'Invalid criteria: year: max 20 characters',
+    expect(refusal({ ...base, years: ['x'.repeat(21)] })).toBe(
+      'Invalid criteria: years.0: max 20 characters',
     );
-    expect(refusal({ ...base, year: 2_025 })).toBe(
-      'Invalid criteria: year: expected an academic year',
+    expect(refusal({ ...base, years: [2_025] })).toBe(
+      'Invalid criteria: years.0: expected an academic year',
+    );
+    expect(refusal({ ...base, years: '2025/2026' })).toBe(
+      'Invalid criteria: years: expected a list of academic years',
+    );
+    expect(refusal({ ...base, years: 'x'.repeat(51).split('') })).toBe(
+      'Invalid criteria: years: max 50 years',
     );
   });
 

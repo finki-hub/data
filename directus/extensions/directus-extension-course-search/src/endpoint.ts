@@ -28,9 +28,9 @@ import {
 } from './history.js';
 import { mailName, nameMatcher, nameWords } from './name-match.js';
 import {
-  activeInYearCondition,
-  courseYear,
-  linesInYear,
+  activeInYearsCondition,
+  courseYears,
+  linesInYears,
   studentsOnlyCondition,
   yearNames,
 } from './narrowing.js';
@@ -99,7 +99,7 @@ type SearchCriteria = {
   readonly match?: MatchMode;
   readonly search?: null | string | undefined;
   readonly students?: boolean;
-  readonly year?: null | string | undefined;
+  readonly years?: readonly string[];
 };
 
 // Directus's own error body: one error, its code in `extensions`.
@@ -137,13 +137,13 @@ export const nameMatchIds = async (
   }
 };
 
-// The history lines of each required course in the criteria's year
-// (courseYear).
+// The history lines of each required course in the criteria's years
+// (courseYears).
 type YearLines = ReadonlyMap<string, ReadonlyArray<number | string>>;
 
 // The search query, narrowed to `ids` when a name query picked them. With
-// `yearLines`, a required course matches only through its lines of that
-// year.
+// `yearLines`, a required course matches only through its lines of those
+// years.
 export const buildSearchQuery = (
   criteria: SearchCriteria,
   {
@@ -171,7 +171,9 @@ export const buildSearchQuery = (
         ...(ids ? [{ id: { _in: [...ids] } }] : []),
         ...(criteria.students ? [studentsOnlyCondition] : []),
         ...(criteria.group ? [groupCondition(criteria.group)] : []),
-        ...(criteria.year ? [activeInYearCondition(criteria.year)] : []),
+        ...(criteria.years && criteria.years.length > 0
+          ? [activeInYearsCondition(criteria.years)]
+          : []),
         ...criteria.include.map(required),
         ...criteria.exclude.map(excluded),
       ],
@@ -184,7 +186,7 @@ type MatchCriteria = Pick<SearchCriteria, 'include' | 'match'>;
 
 // The fields and deep query of a result page. By course, they also bring
 // each user's memberships whose line counts for a picked course (in the
-// year, with `yearLines`), so the page can mark the lines that matched.
+// years, with `yearLines`), so the page can mark the lines that matched.
 export const matchedLinesQuery = (
   criteria: MatchCriteria,
   yearLines?: YearLines,
@@ -438,28 +440,28 @@ export default defineEndpoint((router, { env, getSchema, services }) => {
     }
   });
 
-  // The history lines of each required course in the criteria's year, or
+  // The history lines of each required course in the criteria's years, or
   // undefined when the criteria do not ask for one.
   const readYearLines = async (
     accountability: Accountability | undefined,
     criteria: Criteria,
   ): Promise<undefined | YearLines> => {
-    const year = courseYear(criteria);
-    if (year === undefined) return undefined;
+    const years = courseYears(criteria);
+    if (years === undefined) return undefined;
     const lines = new services.ItemsService('moodle_counted_lines', {
       accountability,
       schema: await getSchema(),
     });
-    return linesInYear(
+    return linesInYears(
       (query) => lines.readByQuery(query),
       criteria.include,
-      year,
+      years,
     );
   };
 
-  // The caller's Moodle users, the query of the criteria and the year's
+  // The caller's Moodle users, the query of the criteria and the years'
   // lines, or undefined when a name query picks no one or a required course
-  // has no line in the year.
+  // has no line in the years.
   const searchQuery = async (
     accountability: Accountability | undefined,
     criteria: Criteria,

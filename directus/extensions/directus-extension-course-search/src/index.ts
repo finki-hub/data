@@ -54,9 +54,9 @@ export type SearchController = {
   readonly group: string;
   readonly groups: string[];
   readonly groupsError: string | null;
-  // The academic year a user must be active in; empty for any year.
-  readonly year: string;
-  // By course, the required courses only in that year.
+  // The academic years a user must be active in one of; none for any year.
+  readonly pickedYears: string[];
+  // By course, the required courses only in those years.
   readonly inYear: boolean;
   readonly years: string[];
   readonly courses: string[];
@@ -87,7 +87,7 @@ export type SearchController = {
   readonly setSort: (sort: SearchController['sort']) => void;
   readonly setStudents: (students: boolean) => void;
   readonly setGroup: (group: string) => void;
-  readonly setYear: (year: string) => void;
+  readonly setYears: (years: string[]) => void;
   readonly setInYear: (inYear: boolean) => void;
 };
 
@@ -110,7 +110,7 @@ const layout = defineLayout({
     const sort = ref<SearchController['sort']>('Name');
     const students = ref(false);
     const group = ref('');
-    const year = ref('');
+    const pickedYears = ref<string[]>([]);
     const inYear = ref(false);
     const total = ref(0);
     const loading = ref(false);
@@ -129,7 +129,10 @@ const layout = defineLayout({
       sort: sort.value,
       students: students.value,
       ...(group.value && { group: group.value }),
-      ...(year.value && { inYear: inYear.value, year: year.value }),
+      ...(pickedYears.value.length > 0 && {
+        inYear: inYear.value,
+        years: pickedYears.value,
+      }),
       search: props.search,
       filter: props.filter,
     }));
@@ -168,7 +171,7 @@ const layout = defineLayout({
       exclude.value = [];
       students.value = false;
       group.value = '';
-      year.value = '';
+      pickedYears.value = [];
       inYear.value = false;
       page.value = 1;
     };
@@ -218,7 +221,7 @@ const layout = defineLayout({
         group,
         groups: groupList.groups,
         groupsError: groupList.groupsError,
-        year,
+        pickedYears,
         inYear,
         years: yearList.years,
         total,
@@ -267,9 +270,9 @@ const layout = defineLayout({
           applyName();
           group.value = value;
         },
-        setYear: (value: string) => {
+        setYears: (value: string[]) => {
           applyName();
-          year.value = value;
+          pickedYears.value = value;
         },
         setInYear: (value: boolean) => {
           applyName();
@@ -284,7 +287,7 @@ const layout = defineLayout({
               0 ||
             students.value ||
             group.value !== '' ||
-            year.value !== '',
+            pickedYears.value.length > 0,
         ),
         // The page header's own criteria that narrow the search too.
         nativeCriteria: computed(() => [

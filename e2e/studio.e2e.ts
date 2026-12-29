@@ -92,6 +92,11 @@ test.beforeAll(async ({ request }) => {
     headers: admin,
   });
   expect(response.ok()).toBe(true);
+  // Refused on a retry, which finds the years of the first run.
+  await request.post('/items/academic_years', {
+    data: [{ label: '2097/2098' }, { label: '2098/2099' }],
+    headers: admin,
+  });
   const theses = await request.post('/items/doctoral_dissertations', {
     data: [
       {
@@ -145,6 +150,34 @@ test('the course-history search finds users by the courses they took', async ({
 
   await remove.click();
   await expect(remove).toHaveCount(0);
+});
+
+test('the course-history search takes several academic years', async ({
+  page,
+}) => {
+  const bookmark = await firstId(
+    page.request,
+    '/presets?fields=id&filter[bookmark][_eq]=Search&filter[collection][_eq]=moodle_users',
+  );
+  await page.goto(`/admin/content/moodle_users?bookmark=${bookmark}`);
+
+  await page.locator('.years .v-input').click();
+  await page.getByText('2097/2098', { exact: true }).click();
+  const searched = page.waitForRequest(
+    (sent) =>
+      sent.url().endsWith('/finki-hub-course-history/search') &&
+      (sent.postData() ?? '').includes('2098/2099'),
+  );
+  await page.getByText('2098/2099', { exact: true }).click();
+  const request = await searched;
+
+  expect(request.postDataJSON()).toMatchObject({
+    years: ['2097/2098', '2098/2099'],
+  });
+  // No user has a counted line, so no one was active in either year.
+  await expect(
+    page.getByRole('heading', { name: 'No matching users' }),
+  ).toBeVisible();
 });
 
 test('the thesis search finds theses by title and mentor in Latin', async ({

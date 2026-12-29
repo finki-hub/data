@@ -118,12 +118,12 @@ variants, English names and Moodle course links, so Search agrees with the
 enrollment counts. By Moodle course name, a name matches only that exact
 history line. Each result marks the history lines that matched. **Students**
 leaves out staff and outside mail addresses (an account without a visible
-address stays: most are students who hide it), and **Active in** a year
-keeps the users with a Moodle course counted for that academic year. By
-course, **Has these courses in that year** asks the same of every required
-course. The name field also takes an index number or its start (`2210`
-finds every index number starting with it), and **Group** keeps the
-accounts of the students of one group (the enrollment year, or Стари and
+address stays: most are students who hide it), and **Active in** one
+or more years keeps the users with a Moodle course counted for any of those
+academic years. By course, **Has these courses in those years** asks the
+same of every required course. The name field also takes an index number or
+its start (`2210` finds every index number starting with it), and **Group**
+keeps the accounts of the students of one group (the enrollment year, or Стари and
 Екстерни), both through Student Moodle links (below). Each result names the
 index number and group of the students linked to it, and the CSV export
 carries them. The main collections:

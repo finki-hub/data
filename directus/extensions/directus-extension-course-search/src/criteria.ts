@@ -6,6 +6,7 @@ import {
   nameLength,
   searchLength,
   yearLength,
+  yearLimit,
 } from './limits.js';
 import { nativeFilter } from './native-filter.js';
 
@@ -38,7 +39,7 @@ export const criteriaSchema = z.object({
   search: z.string().max(searchLength).nullish(),
   sort: z.enum(sorts).default('Name'),
   students: z.boolean().default(false),
-  year: z.string().min(1).max(yearLength).nullish(),
+  years: z.array(z.string().min(1).max(yearLength)).max(yearLimit).default([]),
 });
 
 // An export takes every matching user, so its criteria have no page.
@@ -117,7 +118,12 @@ const reasons: Readonly<Record<Field, (issue: Issue) => string>> = {
   sort: () =>
     `expected ${sorts.slice(0, -1).join(', ')} or ${sorts.slice(-1).join('')}`,
   students: () => 'expected true or false',
-  year: (issue) => {
+  years: (issue) => {
+    if (issue.path.length === 1) {
+      return issue.code === 'too_big'
+        ? `max ${String(yearLimit)} years`
+        : 'expected a list of academic years';
+    }
     if (issue.code === 'too_small') return 'empty';
     return issue.code === 'too_big'
       ? `max ${String(yearLength)} characters`
