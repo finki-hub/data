@@ -282,6 +282,10 @@ describe('the Excel reader', () => {
   });
 });
 
+// A day of one exam in one room.
+const daySheet = (name: string, title: string): Sheet =>
+  sheetOf(name, { B1: 'Б1', ...times(2, 4), B2: title });
+
 describe('the schedule parser', () => {
   test.each([
     // A typo in the name's year, and one in the heading's.
@@ -494,6 +498,32 @@ describe('the schedule parser', () => {
       ['.Безжични и мобилни системи', 'Безжични и мобилни системи'],
       ['Веројатност и статистика', 'Веројатност и статистика'],
     ]);
+  });
+
+  test('gives each session its own days of a file they share', () => {
+    const sheets = [
+      daySheet('13.6 и 21.8.2023', 'Прв испит'),
+      daySheet('11.9.2023', 'Втор испит'),
+      daySheet('4.7.2023', 'Трет испит'),
+    ];
+    const days = (session?: string) =>
+      parseSchedule(sheets, session).exams.map(({ date, title }) => [
+        date,
+        title,
+      ]);
+
+    expect(days('2022/2023 Јуни')).toEqual([
+      ['2023-06-13', 'Прв испит'],
+      ['2023-07-04', 'Трет испит'],
+    ]);
+    expect(days('2022/2023 Септември')).toEqual([
+      ['2023-08-21', 'Прв испит'],
+      ['2023-09-11', 'Втор испит'],
+    ]);
+    // A file of one session keeps every day, whatever the month.
+    expect(parseSchedule(sheets.slice(1), '2022/2023 Јуни').exams).toHaveLength(
+      2,
+    );
   });
 
   test('reads written times and skips a sheet that is neither a day nor a list', () => {

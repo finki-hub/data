@@ -40,6 +40,15 @@ const whitespace = /(?<!\s)\s+/gu;
 const notes = /(?<!\s)\s*\([^()]*\)/gu;
 const letters = /\p{Letter}.*\p{Letter}/u;
 const datePattern = /(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{4})/u;
+// A sheet that schedules one day of each of two sessions, the earlier
+// without its year ("13.6 и 21.8.2023").
+const twoDaysPattern =
+  /(?<day>\d{1,2})\.(?<month>\d{1,2})\s+и\s+\d{1,2}\.\d{1,2}\.(?<year>\d{4})/u;
+// The months the sessions that can share a file are held in.
+const sharedMonths = [
+  { months: [6, 7], session: /јуни/iu },
+  { months: [8, 9], session: /септември/iu },
+] as const;
 // Monday first, as Temporal counts the days of a week.
 const weekdays = [
   'понеделник',
@@ -114,8 +123,8 @@ type Day = {
   readonly year: number;
 };
 
-const dayIn = (text: string): Day | null => {
-  const groups = datePattern.exec(text)?.groups;
+const dayIn = (text: string, pattern = datePattern): Day | null => {
+  const groups = pattern.exec(text)?.groups;
   return groups === undefined
     ? null
     : {
@@ -139,7 +148,7 @@ const givesWeekday = (heading: string, date: Day): boolean => {
 // The day a sheet schedules, from its name or else its first cell. When the
 // two differ only in the year, a typo in one of them, the weekday the first
 // cell gives ("16.06.2026 (Вторник)") tells which is right.
-const dayOf = (sheet: Sheet): null | string => {
+const dayOf = (sheet: Sheet): Day | null => {
   const heading = String(sheet.cells.get(cellKey(1, 1)) ?? '');
   const named = dayIn(sheet.name);
   const headed = dayIn(heading);
@@ -149,8 +158,33 @@ const dayOf = (sheet: Sheet): null | string => {
     named.month === headed.month &&
     !givesWeekday(heading, named) &&
     givesWeekday(heading, headed);
-  const date = mistyped ? headed : (named ?? headed);
-  return date !== null && isDay(date)
+  return mistyped ? headed : (named ?? headed);
+};
+
+// The months of the session when its file schedules another one too, or
+// undefined when the whole file is the session's.
+const monthsIn = (
+  sheets: readonly Sheet[],
+  session: string,
+): readonly number[] | undefined =>
+  sheets.some(({ name }) => twoDaysPattern.test(name))
+    ? sharedMonths.find((shared) => shared.session.test(session))?.months
+    : undefined;
+
+// The day a sheet schedules in the session (YYYY-MM-DD): of a file of two
+// sessions, the one in the session's months, if any.
+const dateOf = (
+  sheet: Sheet,
+  months: readonly number[] | undefined,
+): null | string => {
+  const day = dayOf(sheet);
+  const date =
+    months === undefined
+      ? day
+      : [dayIn(sheet.name, twoDaysPattern), day].find(
+          (found) => found !== null && months.includes(found.month),
+        );
+  return date && isDay(date)
     ? `${String(date.year)}-${pad(date.month)}-${pad(date.day)}`
     : null;
 };
@@ -396,7 +430,13 @@ const arrangementSheet = (sheet: Sheet): ExamRow[] => {
   }));
 };
 
-export const parseSchedule = (sheets: readonly Sheet[]): ParsedSchedule => {
+// The exams of a workbook. One file can schedule two sessions: the name of
+// the session takes only its days.
+export const parseSchedule = (
+  sheets: readonly Sheet[],
+  session = '',
+): ParsedSchedule => {
+  const months = monthsIn(sheets, session);
   const exams: ExamRow[] = [];
   const skipped: string[] = [];
   for (const sheet of sheets) {
@@ -404,7 +444,7 @@ export const parseSchedule = (sheets: readonly Sheet[]): ParsedSchedule => {
       exams.push(...arrangementSheet(sheet));
       continue;
     }
-    const date = dayOf(sheet);
+    const date = dateOf(sheet, months);
     const rows = date === null ? null : daySheet(sheet, date);
     if (rows === null) {
       skipped.push(sheet.name);
