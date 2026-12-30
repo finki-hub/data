@@ -435,6 +435,8 @@ test('a replaced schedule records what it changed, with the courses', async () =
     ],
   );
   const [added, removed] = rows;
+  assert.ok(added);
+  assert.ok(removed);
   assert.equal(added.date_before, null);
   assert.equal(removed.date, null);
   assert.equal(added.date, removed.date_before);
