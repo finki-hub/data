@@ -116,7 +116,8 @@ type AttentionView = StatusView['attention'];
 // Every problem Needs attention lists: failed calculations, stopped
 // imports, unmatched timetable names, faculty structure and exam import
 // issues, uncounted
-// look-alike Moodle courses, older ones that would fill a gap year and
+// look-alike Moodle courses, older ones that would fill a gap year, likely
+// names of unnamed demonstrators and
 // unmatched names on recent theses.
 export const attentionTotal = (status: StatusView): number =>
   status.domains.filter(({ state }) => state === 'failed').length +
@@ -126,6 +127,7 @@ export const attentionTotal = (status: StatusView): number =>
   status.attention.exams.count +
   status.attention.students.count +
   status.attention.thesisStudents.count +
+  status.attention.likelyTeachers.count +
   status.attention.lookalikes.count +
   status.attention.gaps.count +
   status.attention.theses.count;

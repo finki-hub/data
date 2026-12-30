@@ -94,6 +94,19 @@ const attentionView = z.object({
       z.object({ academicYear: text, course: text, label: text, link: text }),
     ),
   }),
+  // Who a timetable's unnamed demonstrators most likely are.
+  likelyTeachers: z.object({
+    count,
+    items: z.array(
+      z.object({
+        link: text,
+        staff: text,
+        subjects: count,
+        teacher: text,
+        timetable: text,
+      }),
+    ),
+  }),
   lookalikes: z.object({
     count,
     items: z.array(z.object({ course: text, label: text, link: text })),
