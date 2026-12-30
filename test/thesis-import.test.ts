@@ -22,6 +22,7 @@ import {
 import {
   clearCommitteeSql,
   clearThesesSql,
+  dropDissertationsSql,
   insertCommitteeSql,
   insertThesesSql,
   linkBachelorAuthorsSql,
@@ -188,6 +189,7 @@ describe('the thesis import', () => {
       clearCommitteeSql(masterTable),
       clearThesesSql(masterTable),
       insertThesesSql(masterTable),
+      dropDissertationsSql,
       recordStagesSql,
       thesisLockSql,
       openGuardSql('bachelor_thesis_staff'),

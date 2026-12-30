@@ -309,7 +309,9 @@ theses carry no stable key, so every import replaces them all; **Data /
 Import theses** on the dashboard runs it by hand. An empty or unexpected
 list is refused without writing anything, and so is a list shorter than
 the stored theses, since the faculty never deletes one; the button's
-**Accept fewer theses** lets through a run that is meant to shrink.
+**Accept fewer theses** lets through a run that is meant to shrink. The
+faculty's list of master's theses also holds a few doctoral dissertations;
+those already in `doctoral_dissertations` are left out.
 
 The faculty publishes no day a thesis changed stage or was defended, so the
 import also records it: `bachelor_thesis_stages` gets a row whenever a

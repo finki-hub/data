@@ -40,6 +40,17 @@ SELECT ${values}, left(r.${quoted(date)}, 4)::integer, now()
 FROM json_to_recordset(?::json) AS r(${types})`;
 };
 
+const titleLetters = (text: string): string =>
+  `regexp_replace(lower(${text}), '[^[:alnum:]]', '', 'g')`;
+
+// The faculty's list of master's theses also holds a few doctoral
+// dissertations. Drops each: the candidate of a dissertation, with its title
+// or its defence date.
+export const dropDissertationsSql = `DELETE FROM "master_theses" m
+USING "doctoral_dissertations" d
+WHERE lower(m."student_name") = lower(d."student_name")
+  AND (m."presented" = d."presented" OR ${titleLetters('m."title"')} = ${titleLetters('d."title"')})`;
+
 // Records the stage of each bachelor's thesis that differs from the last one
 // recorded for it. A thesis is known by its student's index number and the
 // day it was submitted. The first stage recorded for it has no day: the
