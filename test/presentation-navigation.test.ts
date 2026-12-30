@@ -102,6 +102,7 @@ describe('navigation', () => {
       folder_internals: [
         'course_aliases',
         'staff_aliases',
+        'timetable_staff_names',
         'staff_openalex_profiles',
         'room_aliases',
         'course_curricula',
@@ -198,6 +199,7 @@ describe('navigation', () => {
         ...hidden,
         'course_aliases',
         'staff_aliases',
+        'timetable_staff_names',
         'staff_openalex_profiles',
         'room_aliases',
       ]),

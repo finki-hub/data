@@ -411,6 +411,38 @@ export const teachingCollections: readonly ModelCollection[] = [
     sort: 36,
   },
   {
+    collection: 'timetable_staff_names',
+    displayTemplate: '{{timetable.title}}: {{name}} - {{staff.name}}',
+    fields: [
+      m2o('timetable', 'timetables', {
+        label: 'Timetable',
+        nullable: false,
+        template: timetableTemplate,
+      }),
+      required('name', 'string', {
+        label: 'Name in the timetable',
+        note: 'Such as Демонстратор 1. It goes before the same name in Staff names, in this timetable only.',
+      }),
+      m2o('staff', 'staff', {
+        label: staffMemberLabel,
+        nullable: false,
+        template: staffTemplate,
+      }),
+      scalar('note', 'text', {
+        label: 'Reason',
+        note: 'What shows who it is.',
+      }),
+    ],
+    hidden: false,
+    icon: 'badge',
+    label: {
+      plural: 'Staff names in one timetable',
+      singular: 'Staff name in one timetable',
+    },
+    singleton: false,
+    sort: 36,
+  },
+  {
     collection: 'staff_openalex_profiles',
     displayTemplate: '{{openalex_id}} - {{staff.name}}',
     fields: [
