@@ -128,6 +128,25 @@ teacher_staff AS (
   WHERE NOT EXISTS (SELECT 1 FROM aliased_teachers a WHERE a."teacher" = k."teacher")
 )`;
 
+// The staff member every teacher of lessons (a query of distinct
+// "timetable" and "teacher") stands for: by the timetable's own staff names
+// first ("Демонстратор 1" is someone else in every timetable), else by
+// teacher_staff. Ends with timetable_staff ("timetable", "teacher", "staff").
+const timetableStaffSql = (lessons: string): string => `named_teachers AS (
+  ${lessons}
+),
+own_names AS (
+  SELECT t."timetable", t."teacher", n."staff" FROM named_teachers t
+  JOIN "timetable_staff_names" n ON n."timetable" = t."timetable" AND ${key('n."name"')} = ${key('t."teacher"')}
+),
+timetable_staff AS (
+  SELECT "timetable", "teacher", "staff" FROM own_names
+  UNION
+  SELECT t."timetable", t."teacher", s."staff" FROM named_teachers t
+  JOIN teacher_staff s ON s."teacher" = t."teacher"
+  WHERE NOT EXISTS (SELECT 1 FROM own_names o WHERE o."timetable" = t."timetable" AND o."teacher" = t."teacher")
+)`;
+
 const timetableTeachersSql = `SELECT DISTINCT "teacher", ${key('"teacher"')} AS "key" FROM "timetable_lessons"`;
 
 // The courses and staff every distinct subject and teacher of the lessons
@@ -189,7 +208,8 @@ subject_courses AS (
 )`;
 
 const resolvedSql = `${courseResolvedSql('timetable_lessons')},
-${staffResolvedSql(timetableTeachersSql)}`;
+${staffResolvedSql(timetableTeachersSql)},
+${timetableStaffSql('SELECT DISTINCT "timetable", "teacher" FROM "timetable_lessons"')}`;
 
 export const clearTeachingSql = 'DELETE FROM "course_teaching"';
 
@@ -211,7 +231,7 @@ SELECT c."course", t."staff", l."timetable",
 FROM "timetable_lessons" l
 JOIN "timetables" tt ON tt."id" = l."timetable" AND tt."main"
 JOIN subject_courses c ON c."subject" = l."subject" AND c."course" IS NOT NULL
-JOIN teacher_staff t ON t."teacher" = l."teacher" AND t."staff" IS NOT NULL
+JOIN timetable_staff t ON t."timetable" = l."timetable" AND t."teacher" = l."teacher" AND t."staff" IS NOT NULL
 JOIN "staff" m ON m."id" = t."staff"
 LEFT JOIN (
   SELECT "staff", min("presented" COLLATE "C") AS "presented"
@@ -219,10 +239,10 @@ LEFT JOIN (
 ) d ON d."staff" = m."id"
 GROUP BY 1, 2, 3, 4`;
 
-const matchOf = (resolved: string, column: string, target: string): string =>
+const matchOf = (resolved: string, joined: string, target: string): string =>
   `CASE
-    WHEN EXISTS (SELECT 1 FROM ${resolved} r WHERE r."${column}" = l."${column}" AND r."${target}" IS NOT NULL) THEN 'matched'
-    WHEN EXISTS (SELECT 1 FROM ${resolved} r WHERE r."${column}" = l."${column}") THEN 'ignored'
+    WHEN EXISTS (SELECT 1 FROM ${resolved} r WHERE ${joined} AND r."${target}" IS NOT NULL) THEN 'matched'
+    WHEN EXISTS (SELECT 1 FROM ${resolved} r WHERE ${joined}) THEN 'ignored'
     ELSE 'unmatched'
   END`;
 
@@ -231,8 +251,8 @@ const matchOf = (resolved: string, column: string, target: string): string =>
 export const matchLessonsSql = `WITH ${resolvedSql},
 matches AS (
   SELECT l."id",
-    ${matchOf('subject_courses', 'subject', 'course')} AS "course_match",
-    ${matchOf('teacher_staff', 'teacher', 'staff')} AS "teacher_match"
+    ${matchOf('subject_courses', 'r."subject" = l."subject"', 'course')} AS "course_match",
+    ${matchOf('timetable_staff', 'r."timetable" = l."timetable" AND r."teacher" = l."teacher"', 'staff')} AS "teacher_match"
   FROM "timetable_lessons" l
 )
 UPDATE "timetable_lessons" l SET "course_match" = m."course_match", "teacher_match" = m."teacher_match"
@@ -290,7 +310,7 @@ const slotRoomsSql = roomResolvedSql(
 
 // Every name of a slot's teachers (joined with ", ", as the import writes
 // them), with its slot.
-const slotTeachersSql = `SELECT s."id" AS "slot", btrim(n."name") AS "teacher"
+const slotTeachersSql = `SELECT s."id" AS "slot", s."timetable", btrim(n."name") AS "teacher"
 FROM "timetable_slots" s CROSS JOIN LATERAL unnest(string_to_array(s."teachers", ',')) AS n("name")
 WHERE btrim(n."name") <> ''`;
 
@@ -301,11 +321,12 @@ export const clearSlotStaffSql = 'DELETE FROM "timetable_slot_staff"';
 export const insertSlotStaffSql = `WITH slot_teachers AS (
   ${slotTeachersSql}
 ),
-${staffResolvedSql(`SELECT DISTINCT "teacher", ${key('"teacher"')} AS "key" FROM slot_teachers`)}
+${staffResolvedSql(`SELECT DISTINCT "teacher", ${key('"teacher"')} AS "key" FROM slot_teachers`)},
+${timetableStaffSql('SELECT DISTINCT "timetable", "teacher" FROM slot_teachers')}
 INSERT INTO "timetable_slot_staff" ("slot", "staff", "teacher")
 SELECT DISTINCT ON (st."slot", ts."staff") st."slot", ts."staff", st."teacher"
 FROM slot_teachers st
-JOIN teacher_staff ts ON ts."teacher" = st."teacher" AND ts."staff" IS NOT NULL
+JOIN timetable_staff ts ON ts."timetable" = st."timetable" AND ts."teacher" = st."teacher" AND ts."staff" IS NOT NULL
 ORDER BY st."slot", ts."staff", st."teacher"`;
 
 export const clearSlotCoursesSql = 'DELETE FROM "timetable_slot_courses"';

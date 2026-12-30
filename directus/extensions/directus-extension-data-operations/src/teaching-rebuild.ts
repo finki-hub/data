@@ -12,6 +12,7 @@ import { rebuildTeaching } from './teaching/import.js';
 export const teachingInputs = [
   'course_aliases',
   'staff_aliases',
+  'timetable_staff_names',
   'room_aliases',
   'rooms',
   'courses',

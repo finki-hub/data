@@ -90,7 +90,7 @@ const timetableDerived = <const Collection extends string>(
   ({
     collection,
     guard: {
-      hint: 'Source: timetables-api.finki-hub.com, courses, staff, rooms, course_aliases, staff_aliases, room_aliases; rebuilt by: Data / Import timetables',
+      hint: 'Source: timetables-api.finki-hub.com, courses, staff, rooms, course_aliases, staff_aliases, timetable_staff_names, room_aliases; rebuilt by: Data / Import timetables',
       writer: 'timetable_writer',
       writtenBy: 'timetable import',
     },
@@ -165,6 +165,7 @@ const collectionRoles = [
   content('anto_quotes'),
   content('course_aliases'),
   content('staff_aliases'),
+  content('timetable_staff_names'),
   content('staff_openalex_profiles'),
   content('room_aliases'),
   content('moodle_left_uncounted'),

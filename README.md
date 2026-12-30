@@ -265,7 +265,9 @@ name, and a combined slot "A / B" when each part does, an alias of a part
 included; a teacher matches a staff member by name, with either of two surnames left
 out. Anything else needs an alias: **Course Names** (`course_aliases`)
 and **Staff Names** (`staff_aliases`), in the Internals folder, map a
-timetable name to a course or staff member, or ignore it without one. Every
+timetable name to a course or staff member, or ignore it without one. A name
+that is someone else in every timetable ("Демонстратор 1") goes in **Staff
+Names In One Timetable** (`timetable_staff_names`), which wins over them. Every
 edit of an alias, a course, a staff member or a curriculum entry rebuilds
 `course_teaching` at once. Filtering `timetable_lessons` by **Course Match**
 or **Teacher Match** Unmatched lists what still needs an alias.

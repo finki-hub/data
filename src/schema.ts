@@ -197,6 +197,7 @@ export type ModelCollectionKey =
   | 'timetable_slot_courses'
   | 'timetable_slot_staff'
   | 'timetable_slots'
+  | 'timetable_staff_names'
   | 'timetables';
 
 // What an M2O field may point at: a collection of the model, or the

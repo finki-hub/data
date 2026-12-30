@@ -152,6 +152,7 @@ export const folders: readonly Folder[] = [
     members: [
       'course_aliases',
       'staff_aliases',
+      'timetable_staff_names',
       'staff_openalex_profiles',
       'room_aliases',
       'course_curricula',

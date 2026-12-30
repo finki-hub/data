@@ -151,6 +151,21 @@ describe('timetable parsing', () => {
     );
   });
 
+  test("puts a timetable's own staff name before the general one", () => {
+    for (const sql of [
+      insertTeachingSql,
+      matchLessonsSql,
+      insertSlotStaffSql,
+    ]) {
+      expect(sql).toContain(
+        'JOIN "timetable_staff_names" n ON n."timetable" = t."timetable"',
+      );
+      expect(sql).toContain(
+        'WHERE NOT EXISTS (SELECT 1 FROM own_names o WHERE o."timetable" = t."timetable" AND o."teacher" = t."teacher")',
+      );
+    }
+  });
+
   test('publishes the six latest main timetables, three years of semesters', () => {
     const timetables = [
       listed('31', winter2026, false),
