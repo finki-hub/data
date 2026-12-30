@@ -182,7 +182,8 @@ with offered as (
   where t.main order by h.course, t.date_from desc
 ), mandatory as (
   -- Most students of such a course had to take it, so they say little of its choice.
-  select course_id, accreditation, string_agg(distinct program, ', ') as programs
+  select course_id, accreditation, string_agg(distinct
+    program || coalesce(' (' || only_years || ' г.)', ''), ', ') as programs
   from ask.program_courses
   where cycle = 'first' and program_active and kind = 'mandatory'
   group by course_id, accreditation
