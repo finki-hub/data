@@ -84,6 +84,8 @@ export const schemaConstraints: Migration = {
     'CREATE UNIQUE INDEX IF NOT EXISTS "timetable_lessons_timetable_subject_kind_teacher_unique" ON "timetable_lessons" ("timetable", "subject", "kind", "teacher") NULLS NOT DISTINCT',
     'CREATE UNIQUE INDEX IF NOT EXISTS "course_teaching_course_staff_timetable_role_unique" ON "course_teaching" ("course", "staff", "timetable", "role")',
     'CREATE INDEX IF NOT EXISTS "course_teaching_timetable_index" ON "course_teaching" ("timetable")',
+    'CREATE UNIQUE INDEX IF NOT EXISTS "course_past_teaching_course_staff_academic_year_unique" ON "course_past_teaching" ("course", "staff", "academic_year")',
+    'CREATE INDEX IF NOT EXISTS "course_past_teaching_staff_index" ON "course_past_teaching" ("staff")',
     'CREATE INDEX IF NOT EXISTS "timetable_slots_timetable_index" ON "timetable_slots" ("timetable")',
     'CREATE INDEX IF NOT EXISTS "timetable_slots_course_index" ON "timetable_slots" ("course")',
     'CREATE INDEX IF NOT EXISTS "timetable_slots_room_index" ON "timetable_slots" ("room")',

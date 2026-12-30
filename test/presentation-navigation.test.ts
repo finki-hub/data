@@ -140,6 +140,7 @@ describe('navigation', () => {
       ],
       folder_teaching: [
         'course_teaching',
+        'course_past_teaching',
         'course_accreditation_staff',
         'teaching_assignments',
       ],

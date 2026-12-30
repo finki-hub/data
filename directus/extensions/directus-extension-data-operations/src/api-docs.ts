@@ -33,6 +33,8 @@ export const docsGroups: readonly DocsGroup[] = [
     collections: {
       course_accreditation_staff:
         'The teachers each accreditation lists for a course.',
+      course_past_teaching:
+        'The professors of a course in the years no timetable covers, inferred from its Moodle pages (about 97% right).',
       course_teaching:
         'Who teaches each course in each main timetable, by role and periods, matched from the timetables.',
       teaching_assignments: 'Teaching staff of a course kept by hand.',

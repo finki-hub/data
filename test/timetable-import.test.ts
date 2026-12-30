@@ -581,6 +581,8 @@ describe('the teaching data keys', () => {
       'unique timetable_lessons (timetable, subject, kind, teacher)',
       'unique course_teaching (course, staff, timetable, role)',
       'index course_teaching (timetable)',
+      'unique course_past_teaching (course, staff, academic_year)',
+      'index course_past_teaching (staff)',
       'index timetable_slots (timetable)',
       'index timetable_slots (course)',
       'index timetable_slots (room)',

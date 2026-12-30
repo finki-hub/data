@@ -140,6 +140,7 @@ export type ModelCollectionKey =
   | 'course_enrollments'
   | 'course_equivalencies'
   | 'course_equivalency_members'
+  | 'course_past_teaching'
   | 'course_teaching'
   | 'courses'
   | 'curriculum_entries'

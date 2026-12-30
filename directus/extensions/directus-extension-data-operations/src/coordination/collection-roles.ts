@@ -334,6 +334,15 @@ const collectionRoles = [
     role: 'derived',
   },
   {
+    collection: 'course_past_teaching',
+    guard: {
+      hint: 'Source: staff_moodle_links and the counted Moodle courses, but not in a year a timetable lists the course; rebuilt after an edit of a staff member and after Data / Process pending',
+      writer: 'past_teaching_writer',
+      writtenBy: 'past teaching rebuild',
+    },
+    role: 'derived',
+  },
+  {
     collection: 'moodle_import_rows',
     guard: {
       hint: 'Written by: Data / Import Moodle snapshot',

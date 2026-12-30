@@ -111,6 +111,7 @@ describe('studio metadata', () => {
       'timetables',
       'timetable_lessons',
       'course_teaching',
+      'course_past_teaching',
       'timetable_slots',
       'timetable_slot_staff',
       'timetable_slot_courses',

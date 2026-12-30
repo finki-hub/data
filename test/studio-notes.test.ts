@@ -100,6 +100,7 @@ const remainingNotes = [
   'timetables.checked_at: Every successful import sets it on each listed timetable; the host alerts when it gets old.',
   'timetable_lessons.subject: As the timetable names it, without the class type.',
   'timetable_lessons.kind: п lecture, ав exercises; empty before summer 2022/23.',
+  "course_past_teaching.academic_year: A year no timetable lists the course in. The professor is in the course's Moodle page in at least 4 of the 5 years around it, or in all 3 it ran (about 97% right).",
   'timetable_slots.subject: As the timetable names it, without the class type.',
   'timetable_slots.course: Empty when the subject stands for no course or for several.',
   'timetable_slots.day: 1 Monday to 5 Friday.',

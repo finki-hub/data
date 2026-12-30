@@ -322,6 +322,37 @@
       "plural": "Equivalency Members",
       "singular": "Equivalency Member"
     },
+    "course_past_teaching": {
+      "fields": {
+        "course": {
+          "label": "Course",
+          "related": {
+            "collection": "courses",
+            "label": "Course",
+            "many": false
+          }
+        },
+        "staff": {
+          "label": "Staff Member",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
+        "academic_year": {
+          "label": "Academic Year",
+          "note": "A year no timetable lists the course in. The professor is in the course's Moodle page in at least 4 of the 5 years around it, or in all 3 it ran (about 97% right).",
+          "related": {
+            "collection": "academic_years",
+            "label": "Academic Year",
+            "many": false
+          }
+        }
+      },
+      "plural": "Past Teaching",
+      "singular": "Past Teaching"
+    },
     "course_teaching": {
       "fields": {
         "course": {
@@ -444,6 +475,14 @@
           "related": {
             "collection": "course_teaching",
             "label": "Timetable Teaching",
+            "many": true
+          }
+        },
+        "past_teaching": {
+          "label": "Taught By (From Moodle)",
+          "related": {
+            "collection": "course_past_teaching",
+            "label": "Past Teaching",
             "many": true
           }
         },
@@ -1486,6 +1525,14 @@
           "related": {
             "collection": "course_teaching",
             "label": "Timetable Teaching",
+            "many": true
+          }
+        },
+        "past_teaching": {
+          "label": "Taught (From Moodle)",
+          "related": {
+            "collection": "course_past_teaching",
+            "label": "Past Teaching",
             "many": true
           }
         },
