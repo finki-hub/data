@@ -1,6 +1,7 @@
 import type { CompositeKey } from '../schema-relations.js';
 import type { ModelCollection } from '../schema.js';
 
+import { earlierRecordMethods } from '../../directus/extensions/directus-extension-data-operations/src/students/records-vocabulary.js';
 import {
   staffLinkMethods,
   studentMatchStates,
@@ -65,6 +66,11 @@ const dissertationStateChoices = labelledChoices(dissertationStudentStates, {
   master_student: "Master's student of the name",
   no_student: 'No student',
   similar_name: 'Doctoral student of a similar name',
+});
+
+const earlierRecordChoices = labelledChoices(earlierRecordMethods, {
+  name_and_thesis: 'Name and an earlier thesis (likely)',
+  same_account: 'Same Moodle account',
 });
 
 export const studentCollections: readonly ModelCollection[] = [
@@ -357,6 +363,56 @@ export const studentCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 55,
   },
+  // The bachelor's, master's and doctoral index numbers of one person.
+  {
+    collection: 'student_earlier_records',
+    displayTemplate:
+      '{{student.index_number}} - {{student.name}}: {{earlier.index_number}}',
+    fields: [
+      m2o('student', 'students', {
+        ...rebuilt,
+        alias: {
+          field: 'earlier_records',
+          fields: ['earlier', 'match'],
+          label: 'Earlier index numbers',
+          readOnly: true,
+          template: '{{earlier.index_number}} - {{earlier.name}}',
+        },
+        label: 'Student',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: studentTemplate,
+      }),
+      m2o('earlier', 'students', {
+        ...rebuilt,
+        alias: {
+          field: 'later_records',
+          fields: ['student', 'match'],
+          label: 'Later index numbers',
+          readOnly: true,
+          template: '{{student.index_number}} - {{student.name}}',
+        },
+        label: 'Earlier record',
+        nullable: false,
+        onDelete: 'CASCADE',
+        template: studentTemplate,
+      }),
+      enumField('match', earlierRecordChoices, {
+        ...rebuilt,
+        label: 'Match',
+        note: 'The same Moodle account, or the only earlier student of the name, who defended a thesis before the later index number (about 95% are right).',
+        nullable: false,
+      }),
+    ],
+    hidden: false,
+    icon: 'history_edu',
+    label: {
+      plural: 'Earlier student records',
+      singular: 'Earlier student record',
+    },
+    singleton: false,
+    sort: 58,
+  },
   {
     collection: 'master_thesis_student_overrides',
     displayTemplate: '{{student_name}}',
@@ -477,6 +533,18 @@ export const studentKeys: readonly CompositeKey[] = [
     columns: ['student'],
     kind: 'index',
     name: 'doctoral_dissertation_students_student_index',
+  },
+  {
+    collection: 'student_earlier_records',
+    columns: ['student', 'earlier'],
+    kind: 'unique',
+    name: 'student_earlier_records_student_earlier_unique',
+  },
+  {
+    collection: 'student_earlier_records',
+    columns: ['earlier'],
+    kind: 'index',
+    name: 'student_earlier_records_earlier_index',
   },
   {
     collection: 'bachelor_thesis_student_overrides',

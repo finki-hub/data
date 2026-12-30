@@ -97,6 +97,8 @@ const timetableDerived = <const Collection extends string>(
     role: 'derived',
   }) as const;
 
+const thesisWriter = 'thesis import';
+
 // A table of the thesis import, which opens all five with one setting.
 const thesisDerived = <const Collection extends string>(
   collection: Collection,
@@ -106,7 +108,7 @@ const thesisDerived = <const Collection extends string>(
     guard: {
       hint: 'Source: bachelors-api and masters-api.finki-hub.com, staff, staff_aliases; rebuilt by: Data / Import theses',
       writer: 'thesis_writer',
-      writtenBy: 'thesis import',
+      writtenBy: thesisWriter,
     },
     role: 'derived',
   }) as const;
@@ -261,7 +263,7 @@ const collectionRoles = [
     guard: {
       hint: 'Source: master_theses, students, master_thesis_student_overrides; rebuilt by Data / Import theses and after an edit of a student or a manual thesis student',
       writer: 'thesis_writer',
-      writtenBy: 'thesis import',
+      writtenBy: thesisWriter,
     },
     role: 'derived',
   },
@@ -270,7 +272,7 @@ const collectionRoles = [
     guard: {
       hint: 'Source: bachelor_theses, students, bachelor_thesis_student_overrides; rebuilt by Data / Import theses and after an edit of a student or a manual thesis student',
       writer: 'thesis_writer',
-      writtenBy: 'thesis import',
+      writtenBy: thesisWriter,
     },
     role: 'derived',
   },
@@ -279,7 +281,16 @@ const collectionRoles = [
     guard: {
       hint: 'Source: doctoral_dissertations, students; rebuilt by Data / Import theses and after an edit of a student or a dissertation',
       writer: 'thesis_writer',
-      writtenBy: 'thesis import',
+      writtenBy: thesisWriter,
+    },
+    role: 'derived',
+  },
+  {
+    collection: 'student_earlier_records',
+    guard: {
+      hint: "Source: students, student_moodle_links and the theses' students; rebuilt with them",
+      writer: 'thesis_writer',
+      writtenBy: thesisWriter,
     },
     role: 'derived',
   },

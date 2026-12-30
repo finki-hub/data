@@ -732,9 +732,17 @@ the master's student of the name who enrolled at least three years before
 it. A bachelor's student of the name is never taken, since most candidates
 of the earlier dissertations studied before the student list.
 
+**Earlier student records** (`student_earlier_records`) join the index
+numbers of one person, since their bachelor's, master's and doctoral
+studies are separate students: two on the same Moodle account, or a
+master's or doctoral student and the only earlier student of the name, if
+that one defended a thesis before the later index number (about 95% right).
+A student's page lists them under **Earlier index numbers** and **Later
+index numbers**.
+
 The thesis import rebuilds the rows with the theses, and an edit of a
 student, a manual thesis student or a dissertation rebuilds them again. The
-five collections are private; the theses themselves stay as their sources give
+six collections are private; the theses themselves stay as their sources give
 them. Search shows each result's theses under its index number, and its CSV
 export has them in a Theses column, for users who may read them.
 

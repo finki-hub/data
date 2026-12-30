@@ -188,6 +188,7 @@ export type ModelCollectionKey =
   | 'staff_moodle_links'
   | 'staff_openalex_profiles'
   | 'student_council'
+  | 'student_earlier_records'
   | 'student_moodle_links'
   | 'student_moodle_overrides'
   | 'students'
