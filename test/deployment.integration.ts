@@ -135,6 +135,18 @@ before(async () => {
   assert.ok(laboratory);
   assert.ok(room200);
   await post('/items/room_aliases', { name: '200ц', room: room200.id });
+  // "Математика 1 / Калкулус" of the schedule: an alias and a course's name.
+  const [aliased] = z.array(created).parse(
+    await post('/items/courses', [
+      { degree_cycle: 'first', name: 'Синтетичка математика' },
+      { degree_cycle: 'first', name: 'Калкулус' },
+    ]),
+  );
+  assert.ok(aliased);
+  await post('/items/course_aliases', {
+    course: aliased.id,
+    name: 'Математика 1',
+  });
   const excelForm = new FormData();
   excelForm.append('title', 'Synthetic Excel session');
   excelForm.append('folder', String(folder.id));
@@ -328,6 +340,24 @@ test('an imported exam links the rooms its names stand for', async () => {
     { name: '200ц', room: { name: '200в' } },
     { name: 'лаб. 138', room: { name: '138' } },
   ]);
+});
+
+const examCourses = z.array(
+  z.object({ course: z.object({ name: z.string() }) }),
+);
+
+test('a joint exam links the course of each part, by its name or an alias', async () => {
+  const path =
+    '/items/exam_courses?fields=course.name&sort=course.name&filter[exam][subject][_eq]=Математика 1 / Калкулус';
+  let rows = examCourses.parse(await data(path));
+  for (let tries = 0; rows.length === 0 && tries < 60; tries += 1) {
+    await sleep(500);
+    rows = examCourses.parse(await data(path));
+  }
+  assert.deepEqual(
+    rows.map(({ course }) => course.name),
+    ['Калкулус', 'Синтетичка математика'],
+  );
 });
 
 const attentionNames = z.object({

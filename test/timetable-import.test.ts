@@ -145,6 +145,12 @@ describe('timetable parsing', () => {
     );
   });
 
+  test('lets an alias decide a part of a combined slot', () => {
+    expect(matchLessonsSql).toContain(
+      `CASE WHEN a."id" IS NULL THEN k."course" ELSE a."course" END`,
+    );
+  });
+
   test('publishes the six latest main timetables, three years of semesters', () => {
     const timetables = [
       listed('31', winter2026, false),
