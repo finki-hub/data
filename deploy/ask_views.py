@@ -180,6 +180,12 @@ with offered as (
   from held h join ask.timetables t on t.id = h.timetable
   join ask.academic_years y on y.id = t.academic_year
   where t.main order by h.course, t.date_from desc
+), mandatory as (
+  -- Most students of such a course had to take it, so they say little of its choice.
+  select course_id, accreditation, string_agg(distinct program, ', ') as programs
+  from ask.program_courses
+  where cycle = 'first' and program_active and kind = 'mandatory'
+  group by course_id, accreditation
 )
 select p.program_code, p.program, p.accreditation, p.course_id, p.course,
   p.study_year, p.semester, term.term, p.credits,
@@ -188,14 +194,16 @@ select p.program_code, p.program, p.accreditation, p.course_id, p.course,
   coalesce(e.count, 0) as students, term.students_year,
   h.course is not null or (term.timetable_year = term.students_year
     and coalesce(e.count, 0) > 0) as recently_held,
-  l.label as last_classes
+  l.label as last_classes, m.programs as mandatory_in
 from offered p
 join ask.courses c on c.id = p.course_id
 join term on term.term = case p.semester % 2 when 1 then 'winter' else 'summer' end
 left join held h on h.course = p.course_id and h.timetable = term.timetable
 left join ask.course_enrollments e
   on e.course = p.course_id and e.academic_year = term.students_year_id
-left join last_held l on l.course = p.course_id;
+left join last_held l on l.course = p.course_id
+left join mandatory m
+  on m.course_id = p.course_id and m.accreditation = p.accreditation;
 
 -- The stages each bachelor's thesis changed to, with the day of the import that
 -- saw it and the days until the next change. The first stage recorded for a
