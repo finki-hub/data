@@ -496,7 +496,9 @@ It also reads the weekly consultation hours on the staff profiles into
 `staff_consultations`: the staff member, the `day` (1 Monday to 7 Sunday),
 `starts` and `ends` (HH:MM), the `place` as the page names it (empty when
 online only), the `room` it stands for (matched like a timetable's
-classroom, by name or room alias) and whether it can be attended `online`.
+classroom, by name or room alias; a place that names only a building, as
+"АНЕКС ФЕИТ", is the staff member's office there) and whether it can be
+attended `online`.
 One-off changes are not on the profiles, only on the staff member's
 consultations page (`staff.consultations`). Every run replaces them, unless
 no profile lists any. A slot that cannot be read, or an import that finds

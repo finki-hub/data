@@ -640,6 +640,32 @@ describe('matching students to Moodle accounts', () => {
     ]);
   });
 
+  test('shares an account between two index numbers of one year only when told to', () => {
+    const name = 'Лука Митов';
+    const { students, users } = cohort();
+    const linked = (shared: boolean) =>
+      matchStudents(
+        [
+          ...students,
+          { id: 1, index: '221740', name },
+          { id: 2, index: '225740', name },
+        ],
+        [...users, user(91, name, [3_095, 2_022])],
+        [
+          { moodleId: 3_095, student: 1 },
+          { moodleId: 3_095, shared, student: 2 },
+        ],
+      )
+        .links.filter(({ student }) => student < 10)
+        .map(({ moodleUser, student }) => [student, moodleUser]);
+
+    expect(linked(false)).toEqual([[1, 91]]);
+    expect(linked(true)).toEqual([
+      [1, 91],
+      [2, 91],
+    ]);
+  });
+
   test('never links a staff account, and reports a manual link it cannot keep', () => {
     const { students, users } = cohort();
     const { attention, links } = matchStudents(

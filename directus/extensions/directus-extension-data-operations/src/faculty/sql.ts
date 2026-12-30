@@ -98,14 +98,20 @@ FROM json_to_recordset(?::json) AS r("name" text, "starts" text, "ends" text, "s
 export const clearConsultationsSql = 'DELETE FROM "staff_consultations"';
 
 // Binding: the slots as JSON ({staff, day, starts, ends, place, online}).
-// The place is matched to a room as a timetable's classroom is.
+// The place is matched to a room as a timetable's classroom is. A place that
+// names only a building ("АНЕКС ФЕИТ") is the staff member's office there.
 export const insertConsultationsSql = `WITH slots AS (
   SELECT * FROM json_to_recordset(?::json) AS r("staff" integer, "day" integer, "starts" text, "ends" text, "place" text, "online" boolean)
 ),
 ${roomResolvedSql(`SELECT DISTINCT "place" AS "classroom", ${key('"place"')} AS "key" FROM slots WHERE "place" IS NOT NULL`)}
 INSERT INTO "staff_consultations" ("staff", "day", "starts", "ends", "place", "room", "online", "imported_at")
 SELECT s."staff", s."day", s."starts", s."ends", s."place",
-  (SELECT min(c."room") FROM classroom_rooms c WHERE c."classroom" = s."place"), s."online", now()
+  coalesce(
+    (SELECT min(c."room") FROM classroom_rooms c WHERE c."classroom" = s."place"),
+    (SELECT min(r."id") FROM "staff" m JOIN "rooms" r ON ${key('r."name"')} = ${key('m."cabinet"')}
+      WHERE m."id" = s."staff" AND replace(${key('r."location"')}, ' на ', ' ') = replace(${key('s."place"')}, ' на ', ' ')
+      HAVING count(*) = 1)
+  ), s."online", now()
 FROM slots s
 ORDER BY s."staff", s."day", s."starts"`;
 
