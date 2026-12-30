@@ -648,6 +648,13 @@ describe('the changes of a schedule', () => {
 });
 
 describe('the exam schedule import', () => {
+  test('reads "сите лаб" as the laboratories the session names', () => {
+    expect(insertExamRoomsSql).toContain("= 'сите лаб'");
+    expect(insertExamRoomsSql).toContain(
+      `m."type" = 'Лабораторија' AND lower(`,
+    );
+  });
+
   test('reads the Excel sessions, keeps a broken one and a loaded PDF, and rebuilds the matches', async () => {
     const { database, transactions } = fakeDatabase();
     const summary = await runExamImport(database, source);
