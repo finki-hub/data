@@ -138,13 +138,14 @@ const timetableTeachersSql = `SELECT DISTINCT "teacher", ${key('"teacher"')} AS 
 // name that matches two courses or two staff members at its best rank
 // matches neither.
 // An alias decides its name outright, a row without a target ignores it.
-// A combined slot "A / B" matches when each part does.
+// A combined slot "A / B" matches when each part does, an alias deciding a
+// part's name too.
 // The course every distinct subject of `table` (timetable_lessons or
 // timetable_slots) stands for: by the course's name, then its English
 // name, then the name of a curriculum entry linked to it; a name that
 // matches two courses at its best rank matches neither, an alias decides
 // its name outright and a combined slot "A / B" matches when each part
-// does. Ends with subject_courses ("subject", "course").
+// does, by an alias too. Ends with subject_courses ("subject", "course").
 export const courseResolvedSql = (
   table: string,
 ): string => String.raw`course_names AS (
@@ -171,9 +172,10 @@ direct_subjects AS (
   WHERE NOT EXISTS (SELECT 1 FROM aliased_subjects a WHERE a."subject" = s."subject")
 ),
 subject_parts AS (
-  SELECT s."subject", k."course"
+  SELECT s."subject", CASE WHEN a."id" IS NULL THEN k."course" ELSE a."course" END AS "course"
   FROM subjects s
   CROSS JOIN LATERAL regexp_split_to_table(s."subject", '\s*/\s*') AS p("part")
+  LEFT JOIN "course_aliases" a ON ${key('a."name"')} = ${key('p."part"')}
   LEFT JOIN course_keys k ON k."key" = ${key('p."part"')}
   WHERE s."subject" LIKE '%/%'
     AND NOT EXISTS (SELECT 1 FROM aliased_subjects a WHERE a."subject" = s."subject")
