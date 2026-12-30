@@ -415,10 +415,20 @@ def check_thesis_apis(state: dict) -> list[str]:
     return messages
 
 
+def log_import(what: str, age: str, stale: bool, counted: str) -> None:
+    """One line per import for the Jobs dashboard in Grafana."""
+    if age != "":
+        print("data.import " + json.dumps({
+            "name": what, "at": int(time.time()) - int(age), "stale": int(stale),
+            "records": int(sql(f"select count(*) from {counted}")),
+        }))
+
+
 def check_stale(state: dict, *, key: str, table: str, column: str,
-                limit: int, what: str, flow: str) -> list[str]:
+                limit: int, what: str, flow: str, counted: str = "") -> list[str]:
     """An import whose last success (the newest `column` of `table`) is older
-    than `limit` seconds, posted when it starts and when it ends."""
+    than `limit` seconds, posted when it starts and when it ends. The log has
+    the number of rows in `counted`, or in `table`."""
     age = sql(
         f"select coalesce(extract(epoch from now() - max({column}))::bigint::text, '') "
         f"from {table}"
@@ -426,6 +436,7 @@ def check_stale(state: dict, *, key: str, table: str, column: str,
     last = sql(f"select coalesce(to_char(max({column}) at time zone 'UTC', "
                f"'YYYY-MM-DD HH24:MI'), 'never') from {table}")
     stale = age != "" and int(age) > limit
+    log_import(what, age, stale, counted or table)
     messages = []
     if stale != state.get(key, False):
         messages.append(
@@ -629,14 +640,16 @@ def watch() -> None:
         *check_thesis_names(state),
         *check_stale(state, key="timetables_stale", table="timetables",
                      column="checked_at", limit=TIMETABLE_STALE_SECONDS,
-                     what="timetable", flow="Import timetables"),
+                     what="timetable", flow="Import timetables",
+                     counted="timetable_lessons"),
         # Every successful thesis import replaces them all, stamping imported_at.
         *check_stale(state, key="theses_stale", table="bachelor_theses",
                      column="imported_at", limit=THESES_STALE_SECONDS,
                      what="thesis", flow="Import theses"),
         *check_stale(state, key="faculty_stale", table="institutes",
                      column="imported_at", limit=FACULTY_STALE_SECONDS,
-                     what="faculty structure", flow="Import faculty structure"),
+                     what="faculty structure", flow="Import faculty structure",
+                     counted="staff"),
         *check_stale(state, key="exams_stale", table="exams",
                      column="imported_at", limit=EXAMS_STALE_SECONDS,
                      what="exam schedule", flow="Import exam schedules"),
