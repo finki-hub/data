@@ -10,7 +10,7 @@ import {
 // share it).
 
 // The room type of the laboratories, which schedules also name "лаб. <name>".
-const laboratory = 'Лабораторија';
+export const laboratory = 'Лабораторија';
 
 export const literals = (values: readonly string[]): string =>
   values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');

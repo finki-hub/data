@@ -1,4 +1,9 @@
-import { courseResolvedSql, key, roomResolvedSql } from '../teaching/sql.js';
+import {
+  courseResolvedSql,
+  key,
+  laboratory,
+  roomResolvedSql,
+} from '../teaching/sql.js';
 
 // The statements of the exam schedule import and of the course match
 // rebuild. Every one runs inside a transaction that opened the guard of
@@ -75,17 +80,39 @@ FROM "exams" x CROSS JOIN LATERAL unnest(string_to_array(x."rooms", ',')) WITH O
 WHERE btrim(n."name") <> ''`;
 
 // Every room an exam is held in: each of its room names that stands for a
-// room, matched as the timetables' classrooms are. Two names for one room
-// keep the first.
+// room, matched as the timetables' classrooms are. "сите лаб" is every
+// laboratory the session's other exams name as one ("лаб. 138", "200ц"); one
+// written as a bare number ("117") is used as a classroom there. Two names for
+// one room keep the first.
 export const insertExamRoomsSql = `WITH exam_room_names AS (
   ${examRoomNamesSql}
 ),
-${roomResolvedSql(`SELECT DISTINCT "name" AS "classroom", ${key('"name"')} AS "key" FROM exam_room_names`)}
+${roomResolvedSql(`SELECT DISTINCT "name" AS "classroom", ${key('"name"')} AS "key" FROM exam_room_names`)},
+named_rooms AS (
+  SELECT n."exam", r."room", n."name", n."position"
+  FROM exam_room_names n
+  JOIN classroom_rooms r ON r."classroom" = n."name" AND r."room" IS NOT NULL
+),
+session_laboratories AS (
+  SELECT DISTINCT x."session", n."room"
+  FROM named_rooms n
+  JOIN "exams" x ON x."id" = n."exam"
+  JOIN "rooms" m ON m."id" = n."room"
+  WHERE m."type" = '${laboratory}' AND ${key('n."name"')} <> ${key('m."name"')}
+),
+all_rooms AS (
+  SELECT * FROM named_rooms
+  UNION ALL
+  SELECT n."exam", l."room", n."name", n."position"
+  FROM exam_room_names n
+  JOIN "exams" x ON x."id" = n."exam"
+  JOIN session_laboratories l ON l."session" = x."session"
+  WHERE ${key('n."name"')} = 'сите лаб'
+)
 INSERT INTO "exam_rooms" ("exam", "room", "name")
-SELECT DISTINCT ON (n."exam", r."room") n."exam", r."room", n."name"
-FROM exam_room_names n
-JOIN classroom_rooms r ON r."classroom" = n."name" AND r."room" IS NOT NULL
-ORDER BY n."exam", r."room", n."position"`;
+SELECT DISTINCT ON ("exam", "room") "exam", "room", "name"
+FROM all_rooms
+ORDER BY "exam", "room", "position"`;
 
 // Every exam's course (when its subject stands for exactly one) and how
 // its subject matched; only changed rows are written.

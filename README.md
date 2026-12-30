@@ -406,7 +406,8 @@ its notes in parentheses left out; a joint exam "A / B" is linked to each
 part in `exam_courses`, and `exams.course` is set when there is exactly
 one. Each exam's rooms are matched to `rooms` as the timetables' classrooms
 are (by name and location, by name, and through **Room Names**), and a
-laboratory also by its name after "лаб." ("лаб. 138"); `exam_rooms` links
+laboratory also by its name after "лаб." ("лаб. 138"). "сите лаб" is every
+laboratory the session's other exams name as one; `exam_rooms` links
 every room a name stands for, with the name. An edit of a course, a room or
 an alias rebuilds the matches, and the names of the recent sessions that
 match no course are listed in **Needs attention**. These tables are written
