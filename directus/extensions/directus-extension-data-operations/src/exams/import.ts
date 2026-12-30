@@ -83,8 +83,8 @@ const storedExams = z.array(
 );
 
 // Rebuilds exam_courses, exam_rooms, exam_change_courses and the exams'
-// course columns from the stored exams and changes, the courses, course_aliases, rooms and room_aliases,
-// and answers how many subjects
+// course columns from the stored exams and changes, the courses,
+// course_aliases, rooms and room_aliases, and answers how many subjects
 // match nothing. The caller's transaction must not have opened another
 // writer's guard.
 export const rebuildExamCourses = async (
@@ -175,9 +175,9 @@ const changesOf = async (client: SqlClient, read: SessionExams) => {
 };
 
 // Imports every session's file, records what a new file changed in
-// exam_changes and what it could not read in
-// exam_import_issues: the sessions whose file failed, and, when the
-// discovery ran before it, the schedules it could not take.
+// exam_changes and what it could not read in exam_import_issues: the
+// sessions whose file failed, and, when the discovery ran before it, the
+// schedules it could not take.
 export const runExamImport = async (
   database: SqlDatabase,
   source: ExamFileSource,
