@@ -851,6 +851,9 @@ once when it is resolved:
 - more than 20 of this academic year's Moodle accounts without a student: the
   newly enrolled students are not in the list yet (nothing imports them).
 
+It also logs the last success of these four imports, which the Jobs dashboard in
+Grafana shows.
+
 Containers that are down or not healthy are reported by Grafana, from the
 [monitoring](https://github.com/finki-hub/monitoring) repository.
 
