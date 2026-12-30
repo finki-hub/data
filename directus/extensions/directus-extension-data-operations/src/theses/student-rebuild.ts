@@ -3,6 +3,10 @@ import { z } from 'zod';
 import type { SqlClient } from '../coordination/sql-port.js';
 
 import { json, openGuard, run } from '../coordination/sql-run.js';
+import {
+  type EarlierRecord,
+  matchEarlierRecords,
+} from '../students/records.js';
 import { matchDissertationStudents } from './dissertation-students.js';
 import { dissertationStudentMethods } from './dissertation-vocabulary.js';
 import { thesisLockSql } from './sql.js';
@@ -16,7 +20,8 @@ import {
 } from './students.js';
 
 // The rebuild of master_thesis_students, bachelor_thesis_students and
-// doctoral_dissertation_students: every thesis with its student,
+// doctoral_dissertation_students, and of the student_earlier_records read
+// from them: every thesis with its student,
 // rewritten whole, since the thesis import replaces the theses and
 // their ids with them. It runs inside the thesis import and after an
 // edit of a student, a manual thesis student or a doctoral dissertation
@@ -90,6 +95,38 @@ export const insertThesisStudentsSql = ({ links }: LinkTable): string =>
   `INSERT INTO "${links}" ("thesis", "student", "match", "candidates")
 SELECT r."thesis", r."student", r."match", r."candidates"
 FROM json_to_recordset(?::json) AS r("thesis" integer, "student" integer, "match" text, "candidates" text)`;
+
+// Every student with their Moodle account and the year of their thesis, once
+// the theses have their students.
+export const personRecordsSql = `SELECT s."id", s."index_number" AS "index", s."name", l."moodle_user" AS "account", t."year" AS "thesisYear"
+FROM "students" s
+LEFT JOIN "student_moodle_links" l ON l."student" = s."id"
+LEFT JOIN (
+  SELECT x."student", MIN(x."year") AS "year"
+  FROM (
+    SELECT bs."student", b."year" FROM "bachelor_thesis_students" bs JOIN "bachelor_theses" b ON b."id" = bs."thesis"
+    UNION ALL
+    SELECT ms."student", m."year" FROM "master_thesis_students" ms JOIN "master_theses" m ON m."id" = ms."thesis"
+  ) x
+  WHERE x."student" IS NOT NULL
+  GROUP BY x."student"
+) t ON t."student" = s."id"`;
+
+export const clearEarlierRecordsSql = `DELETE FROM "student_earlier_records"`;
+
+export const insertEarlierRecordsSql = `INSERT INTO "student_earlier_records" ("student", "earlier", "match")
+SELECT r."student", r."earlier", r."match"
+FROM json_to_recordset(?::json) AS r("student" integer, "earlier" integer, "match" text)`;
+
+const personRows = z.array(
+  z.object({
+    account: z.number().int().nullable(),
+    id: z.number().int(),
+    index: z.string(),
+    name: z.string(),
+    thesisYear: z.number().int().nullable(),
+  }),
+);
 
 const thesisRows = z.array(
   z.object({
@@ -188,6 +225,15 @@ const writeLinks = async (
     await run(client, insertThesisStudentsSql(table), [json(links)]);
 };
 
+const writeEarlierRecords = async (client: SqlClient): Promise<void> => {
+  const records: EarlierRecord[] = matchEarlierRecords(
+    personRows.parse(await rowsOf(client, personRecordsSql)),
+  );
+  await run(client, clearEarlierRecordsSql);
+  if (records.length > 0)
+    await run(client, insertEarlierRecordsSql, [json(records)]);
+};
+
 export const rebuildThesisStudents = async (
   client: SqlClient,
 ): Promise<ThesisStudentSummary> => {
@@ -218,5 +264,6 @@ export const rebuildThesisStudents = async (
   await writeLinks(client, dissertationStudentTable, dissertations);
   theses += dissertations.length;
   found += dissertations.filter(({ match }) => linked.has(match)).length;
+  await writeEarlierRecords(client);
   return { linked: found, theses };
 };

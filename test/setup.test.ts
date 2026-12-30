@@ -202,7 +202,7 @@ describe('schema constraints', () => {
     // the collection-role registry: one shared function and a statement
     // trigger per derived, candidate and staging table.
     const rowGuards = [...curriculumGuardStatements(), ...keyGuardStatements()];
-    const fixed = 66 + rowGuards.length;
+    const fixed = 68 + rowGuards.length;
 
     expect(count).toBe(fixed + writeGuardStatements().length);
     expect(executed[0]).toBe(

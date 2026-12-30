@@ -134,6 +134,7 @@ describe('navigation', () => {
         'master_thesis_students',
         'bachelor_thesis_students',
         'doctoral_dissertation_students',
+        'student_earlier_records',
         'master_thesis_student_overrides',
         'bachelor_thesis_student_overrides',
       ],

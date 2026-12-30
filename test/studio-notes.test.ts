@@ -179,6 +179,7 @@ const remainingNotes = [
   'doctoral_dissertation_students.student: Empty while several students fit, or no doctoral or master student carries the name.',
   "doctoral_dissertation_students.match: How the student was found: the doctoral student of the name (0 as the index number's third digit) who enrolled before the defence, the only one with a similar name, or else the master's student of the name who enrolled at least 3 years before it.",
   'doctoral_dissertation_students.candidates: The students that could be the one, with their index number and group.',
+  'student_earlier_records.match: The same Moodle account, or the only earlier student of the name, who defended a thesis before the later index number (about 95% are right).',
   "master_thesis_student_overrides.student_name: As the master's thesis gives it, in any word order; every thesis of the name whose index number finds no student sharing a word of it.",
   'master_thesis_student_overrides.student: Empty: no student record is theirs.',
   "bachelor_thesis_student_overrides.student_name: As the bachelor's thesis gives it, in any word order; every thesis of the name whose index number finds no student sharing a word of it.",
