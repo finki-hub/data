@@ -26,6 +26,7 @@ const fakeSql = (answers: {
   readonly exams?: readonly unknown[];
   readonly faculty?: readonly unknown[];
   readonly gaps?: readonly unknown[];
+  readonly likelyTeachers?: readonly unknown[];
   readonly lookalikes: readonly unknown[];
   readonly stale: readonly unknown[];
   readonly students?: readonly unknown[];
@@ -37,6 +38,9 @@ const fakeSql = (answers: {
   const sql = {
     raw: (statement: string, bindings?: unknown) => {
       calls.push({ bindings, sql: statement });
+      if (statement.includes('likely AS (')) {
+        return Promise.resolve({ rows: answers.likelyTeachers ?? [] });
+      }
       if (statement.includes('gaps AS (')) {
         return Promise.resolve({ rows: answers.gaps ?? [] });
       }
@@ -126,6 +130,16 @@ describe('Needs attention', () => {
           last_at: '2026-11-19T05:00:00.000Z',
           name: 'Theses',
           stale: false,
+        },
+      ],
+      likelyTeachers: [
+        {
+          id: 21,
+          staff: 'Ана Анова',
+          subjects: '3',
+          teacher: 'Демонстратор 1',
+          timetable: 'raspored-zimski-2026-27',
+          total: '1',
         },
       ],
       thesisStudents: [
@@ -232,6 +246,18 @@ describe('Needs attention', () => {
           },
         ],
       },
+      likelyTeachers: {
+        count: 1,
+        items: [
+          {
+            link: '/content/timetable_slots/21',
+            staff: 'Ана Анова',
+            subjects: 3,
+            teacher: 'Демонстратор 1',
+            timetable: 'raspored-zimski-2026-27',
+          },
+        ],
+      },
       thesisStudents: {
         count: 2,
         items: [
@@ -268,6 +294,7 @@ describe('Needs attention', () => {
         attentionListLimit,
       ],
       [attentionListLimit],
+      [30, attentionListLimit],
       [staleAfterHours, staleAfterHours, staleAfterHours, staleAfterHours],
     ]);
     // A course left uncounted on purpose, and an uncounted line of an
@@ -323,6 +350,7 @@ describe('Needs attention, empty and totalled', () => {
       exams: { count: 0, items: [] },
       faculty: { count: 0, items: [] },
       gaps: { count: 0, items: [] },
+      likelyTeachers: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
       stale: [],
       students: { count: 0, items: [] },
@@ -338,6 +366,7 @@ describe('Needs attention, empty and totalled', () => {
         exams: { count: 1, items: [] },
         faculty: { count: 4, items: [] },
         gaps: { count: 5, items: [] },
+        likelyTeachers: { count: 1, items: [] },
         lookalikes: { count: 2, items: [] },
         stale: [{ flow: 'Data / Import theses', lastAt: null, name: 'Theses' }],
         students: { count: 7, items: [] },
@@ -363,7 +392,7 @@ describe('Needs attention, empty and totalled', () => {
       ],
     } as unknown as StatusView;
 
-    expect(attentionTotal(status)).toBe(32);
+    expect(attentionTotal(status)).toBe(33);
   });
 
   test('says how many rows a list leaves out and when an import last succeeded', () => {

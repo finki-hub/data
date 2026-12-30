@@ -357,6 +357,7 @@ const viewOf = () =>
       exams: { count: 0, items: [] },
       faculty: { count: 0, items: [] },
       gaps: { count: 0, items: [] },
+      likelyTeachers: { count: 0, items: [] },
       lookalikes: { count: 0, items: [] },
       stale: [],
       students: { count: 0, items: [] },

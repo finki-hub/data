@@ -33,6 +33,7 @@ const fixes = {
 } as const;
 const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
+const timetableStaffNamesPage = collectionPage('timetable_staff_names');
 const issueKindLabels = {
   calendar_page: 'Academic calendar',
   consultations: 'Consultation hours',
@@ -153,6 +154,43 @@ const kindLabels = {
         class="note"
       >
         {{ moreText(attention.unmatched) }}
+      </p>
+    </div>
+
+    <div
+      v-if="attention.likelyTeachers.count > 0"
+      class="group"
+      data-check="likelyTeachers"
+    >
+      <h4>
+        Likely names of unnamed demonstrators ({{
+          attention.likelyTeachers.count
+        }})
+      </h4>
+      <p class="note">
+        The only staff member in the Moodle courses of every subject the
+        demonstrator teaches. If it is right, add it to
+        <router-link :to="timetableStaffNamesPage"
+          >Staff Names In One Timetable</router-link
+        >.
+      </p>
+      <ul>
+        <li
+          v-for="item in attention.likelyTeachers.items"
+          :key="item.link"
+        >
+          <router-link :to="item.link">{{ item.teacher }}</router-link>
+          <span class="note">
+            · {{ item.staff }}, {{ item.subjects }} subjects,
+            {{ item.timetable }}</span
+          >
+        </li>
+      </ul>
+      <p
+        v-if="moreText(attention.likelyTeachers)"
+        class="note"
+      >
+        {{ moreText(attention.likelyTeachers) }}
       </p>
     </div>
 

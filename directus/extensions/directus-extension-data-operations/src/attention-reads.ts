@@ -168,6 +168,66 @@ GROUP BY kind, name, collection
 ORDER BY kind, name
 LIMIT ?`;
 
+// Accounts in more Moodle courses than this in a year administer them.
+const teacherCoursesMost = 30;
+
+// Who the unnamed demonstrators ("Демонстратор 1") of the recent timetables
+// most likely are: the only staff member whose Moodle account is in a course
+// of that year for every subject the demonstrator teaches (two or more), and
+// whom the timetable does not name otherwise. Of the junior staff the
+// timetables do name, this finds all 210 it answers for. A subject without a
+// Moodle course is left out. Bindings: teacherCoursesMost, the list limit.
+const likelyTeachersSql = `WITH unnamed AS (
+  SELECT s.id AS slot, s.timetable, s.subject, btrim(n.name) AS teacher
+  FROM timetable_slots s
+  JOIN timetables t ON t.id = s.timetable AND t.recent
+  CROSS JOIN LATERAL unnest(string_to_array(s.teachers, ',')) AS n(name)
+  WHERE ${key('n.name')} LIKE 'демонст%'
+    AND NOT EXISTS (SELECT 1 FROM timetable_slot_staff o WHERE o.slot = s.id AND o.teacher = btrim(n.name))
+),
+runs AS (
+  SELECT DISTINCT u.timetable, t.academic_year, u.teacher, u.subject, l.entry
+  FROM unnamed u
+  JOIN timetables t ON t.id = u.timetable
+  JOIN timetable_slot_courses c ON c.slot = u.slot
+  JOIN moodle_counted_lines l ON l.course = c.course AND l.academic_year = t.academic_year
+),
+busy AS (
+  SELECT k.staff, l.academic_year
+  FROM staff_moodle_links k
+  JOIN moodle_history_memberships m ON m.moodle_user = k.moodle_user
+  JOIN moodle_counted_lines l ON l.entry = m.entry
+  GROUP BY k.staff, l.academic_year
+  HAVING COUNT(DISTINCT m.entry) > ?
+),
+fits AS (
+  SELECT r.timetable, r.teacher, k.staff, COUNT(DISTINCT r.subject) AS subjects
+  FROM runs r
+  JOIN moodle_history_memberships m ON m.entry = r.entry
+  JOIN staff_moodle_links k ON k.moodle_user = m.moodle_user
+  WHERE NOT EXISTS (SELECT 1 FROM busy b WHERE b.staff = k.staff AND b.academic_year = r.academic_year)
+    AND NOT EXISTS (
+      SELECT 1 FROM timetable_slot_staff o JOIN timetable_slots s ON s.id = o.slot
+      WHERE s.timetable = r.timetable AND o.staff = k.staff
+    )
+  GROUP BY r.timetable, r.teacher, k.staff
+),
+likely AS (
+  SELECT f.timetable, f.teacher, MIN(f.staff) AS staff, MIN(f.subjects) AS subjects
+  FROM fits f
+  WHERE f.subjects >= 2
+    AND f.subjects = (SELECT COUNT(DISTINCT r.subject) FROM runs r WHERE r.timetable = f.timetable AND r.teacher = f.teacher)
+  GROUP BY f.timetable, f.teacher
+  HAVING COUNT(*) = 1
+)
+SELECT (SELECT MIN(u.slot) FROM unnamed u WHERE u.timetable = l.timetable AND u.teacher = l.teacher) AS id,
+  l.teacher, p.name AS staff, l.subjects, t.title AS timetable, COUNT(*) OVER () AS total
+FROM likely l
+JOIN staff p ON p.id = l.staff
+JOIN timetables t ON t.id = l.timetable
+ORDER BY t.date_from DESC, l.teacher
+LIMIT ?`;
+
 // The people of the faculty structure pages that match no staff member and
 // the dean's office differences the last import recorded, in the order of
 // the table. Bindings: the list limit.
@@ -305,6 +365,15 @@ const thesisNameRow = z.object({
   total,
 });
 
+const likelyTeacherRow = z.object({
+  id,
+  staff: z.string(),
+  subjects: z.coerce.number().int(),
+  teacher: z.string(),
+  timetable: z.string(),
+  total,
+});
+
 const staleRow = z.object({
   flow: z.string(),
   last_at: z.string().nullable(),
@@ -340,6 +409,9 @@ export const readAttention = async (
   const thesisStudents = resultRows(thesisStudentRow).parse(
     await sql.raw(thesisStudentsSql, [limit]),
   ).rows;
+  const likelyTeachers = resultRows(likelyTeacherRow).parse(
+    await sql.raw(likelyTeachersSql, [teacherCoursesMost, limit]),
+  ).rows;
   const imports = resultRows(staleRow).parse(
     await sql.raw(staleSql, [
       staleAfterHours,
@@ -374,6 +446,16 @@ export const readAttention = async (
         course: row.course,
         label: row.label,
         link: itemPage('moodle_course_entries', row.id),
+      })),
+    },
+    likelyTeachers: {
+      count: likelyTeachers[0]?.total ?? 0,
+      items: likelyTeachers.map((row) => ({
+        link: itemPage('timetable_slots', row.id),
+        staff: row.staff,
+        subjects: row.subjects,
+        teacher: row.teacher,
+        timetable: row.timetable,
       })),
     },
     lookalikes: {

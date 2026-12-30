@@ -764,6 +764,9 @@ that is not linked up yet, each row linking to where it is fixed:
   know;
 - subjects, teachers and rooms of the recent timetables that match nothing
   (add a Course, Staff or Room Name, or mark it ignored there);
+- who the unnamed demonstrators of the recent timetables ("Демонстратор 1")
+  most likely are: the only staff member in the Moodle courses of every
+  subject they teach. Add a right one to **Staff Names In One Timetable**;
 - names on this year's and last year's theses (mentors and committee
   members) that match no staff member or Staff Name, so those theses do not
   list them. Add the person under **Staff**, or a Staff Name: with a staff
