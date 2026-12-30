@@ -208,8 +208,8 @@ describe('schema constraints', () => {
     expect(executed[0]).toBe(
       'CREATE UNIQUE INDEX IF NOT EXISTS "teaching_assignments_course_staff_role_unique" ON "teaching_assignments" ("course", "staff", "role")',
     );
-    expect(executed.slice(63, 66)).toEqual(patternMappingChecks);
-    expect(executed.slice(66, fixed)).toEqual(rowGuards);
+    expect(executed.slice(65, 68)).toEqual(patternMappingChecks);
+    expect(executed.slice(68, fixed)).toEqual(rowGuards);
     expect(executed.slice(fixed)).toEqual([...writeGuardStatements()]);
 
     const guardTriggers = executed.slice(fixed + 1);
