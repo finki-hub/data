@@ -19,24 +19,32 @@ import {
   linksExamFile,
   registerExamRebuild,
 } from '../directus/extensions/directus-extension-data-operations/src/exam-rebuild.js';
+import { scheduleChanges } from '../directus/extensions/directus-extension-data-operations/src/exams/changes.js';
 import {
   isExcel,
   runExamImport,
 } from '../directus/extensions/directus-extension-data-operations/src/exams/import.js';
-import { parseSchedule } from '../directus/extensions/directus-extension-data-operations/src/exams/parse.js';
 import {
+  type ExamRow,
+  parseSchedule,
+} from '../directus/extensions/directus-extension-data-operations/src/exams/parse.js';
+import {
+  clearExamChangeCoursesSql,
   clearExamCoursesSql,
   clearExamIssuesSql,
   clearExamRoomsSql,
   clearExamsSql,
   examFileUsedSql,
   examLockSql,
+  insertExamChangeCoursesSql,
+  insertExamChangesSql,
   insertExamCoursesSql,
   insertExamIssuesSql,
   insertExamRoomsSql,
   insertExamsSql,
   matchExamsSql,
   sessionFilesSql,
+  storedExamsSql,
   unmatchedExamsSql,
 } from '../directus/extensions/directus-extension-data-operations/src/exams/sql.js';
 import {
@@ -139,13 +147,23 @@ const sessions = [
 ];
 
 // A database that records every statement and lists `sessions`.
-const fakeDatabase = () => {
+// With `stored` exams, the good session's file is newer than them.
+const fakeDatabase = (stored?: readonly unknown[]) => {
   const transactions: Statement[][] = [];
   const client = (log: Statement[]): SqlClient => ({
     raw: (sql, bindings = []) => {
       log.push({ bindings, sql });
       if (sql === sessionFilesSql) {
-        return Promise.resolve({ rows: sessions });
+        return Promise.resolve({
+          rows: sessions.map((session) =>
+            stored !== undefined && session.name === 'Good'
+              ? { ...session, loaded: false }
+              : session,
+          ),
+        });
+      }
+      if (sql === storedExamsSql) {
+        return Promise.resolve({ rows: [...(stored ?? [])] });
       }
       if (sql === unmatchedExamsSql) {
         return Promise.resolve({ rows: [{ subjects: '3' }] });
@@ -553,6 +571,82 @@ describe('the schedule parser', () => {
   });
 });
 
+const examOf = (subject: string, slot: Partial<ExamRow> = {}): ExamRow => ({
+  by_arrangement: false,
+  date: '2027-01-28',
+  ends: '16:00',
+  rooms: '117, лаб. 13',
+  starts: '15:00',
+  subject,
+  title: subject,
+  ...slot,
+});
+
+describe('the changes of a schedule', () => {
+  const web = 'Веб програмирање';
+
+  test('leaves out a new note, another case and another order of the rooms', () => {
+    expect(
+      scheduleChanges(
+        [examOf(web)],
+        [
+          examOf('веб  програмирање', {
+            rooms: 'лаб. 13, 117',
+            title: 'Веб програмирање (проекти)',
+          }),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  test('gives a moved exam its slot before and after', () => {
+    expect(
+      scheduleChanges(
+        [examOf(web)],
+        [examOf(web, { date: '2027-02-01', rooms: '117' })],
+      ),
+    ).toEqual([
+      {
+        date: '2027-02-01',
+        date_before: '2027-01-28',
+        ends: '16:00',
+        ends_before: '16:00',
+        kind: 'changed',
+        rooms: '117',
+        rooms_before: '117, лаб. 13',
+        starts: '15:00',
+        starts_before: '15:00',
+        subject: web,
+        title: web,
+      },
+    ]);
+  });
+
+  test('pairs no slots when it is unclear which one became which', () => {
+    const changes = scheduleChanges(
+      [examOf(web), examOf(web, { ends: '18:00', starts: '16:00' })],
+      [examOf(web, { ends: '18:00' })],
+    );
+
+    expect(changes.map(({ kind }) => kind)).toEqual([
+      'removed',
+      'removed',
+      'added',
+    ]);
+  });
+
+  test('takes an exam joined to another as one removed and one added', () => {
+    expect(
+      scheduleChanges([examOf(web)], [examOf(`${web}/Веб дизајн`)]).map(
+        ({ kind, subject }) => [kind, subject],
+      ),
+    ).toEqual([
+      ['removed', web],
+      ['added', `${web}/Веб дизајн`],
+    ]);
+  });
+});
+
 describe('the exam schedule import', () => {
   test('reads the Excel sessions, keeps a broken one and a loaded PDF, and rebuilds the matches', async () => {
     const { database, transactions } = fakeDatabase();
@@ -578,8 +672,10 @@ describe('the exam schedule import', () => {
       openGuardSql('exams'),
       clearExamCoursesSql,
       clearExamRoomsSql,
+      clearExamChangeCoursesSql,
       insertExamCoursesSql,
       insertExamRoomsSql,
+      insertExamChangeCoursesSql,
       matchExamsSql,
       unmatchedExamsSql,
       clearExamIssuesSql,
@@ -587,8 +683,8 @@ describe('the exam schedule import', () => {
     ]);
     expect(log[4]?.bindings).toEqual(['["3","4"]']);
     // Without the discovery only the session file issues are read again.
-    expect(log[14]?.bindings).toEqual(['["session_file"]']);
-    expect(JSON.parse(z.string().parse(log[15]?.bindings[0]))).toEqual([
+    expect(log[16]?.bindings).toEqual(['["session_file"]']);
+    expect(JSON.parse(z.string().parse(log[17]?.bindings[0]))).toEqual([
       { detail: 'Broken: not a zip archive', kind: 'session_file' },
     ]);
 
@@ -598,6 +694,31 @@ describe('the exam schedule import', () => {
 
     expect(rows).toHaveLength(74);
     expect(new Set(rows.map(({ session }) => session))).toEqual(new Set([2]));
+  });
+
+  test('records what a new file changed against the stored exams', async () => {
+    const [first, ...others] = parseSchedule(
+      readXlsx(fixture),
+      '2026/2027 Зимски - Прв Колоквиум',
+    ).exams.map((exam) => ({ ...exam, session: 2 }));
+    const { database, transactions } = fakeDatabase([
+      { ...first, date: '2026-01-01' },
+      ...others,
+    ]);
+    await runExamImport(database, source);
+    const inserted = transactions[0]?.find(
+      ({ sql }) => sql === insertExamChangesSql,
+    );
+
+    expect(JSON.parse(z.string().parse(inserted?.bindings[0]))).toMatchObject([
+      {
+        date: first?.date,
+        date_before: '2026-01-01',
+        kind: 'changed',
+        session: 2,
+        title: first?.title,
+      },
+    ]);
   });
 
   test('takes a workbook by its type, or by its name without one', () => {
@@ -630,8 +751,8 @@ describe('the exam schedule import', () => {
 
     const [log = []] = transactions;
 
-    expect(log[14]?.bindings).toEqual(['["schedule","session_file"]']);
-    expect(JSON.parse(z.string().parse(log[15]?.bindings[0]))).toEqual([
+    expect(log[16]?.bindings).toEqual(['["schedule","session_file"]']);
+    expect(JSON.parse(z.string().parse(log[17]?.bindings[0]))).toEqual([
       { detail: 'Распоред: no Excel or PDF link', kind: 'schedule' },
       { detail: 'Broken: not a zip archive', kind: 'session_file' },
     ]);
@@ -713,6 +834,9 @@ describe('the exam import Flows and keys', () => {
       'index exam_courses (course)',
       'unique exam_rooms (exam, room)',
       'index exam_rooms (room)',
+      'index exam_changes (session)',
+      'unique exam_change_courses (change, course)',
+      'index exam_change_courses (course)',
     ]);
   });
 });

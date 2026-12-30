@@ -202,14 +202,14 @@ describe('schema constraints', () => {
     // the collection-role registry: one shared function and a statement
     // trigger per derived, candidate and staging table.
     const rowGuards = [...curriculumGuardStatements(), ...keyGuardStatements()];
-    const fixed = 63 + rowGuards.length;
+    const fixed = 66 + rowGuards.length;
 
     expect(count).toBe(fixed + writeGuardStatements().length);
     expect(executed[0]).toBe(
       'CREATE UNIQUE INDEX IF NOT EXISTS "teaching_assignments_course_staff_role_unique" ON "teaching_assignments" ("course", "staff", "role")',
     );
-    expect(executed.slice(60, 63)).toEqual(patternMappingChecks);
-    expect(executed.slice(63, fixed)).toEqual(rowGuards);
+    expect(executed.slice(63, 66)).toEqual(patternMappingChecks);
+    expect(executed.slice(66, fixed)).toEqual(rowGuards);
     expect(executed.slice(fixed)).toEqual([...writeGuardStatements()]);
 
     const guardTriggers = executed.slice(fixed + 1);

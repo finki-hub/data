@@ -298,6 +298,8 @@ const collectionRoles = [
   examDerived('exams'),
   examDerived('exam_courses'),
   examDerived('exam_rooms'),
+  examDerived('exam_changes'),
+  examDerived('exam_change_courses'),
   examDerived('exam_import_issues'),
   // The student link rebuild writes it after a student, a manual link or
   // the counts of a new Moodle snapshot change (student-link-rebuild.ts).

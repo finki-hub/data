@@ -887,6 +887,90 @@
       "plural": "Doctoral Dissertations",
       "singular": "Doctoral Dissertation"
     },
+    "exam_change_courses": {
+      "fields": {
+        "change": {
+          "label": "Exam Change",
+          "related": {
+            "collection": "exam_changes",
+            "label": "Exam Change",
+            "many": false
+          }
+        },
+        "course": {
+          "label": "Course",
+          "related": {
+            "collection": "courses",
+            "label": "Course",
+            "many": false
+          }
+        }
+      },
+      "plural": "Exam Change Courses",
+      "singular": "Exam Change Course"
+    },
+    "exam_changes": {
+      "fields": {
+        "session": {
+          "label": "Exam Session",
+          "related": {
+            "collection": "exam_sessions",
+            "label": "Exam Session",
+            "many": false
+          }
+        },
+        "kind": {
+          "label": "Kind"
+        },
+        "title": {
+          "label": "Title"
+        },
+        "subject": {
+          "label": "Subject",
+          "note": "The title without its notes in parentheses; matched to courses."
+        },
+        "date_before": {
+          "label": "Date Before",
+          "note": "YYYY-MM-DD; empty for an added exam and one by arrangement."
+        },
+        "starts_before": {
+          "label": "Starts Before"
+        },
+        "ends_before": {
+          "label": "Ends Before"
+        },
+        "rooms_before": {
+          "label": "Rooms Before"
+        },
+        "date": {
+          "label": "Date",
+          "note": "YYYY-MM-DD; empty for a removed exam and one by arrangement."
+        },
+        "starts": {
+          "label": "Starts"
+        },
+        "ends": {
+          "label": "Ends"
+        },
+        "rooms": {
+          "label": "Rooms"
+        },
+        "changed_at": {
+          "label": "Changed",
+          "note": "When the new schedule was imported."
+        },
+        "courses": {
+          "label": "Courses",
+          "related": {
+            "collection": "exam_change_courses",
+            "label": "Exam Change Courses",
+            "many": true
+          }
+        }
+      },
+      "plural": "Exam Changes",
+      "singular": "Exam Change"
+    },
     "exam_courses": {
       "fields": {
         "exam": {
@@ -954,6 +1038,14 @@
           "related": {
             "collection": "exams",
             "label": "Exams",
+            "many": true
+          }
+        },
+        "changes": {
+          "label": "Schedule Changes",
+          "related": {
+            "collection": "exam_changes",
+            "label": "Exam Changes",
             "many": true
           }
         }

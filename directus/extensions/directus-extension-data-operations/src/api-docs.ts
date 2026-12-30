@@ -103,6 +103,10 @@ export const docsGroups: readonly DocsGroup[] = [
     collections: {
       academic_calendar:
         "The faculty's academic calendar of each cycle (first, second), from its published Outlook calendars: teaching periods, colloquium weeks, exam sessions, enrolment and exam registration periods, and non-working days, each with its first and last day (YYYY-MM-DD, both included).",
+      exam_change_courses:
+        'The courses a changed exam is for, matched as the exams are.',
+      exam_changes:
+        'What each new version of an exam schedule changed: exams added, removed, or given another date, time or rooms, with the slot before and after.',
       exam_courses:
         'The courses an exam is for: one, or each part of a joint exam.',
       exam_rooms:
