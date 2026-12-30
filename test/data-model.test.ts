@@ -94,8 +94,8 @@ const derivedCollection = (collection: string): boolean =>
 
 describe('target collections', () => {
   test('declares every collection exactly once, the imported content first', () => {
-    expect(dataModelCollectionKeys).toHaveLength(70);
-    expect(new Set(dataModelCollectionKeys).size).toBe(70);
+    expect(dataModelCollectionKeys).toHaveLength(72);
+    expect(new Set(dataModelCollectionKeys).size).toBe(72);
     expect(dataModelCollectionKeys.slice(0, 10)).toEqual([
       'courses',
       'staff',
@@ -710,6 +710,8 @@ describe('relations and aliases', () => {
       'courses.exam_links',
       'exams.room_links',
       'rooms.exams',
+      'exam_sessions.changes',
+      'exam_changes.courses',
       'staff.own_bachelor_thesis',
       'bachelor_theses.committee',
       'staff.bachelor_theses',

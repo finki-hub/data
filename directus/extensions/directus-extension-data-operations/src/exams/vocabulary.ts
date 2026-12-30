@@ -5,3 +5,8 @@
 export const examIssueKinds = ['schedule', 'session_file'] as const;
 
 export type ExamIssueKind = (typeof examIssueKinds)[number];
+
+// What a new schedule did to an exam of the one before it.
+export const examChangeKinds = ['added', 'changed', 'removed'] as const;
+
+export type ExamChangeKind = (typeof examChangeKinds)[number];

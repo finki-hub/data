@@ -160,6 +160,8 @@ describe('navigation', () => {
         'exams',
         'exam_courses',
         'exam_rooms',
+        'exam_changes',
+        'exam_change_courses',
         'academic_calendar',
       ],
     });

@@ -158,6 +158,8 @@ describe('write guards of the collection-role registry', () => {
         'exams',
         'exam_courses',
         'exam_rooms',
+        'exam_changes',
+        'exam_change_courses',
         'exam_import_issues',
       ],
       'finki_hub.staff_link_writer': ['staff_moodle_links'],

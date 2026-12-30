@@ -38,6 +38,27 @@ export const insertExamsSql = `INSERT INTO "exams" ("session", "title", "subject
 SELECT r."session", r."title", r."subject", r."date", r."starts", r."ends", r."rooms", r."by_arrangement", 'unmatched', now()
 FROM json_to_recordset(?::json) AS r("session" integer, "title" text, "subject" text, "date" text, "starts" text, "ends" text, "rooms" text, "by_arrangement" boolean)`;
 
+// Binding: the sessions whose file was replaced, as JSON. Their stored
+// exams, which the new file's are compared to.
+export const storedExamsSql = `SELECT "session", "title", "subject", "date", "starts", "ends", "rooms", "by_arrangement"
+FROM "exams" WHERE "session"::text IN (SELECT json_array_elements_text(?::json))
+ORDER BY "id"`;
+
+// Binding: the changes as JSON (ExamChange with its session). A change is
+// never deleted; the rebuild that follows links its courses.
+export const insertExamChangesSql = `INSERT INTO "exam_changes" ("session", "kind", "title", "subject", "date_before", "starts_before", "ends_before", "rooms_before", "date", "starts", "ends", "rooms", "changed_at")
+SELECT r."session", r."kind", r."title", r."subject", r."date_before", r."starts_before", r."ends_before", r."rooms_before", r."date", r."starts", r."ends", r."rooms", now()
+FROM json_to_recordset(?::json) AS r("session" integer, "kind" text, "title" text, "subject" text, "date_before" text, "starts_before" text, "ends_before" text, "rooms_before" text, "date" text, "starts" text, "ends" text, "rooms" text)`;
+
+export const clearExamChangeCoursesSql = 'DELETE FROM "exam_change_courses"';
+
+// Every course a changed exam is for, matched as the exams' courses are.
+export const insertExamChangeCoursesSql = `WITH ${courseResolvedSql('exam_changes')}
+INSERT INTO "exam_change_courses" ("change", "course")
+SELECT DISTINCT x."id", c."course"
+FROM "exam_changes" x
+JOIN subject_courses c ON c."subject" = x."subject" AND c."course" IS NOT NULL`;
+
 // Every course an exam is for: the course its subject stands for, or
 // each part's of a joint exam "A / B" whose parts all match, matched like
 // the timetables' subjects.

@@ -17,7 +17,7 @@ type FetchInit = NonNullable<Parameters<typeof fetch>[1]>;
 // loopback and is written to, so it is named explicitly and never a
 // project holding data.
 
-const uploaded = { scheduleFileId: '' };
+const uploaded = { excelSessionId: '', scheduleFileId: '' };
 
 const loopbackHosts = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
@@ -159,10 +159,13 @@ before(async () => {
     await data('/files', { body: excelForm, method: 'POST' }),
   );
   // Saving the session imports its exams once the write committed.
-  await post('/items/exam_sessions', {
-    file: excelFile.id,
-    name: '2099/2100 Зимски - Прв Колоквиум',
-  });
+  const excelSession = created.parse(
+    await post('/items/exam_sessions', {
+      file: excelFile.id,
+      name: '2099/2100 Зимски - Прв Колоквиум',
+    }),
+  );
+  uploaded.excelSessionId = String(excelSession.id);
   const [member] = z.array(created).parse(
     await post('/items/students', [
       {
@@ -199,6 +202,8 @@ test('anonymous callers read the public collections', async () => {
     'anto_quotes',
     'exam_sessions',
     'exam_rooms',
+    'exam_changes',
+    'exam_change_courses',
   ]) {
     const { status } = await anonymous(`/items/${collection}?limit=1`);
     assert.equal(status, 200, collection);
@@ -380,6 +385,59 @@ test('Needs attention never lists an exam room name that links a room', async ()
   );
   assert.ok(!roomNames.has('лаб. 138'));
   assert.ok(!roomNames.has('200ц'));
+});
+
+const examChanges = z.array(
+  z.object({
+    courses: z.array(z.object({ course: z.object({ name: z.string() }) })),
+    date: z.string().nullable(),
+    date_before: z.string().nullable(),
+    kind: z.string(),
+    title: z.string(),
+  }),
+);
+
+// The changed schedule names "Математика 1" where the first one has
+// "Математика 1 / Калкулус".
+test('a replaced schedule records what it changed, with the courses', async () => {
+  const path =
+    '/items/exam_changes?fields=kind,title,date,date_before,courses.course.name&sort=kind';
+  assert.deepEqual(await data(path), []);
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob(
+      [readFileSync('test/fixtures/exams/zimski-kol-1-2026-2027-changed.xlsx')],
+      { type: excelType },
+    ),
+    'synthetic_session.xlsx',
+  );
+  const file = created.parse(
+    await data('/files', { body: form, method: 'POST' }),
+  );
+  await data(`/items/exam_sessions/${uploaded.excelSessionId}`, {
+    body: JSON.stringify({ file: file.id }),
+    method: 'PATCH',
+  });
+  let rows = examChanges.parse(await data(path));
+  for (let tries = 0; rows.length === 0 && tries < 60; tries += 1) {
+    await sleep(500);
+    rows = examChanges.parse(await data(path));
+  }
+  assert.deepEqual(
+    rows.map(({ courses, kind }) => [
+      kind,
+      new Set(courses.map(({ course }) => course.name)),
+    ]),
+    [
+      ['added', new Set(['Синтетичка математика'])],
+      ['removed', new Set(['Калкулус', 'Синтетичка математика'])],
+    ],
+  );
+  const [added, removed] = rows;
+  assert.equal(added.date_before, null);
+  assert.equal(removed.date, null);
+  assert.equal(added.date, removed.date_before);
 });
 
 const settingsPrompt = z.object({

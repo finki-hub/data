@@ -57,7 +57,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
-`exam_courses`, `exam_rooms`, `academic_calendar`,
+`exam_courses`, `exam_rooms`, `exam_changes`, `exam_change_courses`, `academic_calendar`,
 `staff_consultations` and `anto_quotes`. Students are public only as council members, by name
 (`students` does not show their index numbers); every other student, every Moodle user,
 the students' Moodle links, the operations bookkeeping and
@@ -409,6 +409,14 @@ every room a name stands for, with the name. An edit of a course, a room or
 an alias rebuilds the matches, and the names of the recent sessions that
 match no course are listed in **Needs attention**. These tables are written
 only by the import and its rebuild.
+
+When a session's file is replaced, the import compares the new exams with the
+stored ones and adds a row to `exam_changes` for each exam added, removed, or
+given another date, time or rooms, with its slot before and after. Exams are
+compared by their name without notes, so one renamed or joined to another is
+one removed and one added. `exam_change_courses` links each change to its
+courses, matched as the exams are. A session's first schedule, and the same
+file read again, add nothing.
 
 ## Faculty structure
 

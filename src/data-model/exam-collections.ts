@@ -1,6 +1,9 @@
 import type { ModelCollection } from '../schema.js';
 
-import { examIssueKinds } from '../../directus/extensions/directus-extension-data-operations/src/exams/vocabulary.js';
+import {
+  examChangeKinds,
+  examIssueKinds,
+} from '../../directus/extensions/directus-extension-data-operations/src/exams/vocabulary.js';
 import { matchStates } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
 import { type CompositeKey, linkKeys } from '../schema-relations.js';
 import { courseTemplate } from './content-collections.js';
@@ -182,6 +185,102 @@ export const examCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 6,
   },
+  // What each new version of a schedule changed against the one before it:
+  // the import adds a row per exam when a session's file is replaced. An
+  // exam renamed or joined to another is one removed and one added.
+  {
+    collection: 'exam_changes',
+    displayTemplate: '{{title}}: {{kind}}',
+    fields: [
+      m2o('session', 'exam_sessions', {
+        ...imported,
+        alias: {
+          field: 'changes',
+          fields: ['changed_at', 'kind', 'title', 'date_before', 'date'],
+          label: 'Schedule changes',
+          readOnly: true,
+          template: '{{changed_at}}: {{title}} ({{kind}})',
+        },
+        label: 'Exam session',
+        nullable: false,
+        template: '{{name}}',
+      }),
+      enumField(
+        'kind',
+        labelledChoices(examChangeKinds, {
+          added: 'Added',
+          changed: 'Changed',
+          removed: 'Removed',
+        }),
+        { ...imported, label: 'Kind', nullable: false },
+      ),
+      required('title', 'string', { ...imported, label: 'Title' }),
+      required('subject', 'string', {
+        ...imported,
+        label: 'Subject',
+        note: 'The title without its notes in parentheses; matched to courses.',
+      }),
+      scalar('date_before', 'string', {
+        ...imported,
+        label: 'Date before',
+        note: 'YYYY-MM-DD; empty for an added exam and one by arrangement.',
+      }),
+      scalar('starts_before', 'string', {
+        ...imported,
+        label: 'Starts before',
+      }),
+      scalar('ends_before', 'string', { ...imported, label: 'Ends before' }),
+      scalar('rooms_before', 'text', { ...imported, label: 'Rooms before' }),
+      scalar('date', 'string', {
+        ...imported,
+        label: 'Date',
+        note: 'YYYY-MM-DD; empty for a removed exam and one by arrangement.',
+      }),
+      scalar('starts', 'string', { ...imported, label: 'Starts' }),
+      scalar('ends', 'string', { ...imported, label: 'Ends' }),
+      scalar('rooms', 'text', { ...imported, label: 'Rooms' }),
+      scalar('changed_at', 'timestamp', {
+        ...imported,
+        label: 'Changed',
+        note: 'When the new schedule was imported.',
+      }),
+    ],
+    hidden: false,
+    icon: 'edit_calendar',
+    label: { plural: 'Exam changes', singular: 'Exam change' },
+    singleton: false,
+    sort: 6,
+  },
+  {
+    collection: 'exam_change_courses',
+    displayTemplate: '{{course.name}}: {{change.title}}',
+    fields: [
+      m2o('change', 'exam_changes', {
+        ...imported,
+        alias: {
+          field: 'courses',
+          fields: ['course'],
+          label: 'Courses',
+          readOnly: true,
+          template: '{{course.name}}',
+        },
+        label: 'Exam change',
+        nullable: false,
+        template: '{{title}}: {{kind}}',
+      }),
+      m2o('course', 'courses', {
+        ...imported,
+        label: 'Course',
+        nullable: false,
+        template: courseTemplate,
+      }),
+    ],
+    hidden: false,
+    icon: 'event_note',
+    label: { plural: 'Exam change courses', singular: 'Exam change course' },
+    singleton: false,
+    sort: 6,
+  },
   // What the last exam import could not read: the schedules of
   // finki.ukim.mk it found but could not take, and the sessions whose file
   // it could not read. Needs attention lists them; the alerts post each
@@ -219,4 +318,11 @@ export const examKeys: readonly CompositeKey[] = [
   })),
   ...linkKeys('exam_courses', 'exam', 'course'),
   ...linkKeys('exam_rooms', 'exam', 'room'),
+  {
+    collection: 'exam_changes',
+    columns: ['session'],
+    kind: 'index',
+    name: 'exam_changes_session_index',
+  },
+  ...linkKeys('exam_change_courses', 'change', 'course'),
 ];
