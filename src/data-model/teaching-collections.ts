@@ -216,6 +216,42 @@ export const teachingCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 34,
   },
+  // The years before the timetables, from the Moodle pages.
+  {
+    collection: 'course_past_teaching',
+    displayTemplate:
+      '{{course.name}}: {{staff.name}} ({{academic_year.label}})',
+    fields: [
+      importedLink('course', 'courses', {
+        alias: 'past_teaching',
+        fields: ['academic_year', 'staff'],
+        label: 'Course',
+        listLabel: 'Taught by (from Moodle)',
+        listTemplate: '{{academic_year.label}}: {{staff.name}}',
+        template: courseTemplate,
+      }),
+      importedLink('staff', 'staff', {
+        alias: 'past_teaching',
+        fields: ['academic_year', 'course'],
+        label: staffMemberLabel,
+        listLabel: 'Taught (from Moodle)',
+        listTemplate: '{{academic_year.label}}: {{course.name}}',
+        template: staffTemplate,
+      }),
+      m2o('academic_year', 'academic_years', {
+        ...imported,
+        label: 'Academic year',
+        note: "A year no timetable lists the course in. The professor is in the course's Moodle page in at least 4 of the 5 years around it, or in all 3 it ran (about 97% right).",
+        nullable: false,
+        template: academicYearTemplate,
+      }),
+    ],
+    hidden: false,
+    icon: 'history',
+    label: { plural: 'Past teaching', singular: 'Past teaching' },
+    singleton: false,
+    sort: 34,
+  },
   {
     collection: 'timetable_slots',
     displayTemplate: '{{subject}}: {{day}} {{starts}} ({{classroom}})',
@@ -557,6 +593,18 @@ export const teachingKeys: readonly CompositeKey[] = [
     columns: ['timetable'],
     kind: 'index',
     name: 'course_teaching_timetable_index',
+  },
+  {
+    collection: 'course_past_teaching',
+    columns: ['course', 'staff', 'academic_year'],
+    kind: 'unique',
+    name: 'course_past_teaching_course_staff_academic_year_unique',
+  },
+  {
+    collection: 'course_past_teaching',
+    columns: ['staff'],
+    kind: 'index',
+    name: 'course_past_teaching_staff_index',
   },
   ...(['timetable', 'course', 'room'] as const).map((column): CompositeKey => ({
     collection: 'timetable_slots',

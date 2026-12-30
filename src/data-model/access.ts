@@ -41,6 +41,7 @@ export const publicReads: readonly PublicRead[] = [
   },
   { collection: 'course_equivalencies', fields: '*' },
   { collection: 'course_equivalency_members', fields: '*' },
+  { collection: 'course_past_teaching', fields: '*' },
   { collection: 'course_teaching', fields: '*' },
   // Not the Moodle mappings and history lines of a course.
   {
@@ -68,6 +69,7 @@ export const publicReads: readonly PublicRead[] = [
       'content_en',
       'syllabus',
       'teaching',
+      'past_teaching',
       'accreditation_staff',
       'slots',
       'slot_links',

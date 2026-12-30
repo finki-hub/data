@@ -136,7 +136,8 @@ carries them. The main collections:
   not in `courses.json`.
   Their curriculum lives in **Curriculum Links** (`course_curricula`, one
   per generation), who taught them in each semester in **Timetable Teaching**
-  (`course_teaching`, from the timetables, below), their syllabus teachers
+  (`course_teaching`, from the timetables, below), the professors of the
+  years before them in **Past Teaching** (below), their syllabus teachers
   in **Accreditation Teachers** (`course_accreditation_staff`), hand-kept
   staff in **Manual Teaching Staff** (`teaching_assignments`), their Discord
   channels in `discord_channel_courses`. `courses.json` publishes as
@@ -250,6 +251,18 @@ starts last), its lessons in `timetable_lessons`: the weekly periods of each
 subject, class type and teacher. It fetches the visible timetables and those
 never imported; **Data / Import timetables** on the dashboard does the same
 by hand, or fetches every one again.
+
+**Past Teaching** (`course_past_teaching`) gives the professors of a course
+in the years no timetable lists it: the years before 2020/2021 and most
+master's courses. It is inferred from the course's Moodle pages: a
+professor, docent or retired professor who is in them in at least 4 of the 5
+years around a year, or in all 3 when the course ran in no other, taught it
+that year. In the years the timetables cover, about 97% of these did.
+Left out are assistants (most were students of the same pages), accounts in
+over 30 courses a year, a year up to the person's own bachelor's thesis, and
+courses with over 15 professors in a year (the team project, the internship,
+the diploma thesis). It is rebuilt with the staff's Moodle links; to correct
+it, fix those.
 
 `course_teaching` is derived from the lessons in the same transaction: each
 staff member's weekly periods of a course in each main timetable, as

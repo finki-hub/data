@@ -430,6 +430,7 @@ describe('field presentation', () => {
       'status',
       'assignments',
       'teaching',
+      'past_teaching',
       'accreditation_staff',
       'slots',
       'slot_links',

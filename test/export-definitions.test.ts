@@ -114,6 +114,7 @@ const readable: Readonly<Record<string, null | readonly string[]>> = {
   course_enrollments: ['academic_year', 'count', 'course', 'id'],
   course_equivalencies: null,
   course_equivalency_members: ['entry', 'equivalency', 'generation', 'label'],
+  course_past_teaching: null,
   course_teaching: null,
   courses: null,
   curriculum_entries: null,

@@ -163,6 +163,7 @@ describe('write guards of the collection-role registry', () => {
         'exam_change_courses',
         'exam_import_issues',
       ],
+      'finki_hub.past_teaching_writer': ['course_past_teaching'],
       'finki_hub.staff_link_writer': ['staff_moodle_links'],
       'finki_hub.student_link_writer': ['student_moodle_links'],
     });

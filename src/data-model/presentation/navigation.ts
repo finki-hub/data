@@ -47,6 +47,7 @@ export const folders: readonly Folder[] = [
     label: 'Teaching',
     members: [
       'course_teaching',
+      'course_past_teaching',
       'course_accreditation_staff',
       'teaching_assignments',
     ],
