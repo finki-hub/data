@@ -291,21 +291,21 @@ const looseKey = (words: readonly string[]): string =>
 // shared one takes only its student out and is applied last, so the
 // person's other index number still finds the account. Two index numbers of
 // one name and different years can share an account: one person's
-// bachelor's and master's studies.
+// bachelor's and master's studies. Two of the same year only when shared.
 const applyManual = (
   { ledger, students }: { ledger: Ledger; students: readonly Student[] },
   manual: readonly ManualLink[],
   users: readonly MoodleUserRow[],
 ): void => {
   const byId = new Map(students.map((student) => [student.id, student]));
-  const samePerson = (left: number, right: number): boolean => {
+  const samePerson = (left: number, entry: ManualLink): boolean => {
     const one = byId.get(left);
-    const other = byId.get(right);
+    const other = byId.get(entry.student);
     return (
       one !== undefined &&
       other !== undefined &&
       looseKey(one.words) === looseKey(other.words) &&
-      one.year !== other.year
+      (entry.shared === true || one.year !== other.year)
     );
   };
   const byMoodleId = new Map(
@@ -323,7 +323,7 @@ const applyManual = (
       user !== undefined &&
       ledger.links.some(
         ({ moodleUser, student }) =>
-          moodleUser === user.id && !samePerson(student, entry.student),
+          moodleUser === user.id && !samePerson(student, entry),
       );
     if (user === undefined || taken) {
       ledger.wait({
