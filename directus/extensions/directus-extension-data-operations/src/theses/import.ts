@@ -12,6 +12,7 @@ import {
 import {
   clearCommitteeSql,
   clearThesesSql,
+  dropDissertationsSql,
   insertCommitteeSql,
   insertThesesSql,
   linkBachelorAuthorsSql,
@@ -174,6 +175,7 @@ export const runThesisImport = async (
       await run(client, clearThesesSql(thesis));
       await run(client, insertThesesSql(thesis), [json(values)]);
     }
+    await run(client, dropDissertationsSql);
     await run(client, recordStagesSql);
     const committee = await rebuildCommittee(client);
     // The new theses' ids: their students again.
