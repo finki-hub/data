@@ -434,6 +434,7 @@ describe('field presentation', () => {
       'accreditation_staff',
       'slots',
       'slot_links',
+      'allocations',
       'exams',
       'exam_links',
     ]);

@@ -56,6 +56,7 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `bachelor_thesis_staff`, `bachelor_thesis_stages`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
 `partners`, `research_projects`, `research_project_members`,
+`teaching_allocations`, `teaching_allocation_courses`, `teaching_allocation_staff`,
 `discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
 `exam_courses`, `exam_rooms`, `exam_changes`, `exam_change_courses`, `academic_calendar`,
@@ -440,7 +441,7 @@ file read again, add nothing.
 ## Faculty structure
 
 **Data / Import faculty structure daily** (05:30) reads the public pages of
-finki.ukim.mk (`FACULTY_SITE_URL` overrides the site, not the partners portal or the projects site) under
+finki.ukim.mk (`FACULTY_SITE_URL` overrides the site, not the partners portal, the projects site or the allocation site) under
 `/za-nas/rakovodstvo-i-organizacija/`: the Dean's office page, the teaching and
 research council, the four institute pages and the list of centers, plus the
 staff profiles of the WordPress REST API (`nastaven_kadar`, their photos in
@@ -491,6 +492,22 @@ elsewhere is kept by name only, and a student is left out. Every run replaces th
 be read, changed shape or lists fewer projects than it counts does not fail
 the run: the projects stay as the last run left them and **Needs attention**
 lists the site.
+
+It also reads the faculty's teaching allocation
+(`https://raspredelba.finki.ukim.mk`), a page per semester since winter
+2022/2023. `teaching_allocations` holds each subject of a semester: the
+`subject` as the site names it, its `code`, `academic_year`, `term`, how many
+take it for the first time (`first_time`, empty when the site does not say) and
+the `page`. `teaching_allocation_courses` links the courses it stands for,
+matched like the timetables' subjects (through `course_aliases` too), and
+`teaching_allocation_staff` its teachers: groups of `lectures`, `exercises` and
+`labs`, `english`, `mentoring` and the staff member, matched by email, then
+name (empty for "Демонстратор 1" and "Индустрија 1"). It is kept apart from
+`course_teaching`, which says what the timetables say. A semester whose years
+do not follow each other (the site lists a copy as "1025-26-W") is skipped.
+The site shows only its latest ten semesters without an account, so a run
+replaces the ones it lists and keeps the older ones. A site that cannot be read
+changes nothing and is listed in **Needs attention**.
 
 It also reads the announced public defences of doctoral dissertations (the
 **Јавни одбрани на докторски дисертации** tab of
@@ -573,8 +590,9 @@ the place for terms and history (`faculty_body_members` holds the current
 state only, replaced on every run); the import only flags a current term that differs from the Dean's
 office page in the same list. `institutes`, `institute_members`,
 `faculty_centers`, `faculty_body_members`, `faculty_import_issues`,
-`partners`, `academic_calendar`, `staff_consultations`, `research_projects`
-and `research_project_members` are written only by the import (the database refuses other writes); `photo` and
+`partners`, `academic_calendar`, `staff_consultations`, `research_projects`,
+`research_project_members`, `teaching_allocations`, `teaching_allocation_courses`
+and `teaching_allocation_staff` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
 columns, tables and Flows) before the image that contains the extension, and

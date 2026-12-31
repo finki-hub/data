@@ -1,3 +1,4 @@
+import type { AllocatedSubject, AllocationSemester } from './allocations.js';
 import type { CalendarEvent } from './calendar.js';
 import type { ConsultationSlot, ConsultationsRead } from './consultations.js';
 import type {
@@ -33,6 +34,12 @@ import {
 // dean's office it matches them to. Pure: the parsed pages in, the rows
 // out.
 
+// The teaching allocation of a semester.
+export type Allocation = AllocationSemester & {
+  readonly page: string;
+  readonly subjects: readonly AllocatedSubject[];
+};
+
 // A cycle's calendar feed: its events, or why it could not be read.
 export type CalendarRead =
   | {
@@ -51,6 +58,9 @@ export type IssueRow = {
 };
 
 export type Pages = {
+  // The teaching allocations, or why their site could not be read: then
+  // they stay as the last run left them.
+  readonly allocations: readonly Allocation[] | { readonly failed: string };
   // The biography of each profile, by the id of its list entry.
   readonly bios: ReadonlyMap<number, null | string>;
   // The feed of each cycle the calendar page links, or why the page could
@@ -84,6 +94,35 @@ export type Pages = {
 };
 
 export type Plan = {
+  // The subjects of the teaching allocation and their teachers, or null to
+  // keep the ones the last run wrote.
+  readonly allocations: null | {
+    readonly rows: ReadonlyArray<{
+      readonly academic_year: string;
+      readonly code: string;
+      readonly first_time: null | number;
+      readonly page: string;
+      readonly subject: string;
+      readonly term: AllocationSemester['term'];
+    }>;
+    // The semesters that were read: only these are replaced.
+    readonly semesters: ReadonlyArray<{
+      readonly academic_year: string;
+      readonly page: string;
+      readonly term: AllocationSemester['term'];
+    }>;
+    readonly staff: ReadonlyArray<{
+      readonly english: boolean;
+      readonly exercises: number;
+      readonly labs: number;
+      readonly lectures: number;
+      readonly mentoring: boolean;
+      readonly name: string;
+      readonly page: string;
+      readonly staff: null | number;
+      readonly subject: string;
+    }>;
+  };
   // The current members of the management board and the council, in page
   // order (`sort` is the place on the page).
   readonly bodyMembers: ReadonlyArray<{
@@ -473,6 +512,66 @@ const projectsOf = (
   };
 };
 
+// Hours no one is named for yet: "Демонстратор 3", "Индустрија 1".
+const placeholderTeacher = /^(?:Демонстратор|Индустрија) \d+$/u;
+// What the site names a teacher whose account it cannot find.
+const invalidAccount = 'invalid account';
+
+const allocationsOf = (
+  { allocations }: Pages,
+  { issues, staffOf }: Resolver,
+  staff: readonly StaffRef[],
+): Plan['allocations'] => {
+  if ('failed' in allocations) {
+    issues.push({
+      body: bodyNames.allocations,
+      detail: allocations.failed,
+      email: null,
+      kind: 'allocations_page',
+      name: 'Teaching allocation',
+      profile: null,
+    });
+    return null;
+  }
+  const names = new Map(staff.map(({ id, name }) => [id, name]));
+  return {
+    rows: allocations.flatMap(({ academicYear, page, subjects, term }) =>
+      subjects.map(({ code, firstTime, subject }) => ({
+        academic_year: academicYear,
+        code,
+        first_time: firstTime,
+        page,
+        subject,
+        term,
+      })),
+    ),
+    semesters: allocations.map(({ academicYear, page, term }) => ({
+      academic_year: academicYear,
+      page,
+      term,
+    })),
+    staff: allocations.flatMap(({ page, subjects }) =>
+      subjects.flatMap(({ subject, teachers }) =>
+        teachers.map(({ person, ...hours }) => {
+          const member = placeholderTeacher.test(person.name)
+            ? null
+            : staffOf(bodyNames.allocations, person);
+          return {
+            ...hours,
+            name:
+              person.name === invalidAccount && member !== null
+                ? (names.get(member) ?? person.name)
+                : person.name,
+            page,
+            staff: member,
+            subject,
+          };
+        }),
+      ),
+    ),
+  };
+};
+
 export const buildPlan = (
   pages: Pages,
   staff: readonly StaffRef[],
@@ -592,8 +691,10 @@ export const buildPlan = (
   flagTerm(pages, term, resolver);
   const consultations = consultationsOf(pages, resolver);
   const projects = projectsOf(pages, resolver);
+  const allocations = allocationsOf(pages, resolver, staff);
 
   return {
+    allocations,
     bodyMembers,
     calendar:
       'failed' in pages.calendar

@@ -14,6 +14,7 @@ export const facultyImportId = 'finki-hub-faculty-import';
 // The counts of a faculty structure import, which replaces the structure.
 export const facultyRunSummary = (summary: FacultyImportSummary) => ({
   counts: {
+    allocations: summary.allocations,
     calendar: summary.calendar,
     centers: summary.centers,
     consultations: summary.consultations,

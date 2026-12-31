@@ -509,6 +509,14 @@
             "label": "Accreditation Teachers",
             "many": true
           }
+        },
+        "allocations": {
+          "label": "Teaching Allocations",
+          "related": {
+            "collection": "teaching_allocation_courses",
+            "label": "Teaching Allocation Courses",
+            "many": true
+          }
         }
       },
       "plural": "Courses",
@@ -1724,6 +1732,14 @@
             "label": "Research Project Members",
             "many": true
           }
+        },
+        "allocations": {
+          "label": "Teaching Allocations",
+          "related": {
+            "collection": "teaching_allocation_staff",
+            "label": "Teaching Allocation Teachers",
+            "many": true
+          }
         }
       },
       "plural": "Staff",
@@ -1865,6 +1881,122 @@
       },
       "plural": "Accreditation Programs",
       "singular": "Accreditation Program"
+    },
+    "teaching_allocation_courses": {
+      "fields": {
+        "allocation": {
+          "label": "Allocation",
+          "related": {
+            "collection": "teaching_allocations",
+            "label": "Teaching Allocation",
+            "many": false
+          }
+        },
+        "course": {
+          "label": "Course",
+          "related": {
+            "collection": "courses",
+            "label": "Course",
+            "many": false
+          }
+        }
+      },
+      "plural": "Teaching Allocation Courses",
+      "singular": "Teaching Allocation Course"
+    },
+    "teaching_allocation_staff": {
+      "fields": {
+        "allocation": {
+          "label": "Allocation",
+          "related": {
+            "collection": "teaching_allocations",
+            "label": "Teaching Allocation",
+            "many": false
+          }
+        },
+        "staff": {
+          "label": "Staff Member",
+          "note": "Empty while the allocation names no one: Демонстратор 1, Индустрија 1.",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
+        "name": {
+          "label": "Name"
+        },
+        "lectures": {
+          "label": "Lectures",
+          "note": "Groups, a part of one when it is shared."
+        },
+        "exercises": {
+          "label": "Exercises",
+          "note": "Groups, a part of one when it is shared."
+        },
+        "labs": {
+          "label": "Labs",
+          "note": "Groups, a part of one when it is shared."
+        },
+        "english": {
+          "label": "English Group"
+        },
+        "mentoring": {
+          "label": "Mentoring"
+        }
+      },
+      "plural": "Teaching Allocation Teachers",
+      "singular": "Teaching Allocation Teacher"
+    },
+    "teaching_allocations": {
+      "fields": {
+        "subject": {
+          "label": "Subject",
+          "note": "As the allocation site names it."
+        },
+        "code": {
+          "label": "Abbreviation"
+        },
+        "academic_year": {
+          "label": "Academic Year",
+          "related": {
+            "collection": "academic_years",
+            "label": "Academic Year",
+            "many": false
+          }
+        },
+        "term": {
+          "label": "Semester"
+        },
+        "first_time": {
+          "label": "First-time Students",
+          "note": "How many take it for the first time, as the site counts them; empty when it does not say."
+        },
+        "page": {
+          "label": "Page"
+        },
+        "imported_at": {
+          "label": "Imported"
+        },
+        "courses": {
+          "label": "Courses",
+          "related": {
+            "collection": "teaching_allocation_courses",
+            "label": "Teaching Allocation Courses",
+            "many": true
+          }
+        },
+        "teachers": {
+          "label": "Teachers",
+          "related": {
+            "collection": "teaching_allocation_staff",
+            "label": "Teaching Allocation Teachers",
+            "many": true
+          }
+        }
+      },
+      "plural": "Teaching Allocations",
+      "singular": "Teaching Allocation"
     },
     "teaching_assignments": {
       "fields": {

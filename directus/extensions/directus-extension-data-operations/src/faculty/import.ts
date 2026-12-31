@@ -5,6 +5,11 @@ import type { SqlClient, SqlDatabase } from '../coordination/sql-port.js';
 import type { Log } from '../teaching-rebuild.js';
 
 import { affected, json, openGuard, run } from '../coordination/sql-run.js';
+import {
+  allocationSemester,
+  parseAllocation,
+  parseAllocationList,
+} from './allocations.js';
 import { parseCalendarFeed, parseCalendarPage } from './calendar.js';
 import { type ConsultationsRead, parseConsultations } from './consultations.js';
 import { UnrecognizedPageError } from './html.js';
@@ -25,6 +30,7 @@ import {
   parsePartners,
 } from './parse.js';
 import {
+  type Allocation,
   buildPlan,
   type CalendarRead,
   type IssueRow,
@@ -40,6 +46,8 @@ import {
   repositoryPageUrl,
 } from './repository.js';
 import {
+  clearAllocationCoursesSql,
+  clearAllocationsSql,
   clearConsultationsSql,
   clearPartnersSql,
   clearProjectsSql,
@@ -48,6 +56,9 @@ import {
   facultyLockSql,
   fillDissertationsSql,
   flaggedSyllabiSql,
+  insertAllocationCoursesSql,
+  insertAllocationsSql,
+  insertAllocationStaffSql,
   insertBodyMembersSql,
   insertCentersSql,
   insertConsultationsSql,
@@ -68,6 +79,8 @@ import {
   updateProfilesSql,
 } from './sql.js';
 import {
+  allocationListUrl,
+  allocationUrl,
   bodyNames,
   calendarPagePath,
   centersPagePath,
@@ -117,6 +130,8 @@ export type FacultyFeed = {
 };
 
 export type FacultyImportSummary = {
+  // The subjects of the teaching allocation written by this run.
+  readonly allocations: number;
   readonly bios: number;
   // The academic calendar events written by this run, of every cycle.
   readonly calendar: number;
@@ -334,22 +349,40 @@ const readWithRetries = async (
   return null;
 };
 
-// The research projects, or why they could not be read: their site is not
-// worth failing the structure import. A list shorter than the count it
-// gives is not trusted.
+// What a site next to the main one lists, or why it could not be read: none
+// of them is worth failing the structure import.
+const readSite = async <T>(
+  feed: FacultyFeed,
+  source: FacultySource,
+  read: (pageOf: (url: string) => Promise<string>) => Promise<T>,
+): Promise<T | { readonly failed: string }> => {
+  try {
+    // One dropped request of many is not worth a day of all the data.
+    return await read(async (url) => {
+      const answer = await readWithRetries(feed, source, url);
+      if (answer?.kind !== 'page') {
+        throw new UnrecognizedPageError(`${url}: could not be read`);
+      }
+      return answer.html;
+    });
+  } catch (error) {
+    if (
+      error instanceof UnrecognizedPageError ||
+      error instanceof FacultyImportError
+    ) {
+      return { failed: error.message };
+    }
+    throw error;
+  }
+};
+
+// The research projects. A list shorter than the count it gives is not
+// trusted.
 export const readProjects = async (
   feed: FacultyFeed,
   source: FacultySource,
-): Promise<Project[] | { readonly failed: string }> => {
-  // One dropped request of some fifty is not worth a day of all projects.
-  const pageOf = async (url: string): Promise<string> => {
-    const read = await readWithRetries(feed, source, url);
-    if (read?.kind !== 'page') {
-      throw new UnrecognizedPageError(`${url}: could not be read`);
-    }
-    return read.html;
-  };
-  try {
+): Promise<Project[] | { readonly failed: string }> =>
+  readSite(feed, source, async (pageOf) => {
     const ids = new Set<number>();
     let total = Infinity;
     let page = 0;
@@ -377,19 +410,38 @@ export const readProjects = async (
       projects.push(parseProject(await pageOf(projectUrl(id)), id));
     }
     return projects;
-  } catch (error) {
-    if (
-      error instanceof UnrecognizedPageError ||
-      error instanceof FacultyImportError
-    ) {
-      return { failed: error.message };
+  });
+
+// The teaching allocation of the semesters its site lists.
+export const readAllocations = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+): Promise<Allocation[] | { readonly failed: string }> =>
+  readSite(feed, source, async (pageOf) => {
+    const semesters = parseAllocationList(await pageOf(allocationListUrl));
+    const allocations: Allocation[] = [];
+    const seen = new Set<string>();
+    for (const { id, semester: name } of semesters) {
+      const semester = allocationSemester(name);
+      if (semester === null) {
+        continue;
+      }
+      if (seen.has(name)) {
+        throw new UnrecognizedPageError(`allocations: ${name} is listed twice`);
+      }
+      seen.add(name);
+      const page = allocationUrl(id);
+      allocations.push({
+        ...semester,
+        page,
+        subjects: parseAllocation(await pageOf(page), name),
+      });
     }
-    throw error;
-  }
-};
+    return allocations;
+  });
 
 // Reads every page the import needs. Only addresses on the site are
-// fetched (and the partners portal, the projects site, the calendar feeds its calendar page
+// fetched (and the partners portal, the projects and allocation sites, the calendar feeds its calendar page
 // links and the UKIM repository): a link of a
 // page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
@@ -424,6 +476,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   const calendar = await readCalendar(source, site);
 
   const projects = await readProjects(feed, source);
+  const allocations = await readAllocations(feed, source);
 
   const repository = await readRepository(source, root(feed.repository));
 
@@ -467,6 +520,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     consultations.set(entry.id, parseConsultations(page));
   }
   return {
+    allocations,
     bios,
     calendar,
     centers,
@@ -631,6 +685,13 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
     await run(client, insertProjectsSql, [json(plan.projects.rows)]);
     await run(client, insertProjectMembersSql, [json(plan.projects.members)]);
   }
+  if (plan.allocations !== null) {
+    await run(client, clearAllocationsSql, [json(plan.allocations.semesters)]);
+    await run(client, insertAllocationsSql, [json(plan.allocations.rows)]);
+    await run(client, clearAllocationCoursesSql);
+    await run(client, insertAllocationCoursesSql);
+    await run(client, insertAllocationStaffSql, [json(plan.allocations.staff)]);
+  }
   if (plan.partners === null) {
     return;
   }
@@ -691,6 +752,7 @@ export const runFacultyImport = async (
     const dissertations = await writeDissertations(client, pages, staff);
     await run(client, linkDissertationStaffSql);
     return {
+      allocations: plan.allocations?.rows.length ?? 0,
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       calendar: plan.calendar.reduce(
         (total, { events }) => total + events.length,
