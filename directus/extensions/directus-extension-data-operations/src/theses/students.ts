@@ -5,7 +5,10 @@ import {
   nameWords,
   similarNames,
 } from '../students/names.js';
-import { type ThesisStudentState } from './student-vocabulary.js';
+import {
+  thesisStudentHints,
+  type ThesisStudentState,
+} from './student-vocabulary.js';
 
 // The student of each thesis. The thesis systems give the index number of
 // their own theses, but FINKI's sheet of the older master's theses gives
@@ -452,10 +455,7 @@ const matchThesis = (lookup: Lookup, thesis: ThesisRow): ThesisStudentLink => {
 
 // The matches sure enough to say a student has defended: not a similar name
 // or a shared mentor, which are hints.
-const hints: ReadonlySet<ThesisStudentState> = new Set([
-  'name_and_mentor',
-  'similar_name',
-]);
+const hints: ReadonlySet<ThesisStudentState> = new Set(thesisStudentHints);
 
 // The students linked to a master's thesis already defended (one with a
 // year): an index number is given for one degree, so it has one thesis.

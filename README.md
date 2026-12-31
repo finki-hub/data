@@ -737,6 +737,13 @@ A student who enrolled after the thesis is never its student.
   name enrolled after the thesis (mostly master's defences of 2012 to
   2016, before the student list's groups).
 
+These links are private, but a master's thesis publishes the number they
+find as **Matched Index Number** (`master_theses.matched_index`) when the
+faculty gives none, for theses-listing to show. It leaves out the hints
+(**Similar name** and **Name and bachelor's mentor**) and bachelor's index
+numbers, and follows every rebuild. A wrong one is fixed with a manual
+master thesis student.
+
 **Doctoral dissertation students** (`doctoral_dissertation_students`) do the
 same for the dissertations, whose lists give only the candidate's name:
 the doctoral student of the name (0 as the index number's third digit) who
