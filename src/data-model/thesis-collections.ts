@@ -220,6 +220,11 @@ export const thesisCollections: readonly ModelCollection[] = [
         aliasLabel: "Own master's thesis",
         note: 'The student, where they teach or taught at the faculty, matched by name.',
       }),
+      text(
+        'matched_index',
+        'Matched index number',
+        "The student's index number where the faculty gives only the name, found by matching the name: likely, not confirmed by the faculty.",
+      ),
       text('presented', 'Defended', 'YYYY-MM-DD; empty until it is set.'),
       yearField('The year it was defended, for grouping.'),
       documentField(),

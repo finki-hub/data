@@ -9,7 +9,7 @@ import {
 } from '../students/records.js';
 import { matchDissertationStudents } from './dissertation-students.js';
 import { dissertationStudentMethods } from './dissertation-vocabulary.js';
-import { thesisLockSql } from './sql.js';
+import { matchedIndexesSql, thesisLockSql } from './sql.js';
 import { thesisStudentMethods } from './student-vocabulary.js';
 import {
   bachelorThesisKind,
@@ -257,6 +257,7 @@ export const rebuildThesisStudents = async (
     theses += links.length;
     found += links.filter(({ match }) => linked.has(match)).length;
   }
+  await run(client, matchedIndexesSql);
   const dissertations = matchDissertationStudents(
     dissertationRows.parse(await rowsOf(client, dissertationsSql)),
     students,

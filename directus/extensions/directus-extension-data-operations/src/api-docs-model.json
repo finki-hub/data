@@ -1291,6 +1291,10 @@
             "many": false
           }
         },
+        "matched_index": {
+          "label": "Matched Index Number",
+          "note": "The student's index number where the faculty gives only the name, found by matching the name: likely, not confirmed by the faculty."
+        },
         "presented": {
           "label": "Defended",
           "note": "YYYY-MM-DD; empty until it is set."

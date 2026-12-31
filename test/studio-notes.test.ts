@@ -140,6 +140,7 @@ const remainingNotes = [
   'bachelor_thesis_stages.since: YYYY-MM-DD, the day an import first saw the thesis at the step; empty for the first step recorded.',
   'master_theses.status: The step the thesis is at, as the faculty system names it.',
   'master_theses.staff: The student, where they teach or taught at the faculty, matched by name.',
+  "master_theses.matched_index: The student's index number where the faculty gives only the name, found by matching the name: likely, not confirmed by the faculty.",
   'master_theses.presented: YYYY-MM-DD; empty until it is set.',
   'master_theses.year: The year it was defended, for grouping.',
   'master_theses.file_id: The id theses-listing downloads the document by.',

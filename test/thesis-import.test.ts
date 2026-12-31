@@ -27,6 +27,7 @@ import {
   insertThesesSql,
   linkBachelorAuthorsSql,
   linkMasterAuthorsSql,
+  matchedIndexesSql,
   recordStagesSql,
   storedCountSql,
   thesisLockSql,
@@ -211,6 +212,7 @@ describe('the thesis import', () => {
         thesisStudentOverridesSql(table),
         clearThesisStudentsSql(table),
       ]),
+      matchedIndexesSql,
       dissertationsSql,
       clearThesisStudentsSql(dissertationStudentTable),
       personRecordsSql,
@@ -307,6 +309,15 @@ describe('the thesis import', () => {
     );
     expect(unmatchedNamesSql).toContain('FROM "bachelor_theses" t');
     expect(unmatchedNamesSql).toContain('FROM "master_theses" t');
+  });
+});
+
+describe("the master's theses' matched index numbers", () => {
+  test('come from sure matches, where the thesis gives none', () => {
+    expect(matchedIndexesSql).toContain('m."student_index" IS NULL');
+    expect(matchedIndexesSql).toContain(
+      `l."match" NOT IN ('name_and_mentor', 'similar_name')`,
+    );
   });
 });
 

@@ -33,3 +33,10 @@ export const thesisStudentStates = [
 ] as const;
 
 export type ThesisStudentState = (typeof thesisStudentStates)[number];
+
+// The matches that are only hints: likely, not sure enough to say a student
+// has defended, nor to publish their index number.
+export const thesisStudentHints = [
+  'name_and_mentor',
+  'similar_name',
+] as const satisfies readonly ThesisStudentState[];
