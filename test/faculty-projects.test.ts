@@ -4,7 +4,10 @@ import { describe, expect, test } from 'vitest';
 import type { StaffRef } from '../directus/extensions/directus-extension-data-operations/src/faculty/match.js';
 
 import { UnrecognizedPageError } from '../directus/extensions/directus-extension-data-operations/src/faculty/html.js';
-import { readProjects } from '../directus/extensions/directus-extension-data-operations/src/faculty/import.js';
+import {
+  FacultyImportError,
+  readProjects,
+} from '../directus/extensions/directus-extension-data-operations/src/faculty/import.js';
 import {
   buildPlan,
   type Pages,
@@ -64,10 +67,40 @@ describe('a project page', () => {
     });
   });
 
+  test('is not misled by a text that names the headings of the page', () => {
+    const misleading = projectPage.replace(
+      'Втора цел.',
+      'Втора цел. Тим на проектот Членови на тимот: Последна измена:',
+    );
+    const { changed, team } = parseProject(misleading, 4);
+
+    expect({ changed, team }).toEqual({
+      changed: project.changed,
+      team: project.team,
+    });
+  });
+
+  test('takes the first of a label repeated further down', () => {
+    const repeated = projectPage.replace(
+      '<!-- Status Card -->',
+      '<dl><dt>Поврзани публикации</dt><dd>Друго</dd></dl>',
+    );
+
+    expect(parseProject(repeated, 4).publications).toBe(project.publications);
+  });
+
   test.each([
     ['4 has no name or status', projectPage.replaceAll('h1>', 'h2>')],
     ['4 has no Цели', projectPage.replace('>Цели<', '>Опис<')],
-    ['4 has no team', projectPage.replace('Членови на тимот', 'Луѓе')],
+    ['4 has no team', projectPage.replace('Членови на тимот:', 'Луѓе:')],
+    [
+      '4 has unreadable members',
+      projectPage.slice(0, projectPage.indexOf('<li')),
+    ],
+    [
+      '4 has a label without a value',
+      projectPage.replace('<dt', '<dt>Ново</dt><dt'),
+    ],
   ])('refuses a page that changed shape: %s', (message, html) => {
     expect(() => parseProject(html, 4)).toThrow(
       new UnrecognizedPageError(`projects: ${message}`),
@@ -90,17 +123,33 @@ describe('the list of projects', () => {
   });
 });
 
-// The site with one project on the first page of the list, of two.
-const read = (second: string) =>
-  readProjects({
+// Reads a site with one project on the first page of the list, of two; the
+// first `failures` requests fail.
+const read = (second: string, failures = 0) => {
+  let left = failures;
+  const source = {
     json: () => Promise.reject(new Error('not asked')),
-    text: (url) => {
+    text: (url: string) => {
+      if (left > 0) {
+        left -= 1;
+        return Promise.reject(
+          new FacultyImportError('HTTP 503', {
+            code: 'FACULTY_SITE_FAILED',
+            status: 503,
+          }),
+        );
+      }
       if (url.includes('/project/')) {
         return Promise.resolve(projectPage);
       }
       return Promise.resolve(url.endsWith('=1') ? listPage('2', 4) : second);
     },
-  });
+  };
+  return readProjects(
+    { pause: () => Promise.resolve(), repository: '', site: '', source },
+    source,
+  );
+};
 
 describe('reading the site', () => {
   test('reads every page of the list', async () => {
@@ -108,6 +157,20 @@ describe('reading the site', () => {
       { id: 4 },
       { id: 5 },
     ]);
+  });
+
+  test('asks again for a page that fails, and gives up after three tries', async () => {
+    await expect(read(listPage('2', 5), 2)).resolves.toHaveLength(2);
+    await expect(read(listPage('2', 5), 3)).resolves.toEqual({
+      failed:
+        'https://proekti.finki.ukim.mk/public/projects?pageNum=1: could not be read',
+    });
+  });
+
+  test('refuses a count that changes between pages', async () => {
+    await expect(read(listPage('3', 5, 6))).resolves.toEqual({
+      failed: 'projects: 3 of 3 listed',
+    });
   });
 
   test('refuses a list shorter than its count', async () => {
@@ -186,6 +249,13 @@ describe('the plan of the projects', () => {
       { name: 'Jane Doe', project: 4, role: 'member', staff: null },
     ]);
     expect(unmatched([outside])).toEqual([]);
+  });
+
+  test('leaves out a student', () => {
+    const student = withTeam(['Student', 'a.b@students.finki.ukim.mk']);
+
+    expect(planOf([student]).projects?.members).toEqual([]);
+    expect(unmatched([student])).toEqual([]);
   });
 
   test('puts a person listed under two addresses on a project once', () => {

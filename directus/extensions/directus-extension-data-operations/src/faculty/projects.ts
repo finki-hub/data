@@ -1,4 +1,3 @@
-import type { Person } from './match.js';
 import type { ProjectRole } from './vocabulary.js';
 
 import {
@@ -9,6 +8,7 @@ import {
   textOf,
   UnrecognizedPageError,
 } from './html.js';
+import { normalizeEmail, type Person } from './match.js';
 
 // The research projects of the faculty, from its public projects site
 // (proekti.finki.ukim.mk): a paged list of links and a page per project.
@@ -46,11 +46,13 @@ export type ProjectMember = {
   readonly role: ProjectRole;
 };
 
-const projectLink = /^\/project\/(?<id>\d+)$/u;
-const wholeNumber = /^\d+$/u;
+const projectLink = /^\/project\/(?<id>\d{1,9})$/u;
+const leadingNumber = /^\d+/u;
 const changedAt = /^(?<day>\d{2})\.(?<month>\d{2})\.(?<year>\d{4})\b/u;
-const teamStart = 'Тим на проектот';
-const membersStart = 'Членови на тимот';
+// Headings with their tag: a project's own text can name them too.
+const teamStart = '>Тим на проектот<';
+const membersStart = '>Членови на тимот:';
+const changedStart = '>Последна измена:';
 
 // What the page writes for an empty value.
 const emptyValue = '–';
@@ -70,8 +72,10 @@ const linesOf = (html: string): string =>
 // The projects a page of the list links, and how many there are in all.
 export const parseProjectList = (html: string): ProjectLinks => {
   const main = region(html, '<main', '</main>');
-  const total = textOf(elements(main, 'span', 'result-count')[0]?.inner ?? '');
-  if (!wholeNumber.test(total)) {
+  const total = leadingNumber.exec(
+    textOf(innerOf(main, 'span', 'result-count') ?? ''),
+  )?.[0];
+  if (total === undefined) {
     throw new UnrecognizedPageError('projects: no count of the projects');
   }
   const ids = elements(main, 'a').flatMap(({ open }) => {
@@ -83,7 +87,7 @@ export const parseProjectList = (html: string): ProjectLinks => {
 
 // A person of the team card: the name, then the email in small print.
 const personOf = (html: string): Person => ({
-  email: filled(textOf(innerOf(html, 'small') ?? '')),
+  email: normalizeEmail(textOf(innerOf(html, 'small') ?? '')),
   name: textOf(innerOf(html, 'p') ?? ''),
   profile: null,
 });
@@ -100,16 +104,19 @@ const teamOf = (main: string, id: number): ProjectMember[] => {
       `projects: ${String(id)} has no coordinator`,
     );
   }
-  // The coordinator is listed among the members too.
-  const members = elements(card.slice(split), 'li')
-    .map(({ inner }) => personOf(inner))
-    .filter(
-      ({ email, name }) =>
-        name !== '' &&
-        (email === null
-          ? name !== coordinator.name
-          : email !== coordinator.email),
+  // The coordinator is listed among the members too, so an empty list is a
+  // page that changed or was cut short.
+  const listed = elements(card.slice(split), 'li').map(({ inner }) =>
+    personOf(inner),
+  );
+  if (listed.length === 0 || listed.some(({ name }) => name === '')) {
+    throw new UnrecognizedPageError(
+      `projects: ${String(id)} has unreadable members`,
     );
+  }
+  const members = listed.filter(({ email, name }) =>
+    email === null ? name !== coordinator.name : email !== coordinator.email,
+  );
   return [
     { person: coordinator, role: 'coordinator' },
     ...members.map((person) => ({ person, role: 'member' as const })),
@@ -118,7 +125,7 @@ const teamOf = (main: string, id: number): ProjectMember[] => {
 
 // The day after a label of the status card.
 const changedOf = (main: string): null | string => {
-  const start = main.indexOf('Последна измена');
+  const start = main.indexOf(changedStart);
   const found =
     start === -1
       ? undefined
@@ -137,9 +144,17 @@ export const parseProject = (html: string, id: number): Project => {
       `projects: ${String(id)} has no name or status`,
     );
   }
-  const values = elements(main, 'dd');
+  // The basic information: the first list of the page.
+  const information = innerOf(main, 'dl') ?? '';
+  const labels = elements(information, 'dt');
+  const values = elements(information, 'dd');
+  if (labels.length !== values.length) {
+    throw new UnrecognizedPageError(
+      `projects: ${String(id)} has a label without a value`,
+    );
+  }
   const fields = new Map(
-    elements(main, 'dt').map(({ inner }, index) => [
+    labels.map(({ inner }, index) => [
       textOf(inner),
       values[index]?.inner ?? '',
     ]),

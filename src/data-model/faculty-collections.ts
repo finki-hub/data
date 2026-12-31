@@ -280,14 +280,14 @@ export const facultyCollections: readonly ModelCollection[] = [
     displayTemplate: '{{name}}',
     fields: [
       text('name', 'Name', 'text'),
-      text('status', 'Status'),
-      text('programme', 'Programme'),
-      scalar('funder', 'string', {
+      text('status', 'Status', 'text'),
+      text('programme', 'Programme', 'text'),
+      scalar('funder', 'text', {
         ...imported,
         label: 'Funder',
         note: 'Who gives the grant.',
       }),
-      text('call', 'Call'),
+      text('call', 'Call', 'text'),
       text('keywords', 'Keywords', 'text'),
       text('goals', 'Goals', 'text'),
       text('results', 'Expected results', 'text'),
@@ -336,7 +336,7 @@ export const facultyCollections: readonly ModelCollection[] = [
         note: 'Empty for someone who is not in Staff.',
         template: staffTemplate,
       }),
-      text('name', 'Name'),
+      text('name', 'Name', 'text'),
       enumField(
         'role',
         labelledChoices(projectRoles, {

@@ -301,32 +301,80 @@ const readRepository = async (
   return found;
 };
 
+// The answers that say a page is not there: no retry changes them.
+const goneStatuses: ReadonlySet<number> = new Set([404, 410]);
+
+type PageRead =
+  { readonly html: string; readonly kind: 'page' } | { readonly kind: 'gone' };
+
+// A page read with retries, gone when the site answers it is not there, or
+// null when every try failed: the site answers bursts with 503.
+const readWithRetries = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+  url: string,
+): Promise<null | PageRead> => {
+  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
+    if (attempt > 1) {
+      for (let pause = 0; pause < retryPauses; pause++) {
+        await feed.pause();
+      }
+    }
+    try {
+      return { html: await source.text(url), kind: 'page' };
+    } catch (error) {
+      if (!(error instanceof FacultyImportError)) {
+        throw error;
+      }
+      if (error.status !== undefined && goneStatuses.has(error.status)) {
+        return { kind: 'gone' };
+      }
+    }
+  }
+  return null;
+};
+
 // The research projects, or why they could not be read: their site is not
 // worth failing the structure import. A list shorter than the count it
 // gives is not trusted.
 export const readProjects = async (
+  feed: FacultyFeed,
   source: FacultySource,
 ): Promise<Project[] | { readonly failed: string }> => {
+  // One dropped request of some fifty is not worth a day of all projects.
+  const pageOf = async (url: string): Promise<string> => {
+    const read = await readWithRetries(feed, source, url);
+    if (read?.kind !== 'page') {
+      throw new UnrecognizedPageError(`${url}: could not be read`);
+    }
+    return read.html;
+  };
   try {
     const ids = new Set<number>();
-    for (let page = 1; ; page++) {
-      const listed = parseProjectList(await source.text(projectListUrl(page)));
+    let total = Infinity;
+    let page = 0;
+    while (ids.size < total) {
+      page += 1;
+      const listed = parseProjectList(await pageOf(projectListUrl(page)));
       const before = ids.size;
       for (const id of listed.ids) {
         ids.add(id);
       }
-      if (ids.size > 0 && ids.size >= listed.total) {
-        break;
-      }
-      if (ids.size === before) {
+      // The count changing between pages means the list did too.
+      if (
+        ids.size === before ||
+        ids.size > listed.total ||
+        (page > 1 && listed.total !== total)
+      ) {
         throw new UnrecognizedPageError(
           `projects: ${String(ids.size)} of ${String(listed.total)} listed`,
         );
       }
+      ({ total } = listed);
     }
     const projects: Project[] = [];
     for (const id of ids) {
-      projects.push(parseProject(await source.text(projectUrl(id)), id));
+      projects.push(parseProject(await pageOf(projectUrl(id)), id));
     }
     return projects;
   } catch (error) {
@@ -375,7 +423,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
   );
   const calendar = await readCalendar(source, site);
 
-  const projects = await readProjects(source);
+  const projects = await readProjects(feed, source);
 
   const repository = await readRepository(source, root(feed.repository));
 
@@ -444,40 +492,6 @@ const codeOf = (base: string, url: string): null | string => {
   }
   const code = url.slice(base.length).replace(trailingSlash, '');
   return code === '' || code.includes('/') ? null : code;
-};
-
-// The answers that say a page is not there: no retry changes them.
-const goneStatuses: ReadonlySet<number> = new Set([404, 410]);
-
-type SyllabusRead =
-  { readonly html: string; readonly kind: 'page' } | { readonly kind: 'gone' };
-
-// A page read with retries, gone when the site answers it is not there, or
-// null when every try failed: the site answers bursts with 503, and a
-// syllabus page is never worth failing the import.
-const readWithRetries = async (
-  feed: FacultyFeed,
-  source: FacultySource,
-  url: string,
-): Promise<null | SyllabusRead> => {
-  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
-    if (attempt > 1) {
-      for (let pause = 0; pause < retryPauses; pause++) {
-        await feed.pause();
-      }
-    }
-    try {
-      return { html: await source.text(url), kind: 'page' };
-    } catch (error) {
-      if (!(error instanceof FacultyImportError)) {
-        throw error;
-      }
-      if (error.status !== undefined && goneStatuses.has(error.status)) {
-        return { kind: 'gone' };
-      }
-    }
-  }
-  return null;
 };
 
 export type SyllabusCheck = {

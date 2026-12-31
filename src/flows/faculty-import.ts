@@ -9,7 +9,7 @@ import { importFlows } from './import-flows.js';
 export const facultyImportCron = '0 30 5 * * *';
 
 const does =
-  'Imports the faculty structure and staff profiles from finki.ukim.mk, and the doctoral dissertations from the UKIM repository';
+  'Imports the faculty structure and staff profiles from finki.ukim.mk, the research projects from proekti.finki.ukim.mk, and the doctoral dissertations from the UKIM repository';
 
 export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
   answers: [

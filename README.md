@@ -487,7 +487,7 @@ under the numbers the site gives them: the name, `status`, `programme`,
 holds each team: the `name`, the `role` (`coordinator` or `member`) and the
 staff member, matched by email, then name. Someone with a faculty email who
 matches no one is listed in **Needs attention**; a collaborator from
-elsewhere is kept by name only. Every run replaces them. A site that cannot
+elsewhere is kept by name only, and a student is left out. Every run replaces them. A site that cannot
 be read, changed shape or lists fewer projects than it counts does not fail
 the run: the projects stay as the last run left them and **Needs attention**
 lists the site.
@@ -577,7 +577,9 @@ office page in the same list. `institutes`, `institute_members`,
 and `research_project_members` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
-columns, tables and Flows) before the image that contains the extension.
+columns, tables and Flows) before the image that contains the extension, and
+again once that image runs, which installs the indexes and write guards of new
+tables.
 
 ## Statistics
 

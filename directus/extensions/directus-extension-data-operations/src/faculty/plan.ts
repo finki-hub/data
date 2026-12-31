@@ -162,6 +162,7 @@ export type TermHolder = {
 
 const spaces = /\s+/gu;
 const facultyMail = '@finki.ukim.mk';
+const studentMail = '@students.finki.ukim.mk';
 
 const collapse = (value: string): string =>
   value.replaceAll(spaces, ' ').trim().toLowerCase();
@@ -417,7 +418,8 @@ const profilesOf = (
 };
 
 // The projects and their teams. Someone of the faculty who is no staff
-// member is recorded; a collaborator from elsewhere is only kept by name. A
+// member is recorded; a collaborator from elsewhere is only kept by name; a
+// student is left out, since students are not public. A
 // person listed twice is on a project once.
 const projectsOf = (
   { projects }: Pages,
@@ -437,6 +439,9 @@ const projectsOf = (
   const members = projects.flatMap(({ id, team }) => {
     const seen = new Set<number | string>();
     return team.flatMap(({ person, role }) => {
+      if (person.email?.toLowerCase().endsWith(studentMail) === true) {
+        return [];
+      }
       const staff =
         person.email?.toLowerCase().endsWith(facultyMail) === true
           ? staffOf(bodyNames.projects, person)
