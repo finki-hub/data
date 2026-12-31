@@ -32,6 +32,8 @@ const listPage = (total: string, ...ids: readonly number[]): string =>
     .map((id) => `<a class="stretched-link" href="/project/${id}">Проект</a>`)
     .join('')}<a href="/public/projects?pageNum=2">2</a></main>`;
 
+const unreadable = '4 has unreadable members';
+const lastMemberEnd = /<\/li>(?=\s*<\/ul>)/u;
 const milasEmail = /<small class="text-muted">mila[^<]*<\/small>/u;
 const mile = 'Миле Јованов';
 
@@ -104,20 +106,22 @@ describe('a project page', () => {
     ['4 has no Цели', projectPage.replace('>Цели<', '>Опис<')],
     ['4 has no team', projectPage.replace('Членови на тимот:', 'Луѓе:')],
     [
-      '4 has unreadable members',
+      unreadable,
       projectPage.slice(0, projectPage.indexOf('</li>') + '</li>'.length),
     ],
     [
-      '4 has unreadable members',
+      unreadable,
       projectPage.replace(
         milasEmail,
         '<span>mila.dodevska@finki.ukim.mk</span>',
       ),
     ],
-    [
-      '4 has unreadable members',
-      projectPage.replace('Мила Додевска', 'М'.repeat(256)),
-    ],
+    [unreadable, projectPage.replace('Мила Додевска', 'М'.repeat(256))],
+    ...['', 'Контакт', 'mila@finki.ukim.mk (студент)'].map((print) => [
+      unreadable,
+      projectPage.replace(milasEmail, () => `<small>${print}</small>`),
+    ]),
+    [unreadable, projectPage.replace(lastMemberEnd, '')],
     [
       '4 has a label without a value',
       projectPage.replace('<dt', '<dt>Ново</dt><dt'),

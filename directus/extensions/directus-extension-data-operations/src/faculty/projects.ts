@@ -1,3 +1,4 @@
+import type { Person } from './match.js';
 import type { ProjectRole } from './vocabulary.js';
 
 import {
@@ -8,7 +9,6 @@ import {
   textOf,
   UnrecognizedPageError,
 } from './html.js';
-import { normalizeEmail, type Person } from './match.js';
 
 // The research projects of the faculty, from its public projects site
 // (proekti.finki.ukim.mk): a paged list of links and a page per project.
@@ -47,6 +47,8 @@ export type ProjectMember = {
 };
 
 const projectLink = /^\/project\/(?<id>\d{1,9})$/u;
+const address = /^[^\s@]+@[^\s@]+\.[a-z]+$/u;
+const memberTag = /<li[\s>]/gu;
 const leadingNumber = /^\d+/u;
 const changedAt = /^(?<day>\d{2})\.(?<month>\d{2})\.(?<year>\d{4})\b/u;
 // Headings with their tag: a project's own text can name them too.
@@ -89,15 +91,16 @@ export const parseProjectList = (html: string): ProjectLinks => {
 const longest = 255;
 
 // A person of the team card: the name, then the email in small print. None
-// without that print: the email is what tells a student, who is left out.
+// without exactly one address there: it tells a student, who is left out.
 const personOf = (html: string): null | Person => {
   const name = textOf(innerOf(html, 'p') ?? '');
-  const print = innerOf(html, 'small');
-  if (name === '' || name.length > longest || print === null) {
-    return null;
-  }
-  const email = normalizeEmail(textOf(print));
-  return (email?.length ?? 0) > longest ? null : { email, name, profile: null };
+  const email = textOf(innerOf(html, 'small') ?? '').toLowerCase();
+  return name === '' ||
+    name.length > longest ||
+    email.length > longest ||
+    !address.test(email)
+    ? null
+    : { email, name, profile: null };
 };
 
 const teamOf = (main: string, id: number): ProjectMember[] => {
@@ -117,14 +120,16 @@ const teamOf = (main: string, id: number): ProjectMember[] => {
   const list = innerOf(card.slice(split), 'ul') ?? '';
   const read = elements(list, 'li').map(({ inner }) => personOf(inner));
   const listed = read.filter((person) => person !== null);
-  if (listed.length === 0 || listed.length < read.length) {
+  if (
+    listed.length === 0 ||
+    listed.length !== list.match(memberTag)?.length ||
+    list.includes('<ul')
+  ) {
     throw new UnrecognizedPageError(
       `projects: ${String(id)} has unreadable members`,
     );
   }
-  const members = listed.filter(({ email, name }) =>
-    email === null ? name !== coordinator.name : email !== coordinator.email,
-  );
+  const members = listed.filter(({ email }) => email !== coordinator.email);
   return [
     { person: coordinator, role: 'coordinator' },
     ...members.map((person) => ({ person, role: 'member' as const })),
@@ -188,7 +193,7 @@ export const parseProject = (html: string, id: number): Project => {
       elements(field('Клучни зборови'), 'span')
         .map(({ inner }) => textOf(inner))
         .filter((keyword) => keyword !== '')
-        .join(', '),
+        .join(', ') || textOf(field('Клучни зборови')),
     ),
     name,
     programme: filled(textOf(field('Програма'))),
