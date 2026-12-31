@@ -319,6 +319,12 @@ describe("the master's theses' matched index numbers", () => {
       `l."match" NOT IN ('name_and_mentor', 'similar_name')`,
     );
   });
+
+  test("are master's numbers, not the same person's doctoral ones", () => {
+    expect(matchedIndexesSql).toContain(
+      `s."index_number" ~ '^[0-9]{2}9[0-9]{3}$'`,
+    );
+  });
 });
 
 describe('the theses API source', () => {

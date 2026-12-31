@@ -757,8 +757,8 @@ A student who enrolled after the thesis is never its student.
 These links are private, but a master's thesis publishes the number they
 find as **Matched Index Number** (`master_theses.matched_index`) when the
 faculty gives none, for theses-listing to show. It leaves out the hints
-(**Similar name** and **Name and bachelor's mentor**) and bachelor's index
-numbers, and follows every rebuild. A wrong one is fixed with a manual
+(**Similar name** and **Name and bachelor's mentor**) and index numbers of
+another degree, and follows every rebuild. A wrong one is fixed with a manual
 master thesis student.
 
 **Doctoral dissertation students** (`doctoral_dissertation_students`) do the
