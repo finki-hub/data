@@ -13,7 +13,7 @@
     - the last success of the timetable, thesis, faculty structure and exam
       schedule imports, and whether it is over a day ago
     - when the bachelors and masters APIs read their list and when EduPage
-      last gave the timetables API a current timetable, and whether that is
+      last gave the timetables API the current timetable, and whether that is
       over a day ago (the imports still succeed then, with the older copy)
    posted:
     - names in the published timetables that match no course, staff member
@@ -390,24 +390,21 @@ def thesis_age(url: str) -> int | None:
 
 
 def timetable_age() -> int | None:
-    """Seconds since EduPage last gave the oldest of the current timetables, or
-    None when the API does not answer."""
+    """Seconds since EduPage last gave the current timetable (the newest visible
+    one, listed first), or None when the API does not answer."""
     agent = {"User-Agent": "finki-hub-alerts"}
-    ages = []
     try:
         with urllib.request.urlopen(
             urllib.request.Request(TIMETABLES_API, headers=agent), timeout=30
         ) as response:
-            current = [int(t["id"]) for t in json.load(response) if not t["hidden"]]
-        for number in current:
-            request = urllib.request.Request(
-                f"{TIMETABLES_API}/{number}", method="HEAD", headers=agent)
-            with urllib.request.urlopen(request, timeout=30) as response:
-                fetched = int(response.headers["X-Timetables-Fetched-At"]) / 1000
-            ages.append(int(time.time() - fetched))
+            current = next(int(t["id"]) for t in json.load(response) if not t["hidden"])
+        request = urllib.request.Request(
+            f"{TIMETABLES_API}/{current}", method="HEAD", headers=agent)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            fetched = int(response.headers["X-Timetables-Fetched-At"]) / 1000
+        return int(time.time() - fetched)
     except Exception:
         return None
-    return max(ages, default=None)
 
 
 def log_sources() -> None:
