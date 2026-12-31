@@ -181,6 +181,8 @@ export type ModelCollectionKey =
   | 'moodle_pattern_mappings'
   | 'moodle_users'
   | 'partners'
+  | 'research_project_members'
+  | 'research_projects'
   | 'room_aliases'
   | 'rooms'
   | 'staff'

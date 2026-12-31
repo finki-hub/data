@@ -119,6 +119,8 @@ export const publicReads: readonly PublicRead[] = [
   { collection: 'master_thesis_staff', fields: '*' },
   { collection: 'master_theses', fields: '*' },
   { collection: 'partners', fields: '*' },
+  { collection: 'research_project_members', fields: '*' },
+  { collection: 'research_projects', fields: '*' },
   { collection: 'room_aliases', fields: '*' },
   { collection: 'rooms', fields: '*' },
   { collection: 'staff', fields: '*' },

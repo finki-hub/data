@@ -18,6 +18,18 @@ export const centersPagePath = `${structurePath}instituti-i-centri/centri/`;
 // here; the partners page of finki.ukim.mk lags behind it.
 export const partnersPageUrl = 'https://partneri.finki.ukim.mk/partners';
 
+// The faculty's public site of research projects: a paged list, and a page
+// per project.
+export const projectsSite = 'https://proekti.finki.ukim.mk';
+export const projectListUrl = (page: number): string =>
+  `${projectsSite}/public/projects?pageNum=${String(page)}`;
+export const projectUrl = (id: number): string =>
+  `${projectsSite}/project/${String(id)}`;
+
+export const projectRoles = ['coordinator', 'member'] as const;
+
+export type ProjectRole = (typeof projectRoles)[number];
+
 // The doctoral studies page's tab of announced public defences of doctoral
 // dissertations.
 export const defencesPagePath =
@@ -85,6 +97,7 @@ export const issueKinds = [
   'defences_page',
   'missing_syllabus',
   'partners_page',
+  'projects_page',
   'repository',
   'unmatched_person',
 ] as const;
@@ -108,6 +121,7 @@ export const bodyNames = {
   defences: 'Doctoral defences',
   institutes: 'Institutes',
   partners: 'Partners',
+  projects: 'Research projects',
   repository: 'UKIM repository',
 } as const;
 

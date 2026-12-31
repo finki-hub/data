@@ -32,6 +32,7 @@ import {
   type Plan,
   type TermHolder,
 } from './plan.js';
+import { parseProject, parseProjectList, type Project } from './projects.js';
 import {
   parseRepositoryPage,
   planDissertations,
@@ -41,6 +42,7 @@ import {
 import {
   clearConsultationsSql,
   clearPartnersSql,
+  clearProjectsSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -55,6 +57,8 @@ import {
   insertIssuesSql,
   insertMembersSql,
   insertPartnersSql,
+  insertProjectMembersSql,
+  insertProjectsSql,
   linkDissertationStaffSql,
   replaceCalendarSql,
   staffRefsSql,
@@ -75,6 +79,8 @@ import {
   dissertationCollections,
   institutesPagePath,
   partnersPageUrl,
+  projectListUrl,
+  projectUrl,
   syllabusPath,
 } from './vocabulary.js';
 
@@ -131,6 +137,8 @@ export type FacultyImportSummary = {
   readonly members: number;
   readonly partners: number;
   readonly photos: number;
+  // The research projects written by this run.
+  readonly projects: number;
   // The syllabus pages of the published curricula: how many were read, how
   // many list literature, and how many could not be read (a failure there
   // never fails the import).
@@ -293,8 +301,95 @@ const readRepository = async (
   return found;
 };
 
+// The answers that say a page is not there: no retry changes them.
+const goneStatuses: ReadonlySet<number> = new Set([404, 410]);
+
+type PageRead =
+  { readonly html: string; readonly kind: 'page' } | { readonly kind: 'gone' };
+
+// A page read with retries, gone when the site answers it is not there, or
+// null when every try failed: the site answers bursts with 503.
+const readWithRetries = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+  url: string,
+): Promise<null | PageRead> => {
+  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
+    if (attempt > 1) {
+      for (let pause = 0; pause < retryPauses; pause++) {
+        await feed.pause();
+      }
+    }
+    try {
+      return { html: await source.text(url), kind: 'page' };
+    } catch (error) {
+      if (!(error instanceof FacultyImportError)) {
+        throw error;
+      }
+      if (error.status !== undefined && goneStatuses.has(error.status)) {
+        return { kind: 'gone' };
+      }
+    }
+  }
+  return null;
+};
+
+// The research projects, or why they could not be read: their site is not
+// worth failing the structure import. A list shorter than the count it
+// gives is not trusted.
+export const readProjects = async (
+  feed: FacultyFeed,
+  source: FacultySource,
+): Promise<Project[] | { readonly failed: string }> => {
+  // One dropped request of some fifty is not worth a day of all projects.
+  const pageOf = async (url: string): Promise<string> => {
+    const read = await readWithRetries(feed, source, url);
+    if (read?.kind !== 'page') {
+      throw new UnrecognizedPageError(`${url}: could not be read`);
+    }
+    return read.html;
+  };
+  try {
+    const ids = new Set<number>();
+    let total = Infinity;
+    let page = 0;
+    while (ids.size < total) {
+      page += 1;
+      const listed = parseProjectList(await pageOf(projectListUrl(page)));
+      const before = ids.size;
+      for (const id of listed.ids) {
+        ids.add(id);
+      }
+      // The count changing between pages means the list did too.
+      if (
+        ids.size === before ||
+        ids.size > listed.total ||
+        (page > 1 && listed.total !== total)
+      ) {
+        throw new UnrecognizedPageError(
+          `projects: ${String(ids.size)} of ${String(listed.total)} listed`,
+        );
+      }
+      ({ total } = listed);
+    }
+    const projects: Project[] = [];
+    for (const id of ids) {
+      projects.push(parseProject(await pageOf(projectUrl(id)), id));
+    }
+    return projects;
+  } catch (error) {
+    if (
+      error instanceof UnrecognizedPageError ||
+      error instanceof FacultyImportError
+    ) {
+      return { failed: error.message };
+    }
+    throw error;
+  }
+};
+
 // Reads every page the import needs. Only addresses on the site are
-// fetched (and the partners portal, the calendar feeds its calendar page
+// fetched (and the partners portal, the projects site, the calendar feeds its calendar page
 // links and the UKIM repository): a link of a
 // page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
@@ -327,6 +422,8 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     parseDefences,
   );
   const calendar = await readCalendar(source, site);
+
+  const projects = await readProjects(feed, source);
 
   const repository = await readRepository(source, root(feed.repository));
 
@@ -381,6 +478,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     kadar,
     partners,
     photos,
+    projects,
     repository,
   };
 };
@@ -394,40 +492,6 @@ const codeOf = (base: string, url: string): null | string => {
   }
   const code = url.slice(base.length).replace(trailingSlash, '');
   return code === '' || code.includes('/') ? null : code;
-};
-
-// The answers that say a page is not there: no retry changes them.
-const goneStatuses: ReadonlySet<number> = new Set([404, 410]);
-
-type SyllabusRead =
-  { readonly html: string; readonly kind: 'page' } | { readonly kind: 'gone' };
-
-// A page read with retries, gone when the site answers it is not there, or
-// null when every try failed: the site answers bursts with 503, and a
-// syllabus page is never worth failing the import.
-const readWithRetries = async (
-  feed: FacultyFeed,
-  source: FacultySource,
-  url: string,
-): Promise<null | SyllabusRead> => {
-  for (let attempt = 1; attempt <= syllabusAttempts; attempt++) {
-    if (attempt > 1) {
-      for (let pause = 0; pause < retryPauses; pause++) {
-        await feed.pause();
-      }
-    }
-    try {
-      return { html: await source.text(url), kind: 'page' };
-    } catch (error) {
-      if (!(error instanceof FacultyImportError)) {
-        throw error;
-      }
-      if (error.status !== undefined && goneStatuses.has(error.status)) {
-        return { kind: 'gone' };
-      }
-    }
-  }
-  return null;
 };
 
 export type SyllabusCheck = {
@@ -562,6 +626,11 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
     await run(client, clearConsultationsSql);
     await run(client, insertConsultationsSql, [json(plan.consultations)]);
   }
+  if (plan.projects !== null) {
+    await run(client, clearProjectsSql);
+    await run(client, insertProjectsSql, [json(plan.projects.rows)]);
+    await run(client, insertProjectMembersSql, [json(plan.projects.members)]);
+  }
   if (plan.partners === null) {
     return;
   }
@@ -637,6 +706,7 @@ export const runFacultyImport = async (
       members: plan.members.length,
       partners: plan.partners?.length ?? 0,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
+      projects: plan.projects?.rows.length ?? 0,
       syllabi: {
         checked: syllabi.checked,
         literature: syllabi.literature.length,

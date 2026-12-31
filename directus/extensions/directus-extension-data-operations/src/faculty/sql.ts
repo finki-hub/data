@@ -83,6 +83,20 @@ export const insertPartnersSql = `INSERT INTO "partners" ("name", "tier", "websi
 SELECT r."name", r."tier", r."website", r."sort", now()
 FROM json_to_recordset(?::json) AS r("name" text, "tier" text, "website" text, "sort" integer)`;
 
+// The research projects, emptied (their members with them) before they are
+// refilled, only when their site was read.
+export const clearProjectsSql = 'DELETE FROM "research_projects"';
+
+// Binding: the projects as JSON, under the numbers their site gives them.
+export const insertProjectsSql = `INSERT INTO "research_projects" ("id", "name", "status", "programme", "funder", "call", "keywords", "goals", "results", "publications", "page", "changed", "imported_at")
+SELECT r."id", r."name", r."status", r."programme", r."funder", r."call", r."keywords", r."goals", r."results", r."publications", r."page", r."changed", now()
+FROM json_to_recordset(?::json) AS r("id" integer, "name" text, "status" text, "programme" text, "funder" text, "call" text, "keywords" text, "goals" text, "results" text, "publications" text, "page" text, "changed" text)`;
+
+// Binding: their members as JSON ({project, staff, name, role}).
+export const insertProjectMembersSql = `INSERT INTO "research_project_members" ("project", "staff", "name", "role")
+SELECT r."project", r."staff", r."name", r."role"
+FROM json_to_recordset(?::json) AS r("project" integer, "staff" integer, "name" text, "role" text)`;
+
 // Binding: the cycle, then its events as JSON ({name, starts, ends, sort}).
 // Replaces the events of that cycle only: a cycle whose feed could not be
 // read keeps the ones the last run wrote.

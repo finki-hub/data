@@ -154,6 +154,8 @@ describe('write guards of the collection-role registry', () => {
         'partners',
         'academic_calendar',
         'staff_consultations',
+        'research_projects',
+        'research_project_members',
       ],
       'finki_hub.exam_writer': [
         'exams',

@@ -9,7 +9,7 @@ import { importFlows } from './import-flows.js';
 export const facultyImportCron = '0 30 5 * * *';
 
 const does =
-  'Imports the faculty structure and staff profiles from finki.ukim.mk, and the doctoral dissertations from the UKIM repository';
+  'Imports the faculty structure and staff profiles from finki.ukim.mk, the research projects from proekti.finki.ukim.mk, and the doctoral dissertations from the UKIM repository';
 
 export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
   answers: [
@@ -24,6 +24,7 @@ export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
     'issues',
     'members',
     'photos',
+    'projects',
     'unmatched',
   ],
   confirmation: 'Import the faculty structure now?',
@@ -38,7 +39,7 @@ export const [facultyImportFlow, facultyScheduleFlow] = importFlows({
   icon: 'account_tree',
   manualOptions: {},
   name: 'Data / Import faculty structure',
-  note: 'Replaces the institutes, their members, the centers, the academic calendar, the consultation hours of staff and the import issues, sets the photo, biography and council flag of staff, and adds the doctoral dissertations from the UKIM repository',
+  note: 'Replaces the institutes, their members, the centers, the academic calendar, the consultation hours of staff, the research projects and the import issues, sets the photo, biography and council flag of staff, and adds the doctoral dissertations from the UKIM repository',
   operation: 'finki-hub-faculty-import',
   scheduleDoes: `${does} every day at 05:30`,
   scheduleOptions: {},

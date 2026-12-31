@@ -57,6 +57,7 @@ const planOf = (
       kadar,
       partners: [],
       photos: new Map(),
+      projects: [],
       repository: [],
     },
     [{ email: null, id: 7, name: 'Прв Професор', profile: null }],

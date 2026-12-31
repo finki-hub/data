@@ -84,6 +84,10 @@ export const docsGroups: readonly DocsGroup[] = [
       institutes: 'The institutes of the faculty and their heads.',
       partners:
         "The faculty's partner companies and institutions, as its partners portal (partneri.finki.ukim.mk) lists them: name, tier (supported_by, gold, silver, basic, startup, public_institution, ngo, industrial), website and page order.",
+      research_project_members:
+        'Who works on each research project: name, role (coordinator or member) and staff member (empty for someone who is not in staff).',
+      research_projects:
+        "The faculty's research projects, as its projects site (proekti.finki.ukim.mk) lists them: name, status, programme, funder, call, keywords, goals, expected results, publications and page.",
       staff:
         'Staff members, visiting professors and external collaborators: title, position, office, email, profile links, photo, biography, and whether they are active and FINKI staff.',
       staff_consultations:
@@ -96,7 +100,7 @@ export const docsGroups: readonly DocsGroup[] = [
         'The students who have sat on the student council, by name only. Other students are not public.',
     },
     description:
-      'Staff, faculty management, institutes, centers, partners and the student council.',
+      'Staff, faculty management, institutes, centers, partners, research projects and the student council.',
     example:
       '/items/staff?fields=name,title,position,email,cabinet,photo&search=Димитрова',
     name: 'People',
