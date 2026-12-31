@@ -428,7 +428,7 @@ def timetable_age() -> int | None:
         with urllib.request.urlopen(
             urllib.request.Request(TIMETABLES_API, headers=agent), timeout=30
         ) as response:
-            current = [t["id"] for t in json.load(response) if not t["hidden"]]
+            current = [int(t["id"]) for t in json.load(response) if not t["hidden"]]
         for number in current:
             request = urllib.request.Request(
                 f"{TIMETABLES_API}/{number}", method="HEAD", headers=agent)
