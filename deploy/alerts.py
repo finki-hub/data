@@ -27,6 +27,8 @@
       member or Staff Name (each posted once, when it first appears)
     - the bachelors or masters API serving a list read over a day ago (the
       FINKI site behind it has been down that long)
+    - the timetables API serving a current timetable EduPage last gave over a
+      day ago (the import still succeeds then, with the archived copy)
     - student Moodle links the student link rebuild has fallen behind on
       for two checks in a row (a count only: the links are private), and
       their catching up
@@ -327,6 +329,8 @@ THESIS_APIS = {
     "masters": "https://masters-api.finki-hub.com/masters",
 }
 THESIS_STALE_SECONDS = 24 * 3600
+TIMETABLES_API = "https://timetables-api.finki-hub.com/timetables"
+TIMETABLES_API_STALE_SECONDS = 24 * 3600
 
 
 # Conversations whose last message is the user's, asked between 15 minutes
@@ -413,6 +417,45 @@ def check_thesis_apis(state: dict) -> list[str]:
             )
         known[name] = stale
     return messages
+
+
+def timetable_age() -> int | None:
+    """Seconds since EduPage last gave the oldest of the current timetables, or
+    None when the API does not answer."""
+    agent = {"User-Agent": "finki-hub-alerts"}
+    ages = []
+    try:
+        with urllib.request.urlopen(
+            urllib.request.Request(TIMETABLES_API, headers=agent), timeout=30
+        ) as response:
+            current = [t["id"] for t in json.load(response) if not t["hidden"]]
+        for number in current:
+            request = urllib.request.Request(
+                f"{TIMETABLES_API}/{number}", method="HEAD", headers=agent)
+            with urllib.request.urlopen(request, timeout=30) as response:
+                fetched = int(response.headers["X-Timetables-Fetched-At"]) / 1000
+            ages.append(int(time.time() - fetched))
+    except Exception:
+        return None
+    return max(ages, default=None)
+
+
+def check_timetables_api(state: dict) -> list[str]:
+    """A current timetable EduPage has not given for over a day, posted when it
+    starts and when it ends. An API that does not answer is left to Uptime Kuma."""
+    age = timetable_age()
+    if age is None:
+        return []
+    stale = age > TIMETABLES_API_STALE_SECONDS
+    known = state.get("timetables_api_stale", False)
+    state["timetables_api_stale"] = stale
+    if stale == known:
+        return []
+    return [
+        f"⚠️ **The timetables API still serves a timetable read {age // 3600} hours ago**: "
+        "EduPage does not answer it."
+        if stale else "✅ The timetables API serves fresh timetables again"
+    ]
 
 
 def log_import(what: str, age: str, stale: bool, counted: str) -> None:
@@ -656,6 +699,7 @@ def watch() -> None:
         *check_exam_issues(state),
         *check_moodle(state),
         *check_thesis_apis(state),
+        *check_timetables_api(state),
         *check_unanswered(state),
         *check_student_links(state),
         *check_missing_students(state),

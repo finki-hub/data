@@ -860,6 +860,7 @@ once when it is resolved:
   course's name, English name or alias (a Moodle pattern that misses a new
   spelling, an English group or a Latin letter typed for a Cyrillic one);
 - the bachelors or masters API serving a list read over a day ago;
+- the timetables API serving a current timetable read over a day ago;
 - a chat-bot question still without an answer after 15 minutes;
 - more than 20 of this academic year's Moodle accounts without a student: the
   newly enrolled students are not in the list yet (nothing imports them).
