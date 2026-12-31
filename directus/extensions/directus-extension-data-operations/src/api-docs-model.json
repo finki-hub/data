@@ -1386,6 +1386,87 @@
       "plural": "Partners",
       "singular": "Partner"
     },
+    "research_project_members": {
+      "fields": {
+        "project": {
+          "label": "Project",
+          "related": {
+            "collection": "research_projects",
+            "label": "Research Project",
+            "many": false
+          }
+        },
+        "staff": {
+          "label": "Staff Member",
+          "note": "Empty for someone who is not in Staff.",
+          "related": {
+            "collection": "staff",
+            "label": "Staff Member",
+            "many": false
+          }
+        },
+        "name": {
+          "label": "Name"
+        },
+        "role": {
+          "label": "Role"
+        }
+      },
+      "plural": "Research Project Members",
+      "singular": "Research Project Member"
+    },
+    "research_projects": {
+      "fields": {
+        "name": {
+          "label": "Name"
+        },
+        "status": {
+          "label": "Status"
+        },
+        "programme": {
+          "label": "Programme"
+        },
+        "funder": {
+          "label": "Funder",
+          "note": "Who gives the grant."
+        },
+        "call": {
+          "label": "Call"
+        },
+        "keywords": {
+          "label": "Keywords"
+        },
+        "goals": {
+          "label": "Goals"
+        },
+        "results": {
+          "label": "Expected Results"
+        },
+        "publications": {
+          "label": "Publications"
+        },
+        "page": {
+          "label": "Page"
+        },
+        "changed": {
+          "label": "Changed",
+          "note": "YYYY-MM-DD, the day the projects site last changed it."
+        },
+        "imported_at": {
+          "label": "Imported"
+        },
+        "members": {
+          "label": "Members",
+          "related": {
+            "collection": "research_project_members",
+            "label": "Research Project Members",
+            "many": true
+          }
+        }
+      },
+      "plural": "Research Projects",
+      "singular": "Research Project"
+    },
     "room_aliases": {
       "fields": {
         "name": {
@@ -1633,6 +1714,14 @@
           "related": {
             "collection": "staff_consultations",
             "label": "Consultation Hours",
+            "many": true
+          }
+        },
+        "projects": {
+          "label": "Research Projects",
+          "related": {
+            "collection": "research_project_members",
+            "label": "Research Project Members",
             "many": true
           }
         }

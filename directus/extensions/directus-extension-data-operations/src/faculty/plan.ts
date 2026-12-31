@@ -9,6 +9,7 @@ import type {
   KadarEntry,
   Partner,
 } from './parse.js';
+import type { Project } from './projects.js';
 import type { RepositoryDissertation } from './repository.js';
 
 import {
@@ -24,6 +25,8 @@ import {
   type CalendarCycle,
   type FacultyBody,
   type IssueKind,
+  type ProjectRole,
+  projectUrl,
 } from './vocabulary.js';
 
 // What the import derives from the pages it read and from the staff and
@@ -71,6 +74,9 @@ export type Pages = {
   readonly partners: readonly Partner[] | { readonly failed: string };
   // The photo address of each media id.
   readonly photos: ReadonlyMap<number, string>;
+  // The research projects, or why their site could not be read: then they
+  // stay as the last run left them.
+  readonly projects: readonly Project[] | { readonly failed: string };
   // The faculty's dissertations in the UKIM repository, or why it could not
   // be read: then no dissertation is added or filled from it.
   readonly repository:
@@ -131,6 +137,19 @@ export type Plan = {
     readonly id: number;
     readonly photo: null | string;
   }>;
+  // The research projects and the people on them, or null to keep the ones
+  // the last run wrote.
+  readonly projects: null | {
+    readonly members: ReadonlyArray<{
+      readonly name: string;
+      readonly project: number;
+      readonly role: ProjectRole;
+      readonly staff: null | number;
+    }>;
+    readonly rows: ReadonlyArray<
+      Omit<Project, 'team'> & { readonly page: string }
+    >;
+  };
 };
 
 // The holder of a position in the latest term of the dean's office.
@@ -142,6 +161,7 @@ export type TermHolder = {
 };
 
 const spaces = /\s+/gu;
+const facultyMail = '@finki.ukim.mk';
 
 const collapse = (value: string): string =>
   value.replaceAll(spaces, ' ').trim().toLowerCase();
@@ -396,6 +416,58 @@ const profilesOf = (
     .toArray();
 };
 
+// The projects and their teams. Someone of the faculty who is no staff
+// member is recorded; a collaborator from elsewhere is only kept by name. A
+// person listed twice is on a project once.
+const projectsOf = (
+  { projects }: Pages,
+  { issues, resolve, staffOf }: Resolver,
+): Plan['projects'] => {
+  if ('failed' in projects) {
+    issues.push({
+      body: bodyNames.projects,
+      detail: projects.failed,
+      email: null,
+      kind: 'projects_page',
+      name: 'Research projects',
+      profile: null,
+    });
+    return null;
+  }
+  const members = projects.flatMap(({ id, team }) => {
+    const seen = new Set<number | string>();
+    return team.flatMap(({ person, role }) => {
+      const staff =
+        person.email?.toLowerCase().endsWith(facultyMail) === true
+          ? staffOf(bodyNames.projects, person)
+          : resolve(person);
+      const who = staff ?? normalizeName(person.name);
+      if (seen.has(who)) {
+        return [];
+      }
+      seen.add(who);
+      return [{ name: person.name, project: id, role, staff }];
+    });
+  });
+  return {
+    members,
+    rows: projects.map((project) => ({
+      call: project.call,
+      changed: project.changed,
+      funder: project.funder,
+      goals: project.goals,
+      id: project.id,
+      keywords: project.keywords,
+      name: project.name,
+      page: projectUrl(project.id),
+      programme: project.programme,
+      publications: project.publications,
+      results: project.results,
+      status: project.status,
+    })),
+  };
+};
+
 export const buildPlan = (
   pages: Pages,
   staff: readonly StaffRef[],
@@ -514,6 +586,7 @@ export const buildPlan = (
 
   flagTerm(pages, term, resolver);
   const consultations = consultationsOf(pages, resolver);
+  const projects = projectsOf(pages, resolver);
 
   return {
     bodyMembers,
@@ -571,5 +644,6 @@ export const buildPlan = (
             sort: index + 1,
           })),
     profiles: profilesOf(pages, resolver),
+    projects,
   };
 };

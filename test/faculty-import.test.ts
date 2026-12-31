@@ -46,6 +46,7 @@ import {
 import {
   clearConsultationsSql,
   clearPartnersSql,
+  clearProjectsSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -57,6 +58,8 @@ import {
   insertInstitutesSql,
   insertIssuesSql,
   insertPartnersSql,
+  insertProjectMembersSql,
+  insertProjectsSql,
   linkDissertationStaffSql,
   replaceCalendarSql,
   staffRefsSql,
@@ -71,6 +74,8 @@ import {
   defencesPagePath,
   institutesPagePath,
   partnersPageUrl,
+  projectListUrl,
+  projectUrl,
 } from '../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
 
 // The faculty structure import. The fixtures are the main content of the
@@ -87,6 +92,9 @@ const institutesIndex = fixture('instituti.html');
 const institutePage = fixture('institut-softversko-inzhenerstvo.html');
 const centers = fixture('centri.html');
 const partnersPage = fixture('partneri.html');
+const projectPage = fixture('proekt.html');
+const projectList = (total: number, id: number): string =>
+  `<main><span class="result-count"><span>${total}</span></span><a href="/project/${id}">Проект</a></main>`;
 const calendarPage = fixture('akademski-kalendar.html');
 const firstCycleFeed = fixture('kalendar-prv-ciklus.ics');
 const secondCycleFeed = fixture('kalendar-vtor-ciklus.ics');
@@ -410,6 +418,7 @@ const pagesOf = (): Pages => {
     kadar: parseKadarList(kadarList),
     partners: parsePartners(partnersPage),
     photos: parseMedia(mediaList),
+    projects: [],
     repository: [],
   };
 };
@@ -655,6 +664,10 @@ const answers = (overrides: Record<string, string> = {}) => {
     [`${site}/za-nas/rakovodstvo-i-organizacija/instituti-i-centri/centri/`]:
       centers,
     [partnersPageUrl]: partnersPage,
+    [projectListUrl(1)]: projectList(2, 4),
+    [projectListUrl(2)]: projectList(2, 5),
+    [projectUrl(4)]: projectPage,
+    [projectUrl(5)]: projectPage,
     [`${site}${defencesPagePath}`]: defencesPage,
     [`${site}${calendarPagePath}`]: calendarPage,
     [feedOf('first')]: firstCycleFeed,
@@ -711,6 +724,7 @@ describe('the faculty structure import', () => {
       institutes: 4,
       partners: 6,
       photos: 1,
+      projects: 2,
     });
     expect(summary.unmatched.length).toBeGreaterThan(0);
     expect(summary.issues).toBeGreaterThanOrEqual(summary.unmatched.length);
@@ -729,14 +743,17 @@ describe('the faculty structure import', () => {
     expect(sql.slice(5, 5 + clearStructureSql.length)).toEqual(
       clearStructureSql,
     );
-    expect(sql.at(-13)).toBe(updateProfilesSql);
-    expect(sql.at(-12)).toBe(insertBodyMembersSql);
+    expect(sql.at(-16)).toBe(updateProfilesSql);
+    expect(sql.at(-15)).toBe(insertBodyMembersSql);
     // Only the first cycle lists events: the second keeps its own.
-    expect(sql.at(-11)).toBe(clearCalendarSql);
-    expect(log.at(-11)?.bindings).toEqual(['first']);
-    expect(sql.at(-10)).toBe(insertCalendarSql);
-    expect(sql.at(-9)).toBe(clearConsultationsSql);
-    expect(sql.at(-8)).toBe(insertConsultationsSql);
+    expect(sql.at(-14)).toBe(clearCalendarSql);
+    expect(log.at(-14)?.bindings).toEqual(['first']);
+    expect(sql.at(-13)).toBe(insertCalendarSql);
+    expect(sql.at(-12)).toBe(clearConsultationsSql);
+    expect(sql.at(-11)).toBe(insertConsultationsSql);
+    expect(sql.at(-10)).toBe(clearProjectsSql);
+    expect(sql.at(-9)).toBe(insertProjectsSql);
+    expect(sql.at(-8)).toBe(insertProjectMembersSql);
     expect(sql.at(-7)).toBe(clearPartnersSql);
     expect(sql.at(-6)).toBe(insertPartnersSql);
     expect(sql.at(-5)).toBe(updateLiteratureSql);

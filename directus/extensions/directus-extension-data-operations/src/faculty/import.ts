@@ -32,6 +32,7 @@ import {
   type Plan,
   type TermHolder,
 } from './plan.js';
+import { parseProject, parseProjectList, type Project } from './projects.js';
 import {
   parseRepositoryPage,
   planDissertations,
@@ -41,6 +42,7 @@ import {
 import {
   clearConsultationsSql,
   clearPartnersSql,
+  clearProjectsSql,
   clearStructureSql,
   currentTermSql,
   facultyLockSql,
@@ -55,6 +57,8 @@ import {
   insertIssuesSql,
   insertMembersSql,
   insertPartnersSql,
+  insertProjectMembersSql,
+  insertProjectsSql,
   linkDissertationStaffSql,
   replaceCalendarSql,
   staffRefsSql,
@@ -75,6 +79,8 @@ import {
   dissertationCollections,
   institutesPagePath,
   partnersPageUrl,
+  projectListUrl,
+  projectUrl,
   syllabusPath,
 } from './vocabulary.js';
 
@@ -131,6 +137,8 @@ export type FacultyImportSummary = {
   readonly members: number;
   readonly partners: number;
   readonly photos: number;
+  // The research projects written by this run.
+  readonly projects: number;
   // The syllabus pages of the published curricula: how many were read, how
   // many list literature, and how many could not be read (a failure there
   // never fails the import).
@@ -293,8 +301,47 @@ const readRepository = async (
   return found;
 };
 
+// The research projects, or why they could not be read: their site is not
+// worth failing the structure import. A list shorter than the count it
+// gives is not trusted.
+export const readProjects = async (
+  source: FacultySource,
+): Promise<Project[] | { readonly failed: string }> => {
+  try {
+    const ids = new Set<number>();
+    for (let page = 1; ; page++) {
+      const listed = parseProjectList(await source.text(projectListUrl(page)));
+      const before = ids.size;
+      for (const id of listed.ids) {
+        ids.add(id);
+      }
+      if (ids.size > 0 && ids.size >= listed.total) {
+        break;
+      }
+      if (ids.size === before) {
+        throw new UnrecognizedPageError(
+          `projects: ${String(ids.size)} of ${String(listed.total)} listed`,
+        );
+      }
+    }
+    const projects: Project[] = [];
+    for (const id of ids) {
+      projects.push(parseProject(await source.text(projectUrl(id)), id));
+    }
+    return projects;
+  } catch (error) {
+    if (
+      error instanceof UnrecognizedPageError ||
+      error instanceof FacultyImportError
+    ) {
+      return { failed: error.message };
+    }
+    throw error;
+  }
+};
+
 // Reads every page the import needs. Only addresses on the site are
-// fetched (and the partners portal, the calendar feeds its calendar page
+// fetched (and the partners portal, the projects site, the calendar feeds its calendar page
 // links and the UKIM repository): a link of a
 // page that leads elsewhere is a page the parsers do not know.
 export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
@@ -327,6 +374,8 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     parseDefences,
   );
   const calendar = await readCalendar(source, site);
+
+  const projects = await readProjects(source);
 
   const repository = await readRepository(source, root(feed.repository));
 
@@ -381,6 +430,7 @@ export const readPages = async (feed: FacultyFeed): Promise<Pages> => {
     kadar,
     partners,
     photos,
+    projects,
     repository,
   };
 };
@@ -562,6 +612,11 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
     await run(client, clearConsultationsSql);
     await run(client, insertConsultationsSql, [json(plan.consultations)]);
   }
+  if (plan.projects !== null) {
+    await run(client, clearProjectsSql);
+    await run(client, insertProjectsSql, [json(plan.projects.rows)]);
+    await run(client, insertProjectMembersSql, [json(plan.projects.members)]);
+  }
   if (plan.partners === null) {
     return;
   }
@@ -637,6 +692,7 @@ export const runFacultyImport = async (
       members: plan.members.length,
       partners: plan.partners?.length ?? 0,
       photos: plan.profiles.filter(({ photo }) => photo !== null).length,
+      projects: plan.projects?.rows.length ?? 0,
       syllabi: {
         checked: syllabi.checked,
         literature: syllabi.literature.length,

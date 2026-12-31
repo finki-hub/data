@@ -123,6 +123,7 @@ export const fieldGroups: readonly FieldGroup[] = [
       'institutes',
       'headed_institutes',
       'headed_centers',
+      'projects',
     ],
     sort: 3,
     start: 'open',

@@ -21,6 +21,8 @@ describe('the faculty structure model', () => {
       'unique institute_members (institute, staff)',
       'index institute_members (staff)',
       'unique faculty_body_members (body, staff)',
+      'unique research_project_members (project, staff)',
+      'index research_project_members (staff)',
     ]);
   });
 
@@ -37,6 +39,8 @@ describe('the faculty structure model', () => {
       'faculty_import_issues',
       'partners',
       'staff_consultations',
+      'research_projects',
+      'research_project_members',
     ]) {
       expect(
         findCollection(collection).fields.every(
@@ -56,6 +60,8 @@ describe('the faculty structure model', () => {
         'faculty_centers',
         'partners',
         'staff_consultations',
+        'research_projects',
+        'research_project_members',
       ]),
     );
     expect(published).not.toContain('faculty_import_issues');

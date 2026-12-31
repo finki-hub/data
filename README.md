@@ -55,7 +55,8 @@ Public collections: `courses`, `course_curricula`, `curriculum_entries`,
 `master_theses`,
 `bachelor_thesis_staff`, `bachelor_thesis_stages`, `master_thesis_staff`, `doctoral_dissertations`, `rooms`, `deans_office`,
 `institutes`, `institute_members`, `faculty_centers`, `faculty_body_members`,
-`partners`, `discord_channels`,
+`partners`, `research_projects`, `research_project_members`,
+`discord_channels`,
 `discord_channel_courses`, `student_council`, `exam_sessions`, `exams`,
 `exam_courses`, `exam_rooms`, `exam_changes`, `exam_change_courses`, `academic_calendar`,
 `staff_consultations` and `anto_quotes`. Students are public only as council members, by name
@@ -439,7 +440,7 @@ file read again, add nothing.
 ## Faculty structure
 
 **Data / Import faculty structure daily** (05:30) reads the public pages of
-finki.ukim.mk (`FACULTY_SITE_URL` overrides the site, not the partners portal) under
+finki.ukim.mk (`FACULTY_SITE_URL` overrides the site, not the partners portal or the projects site) under
 `/za-nas/rakovodstvo-i-organizacija/`: the Dean's office page, the teaching and
 research council, the four institute pages and the list of centers, plus the
 staff profiles of the WordPress REST API (`nastaven_kadar`, their photos in
@@ -477,6 +478,19 @@ page drops is dropped here; the logos (inline images on the page) are not
 kept. A partners page that cannot be read or whose groups the parser does
 not know does not fail the run: the partners stay as the last run left them
 and **Needs attention** lists the partners page.
+
+It also reads the research projects site
+(`https://proekti.finki.ukim.mk/public/projects`) into `research_projects`,
+under the numbers the site gives them: the name, `status`, `programme`,
+`funder`, `call`, `keywords`, `goals`, `results`, `publications`, `page` and
+`changed` (the day the site last changed it). `research_project_members`
+holds each team: the `name`, the `role` (`coordinator` or `member`) and the
+staff member, matched by email, then name. Someone with a faculty email who
+matches no one is listed in **Needs attention**; a collaborator from
+elsewhere is kept by name only. Every run replaces them. A site that cannot
+be read, changed shape or lists fewer projects than it counts does not fail
+the run: the projects stay as the last run left them and **Needs attention**
+lists the site.
 
 It also reads the announced public defences of doctoral dissertations (the
 **Јавни одбрани на докторски дисертации** tab of
@@ -559,7 +573,8 @@ the place for terms and history (`faculty_body_members` holds the current
 state only, replaced on every run); the import only flags a current term that differs from the Dean's
 office page in the same list. `institutes`, `institute_members`,
 `faculty_centers`, `faculty_body_members`, `faculty_import_issues`,
-`partners`, `academic_calendar` and `staff_consultations` are written only by the import (the database refuses other writes); `photo` and
+`partners`, `academic_calendar`, `staff_consultations`, `research_projects`
+and `research_project_members` are written only by the import (the database refuses other writes); `photo` and
 `bio` of staff are read-only in Studio and written only by the import, while every
 other staff column stays editable. Deploy order: `npm run setup` (it adds the
 columns, tables and Flows) before the image that contains the extension.

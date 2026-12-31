@@ -7,6 +7,7 @@ import {
   facultyBodies,
   issueKinds,
   partnerTiers,
+  projectRoles,
 } from '../../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
 import { staffTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
@@ -14,7 +15,7 @@ import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 // FINKI's internal structure: the institutes with their heads and members,
 // the centers with their heads, the partner companies and institutions by
 // tier, the academic calendar of each cycle, the consultation hours of
-// staff, and the teaching and research council
+// staff, the research projects and their teams, and the teaching and research council
 // (a flag on staff, declared with staff in content-collections.ts). Data / Import faculty structure reads them from the
 // public pages of finki.ukim.mk every day and matches the people to staff
 // by their profile page, then email, then name. The photo and the biography
@@ -275,6 +276,86 @@ export const facultyCollections: readonly ModelCollection[] = [
     sort: 47,
   },
   {
+    collection: 'research_projects',
+    displayTemplate: '{{name}}',
+    fields: [
+      text('name', 'Name', 'text'),
+      text('status', 'Status'),
+      text('programme', 'Programme'),
+      scalar('funder', 'string', {
+        ...imported,
+        label: 'Funder',
+        note: 'Who gives the grant.',
+      }),
+      text('call', 'Call'),
+      text('keywords', 'Keywords', 'text'),
+      text('goals', 'Goals', 'text'),
+      text('results', 'Expected results', 'text'),
+      text('publications', 'Publications', 'text'),
+      text('page', 'Page'),
+      scalar('changed', 'string', {
+        ...imported,
+        label: 'Changed',
+        note: 'YYYY-MM-DD, the day the projects site last changed it.',
+      }),
+      importedAt(),
+    ],
+    hidden: false,
+    icon: 'science',
+    label: { plural: 'Research projects', singular: 'Research project' },
+    singleton: false,
+    sort: 59,
+  },
+  {
+    collection: 'research_project_members',
+    displayTemplate: '{{project.name}}: {{name}}',
+    fields: [
+      m2o('project', 'research_projects', {
+        ...imported,
+        alias: {
+          field: 'members',
+          fields: ['name', 'role', 'staff'],
+          label: 'Members',
+          readOnly: true,
+          template: '{{name}} ({{role}})',
+        },
+        label: 'Project',
+        nullable: false,
+        template: '{{name}}',
+      }),
+      m2o('staff', 'staff', {
+        ...imported,
+        alias: {
+          field: 'projects',
+          fields: ['project', 'role'],
+          label: 'Research projects',
+          readOnly: true,
+          template: '{{project.name}} ({{role}})',
+        },
+        label: 'Staff member',
+        note: 'Empty for someone who is not in Staff.',
+        template: staffTemplate,
+      }),
+      text('name', 'Name'),
+      enumField(
+        'role',
+        labelledChoices(projectRoles, {
+          coordinator: 'Coordinator',
+          member: 'Member',
+        }),
+        { ...imported, label: 'Role', nullable: false },
+      ),
+    ],
+    hidden: false,
+    icon: 'group_work',
+    label: {
+      plural: 'Research project members',
+      singular: 'Research project member',
+    },
+    singleton: false,
+    sort: 60,
+  },
+  {
     collection: 'faculty_import_issues',
     displayTemplate: '{{body}}: {{name}}',
     fields: [
@@ -287,6 +368,7 @@ export const facultyCollections: readonly ModelCollection[] = [
           defences_page: 'Doctoral defences page',
           missing_syllabus: 'Missing syllabus page',
           partners_page: 'Partners page',
+          projects_page: 'Research projects',
           repository: 'UKIM repository',
           unmatched_person: 'Unmatched person',
         }),
@@ -334,5 +416,17 @@ export const facultyKeys: readonly CompositeKey[] = [
     columns: ['body', 'staff'],
     kind: 'unique',
     name: 'faculty_body_members_body_staff_unique',
+  },
+  {
+    collection: 'research_project_members',
+    columns: ['project', 'staff'],
+    kind: 'unique',
+    name: 'research_project_members_project_staff_unique',
+  },
+  {
+    collection: 'research_project_members',
+    columns: ['staff'],
+    kind: 'index',
+    name: 'research_project_members_staff_index',
   },
 ];
