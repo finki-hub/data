@@ -617,8 +617,9 @@ def links() -> None:
 def watch() -> None:
     first_run = not STATE.exists()
     state = {} if first_run else json.loads(STATE.read_text())
-    log_operations(state)
+    # First, so a database that does not answer does not hide it.
     log("file", name="courses.json", ok=int(catalog_status() == 200))
+    log_operations(state)
     log_import("timetable", table="timetables", column="checked_at",
                limit=TIMETABLE_STALE_SECONDS, counted="timetable_lessons")
     # Every successful thesis import replaces them all, stamping imported_at.
