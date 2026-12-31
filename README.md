@@ -842,13 +842,9 @@ To deploy a change:
 ### Alerts
 
 `deploy/alerts.py` posts to Discord. `directus-watch.timer` runs
-`alerts.py watch` every 5 minutes, which reports, once when it starts and
-once when it is resolved:
+`alerts.py watch` every 5 minutes, which reports what someone has to fix by
+hand, once:
 
-- a failed data operation or Moodle snapshot import;
-- `/catalog/courses.json` not answering 200;
-- the timetable, thesis, faculty structure or exam schedule import not
-  succeeding for over a day;
 - new schedules the exam import could not take, and exam session files it
   could not read;
 - new names in the published timetables that match no course, staff member
@@ -859,16 +855,17 @@ once when it is resolved:
 - new Moodle courses that are not counted although their name starts with a
   course's name, English name or alias (a Moodle pattern that misses a new
   spelling, an English group or a Latin letter typed for a Cyrillic one);
-- the bachelors or masters API serving a list read over a day ago;
 - a chat-bot question still without an answer after 15 minutes;
 - more than 20 of this academic year's Moodle accounts without a student: the
   newly enrolled students are not in the list yet (nothing imports them).
 
-It also logs the last success of these four imports, which the Jobs dashboard in
-Grafana shows.
-
-Containers that are down or not healthy are reported by Grafana, from the
-[monitoring](https://github.com/finki-hub/monitoring) repository.
+What is broken is reported by Grafana, from the
+[monitoring](https://github.com/finki-hub/monitoring) repository: containers
+that are down or not healthy, and what `alerts.py watch` logs for it. That is a
+failed data operation or Moodle snapshot import, `/catalog/courses.json` not
+answering 200, the timetable, thesis, faculty structure or exam schedule import
+not succeeding for over a day, and the thesis or timetables APIs serving data
+read over a day ago.
 
 `directus-links.timer` runs `alerts.py links` every Monday. It checks the
 links in the chat-bot's FAQs, saved links and document sources, and posts the

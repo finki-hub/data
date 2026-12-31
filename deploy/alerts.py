@@ -2,11 +2,20 @@
 """Discord alerts for the FINKI Hub Directus deployment.
 
   alerts.py send <message>   post one message
-  alerts.py watch            check once and alert on what changed:
+  alerts.py watch            check once; post what someone has to fix by hand
+                             and log what Grafana alerts on (the monitoring
+                             repository)
+   logged:
     - a failed data operation (enrollment counts, history index; a run that
-      was only overtaken by a newer edit and reran is not a failure)
-    - a failed Moodle snapshot import
-    - /catalog/courses.json not answering 200
+      was only overtaken by a newer edit and reran is not a failure) or
+      Moodle snapshot import, once, without its message
+    - whether /catalog/courses.json answers 200
+    - the last success of the timetable, thesis, faculty structure and exam
+      schedule imports, and whether it is over a day ago
+    - when the bachelors and masters APIs read their list and when EduPage
+      last gave the timetables API the current timetable, and whether that is
+      over a day ago (the imports still succeed then, with the older copy)
+   posted:
     - names in the published timetables that match no course, staff member
       or room
       (each posted once, when it first appears)
@@ -14,10 +23,6 @@
       course's name, English name or alias (a pattern that misses a new
       spelling, an English group or a Latin letter typed for a Cyrillic one);
       posted once each, when it first appears
-    - the timetable import not succeeding for over a day
-    - the thesis import not succeeding for over a day
-    - the faculty structure import not succeeding for over a day
-    - the exam schedule import not succeeding for over a day
     - names in the recent exam sessions that match no course (each posted
       once, when it first appears)
     - what the exam schedule import could not read: a schedule finki.ukim.mk
@@ -25,8 +30,6 @@
       appears)
     - names on this year's and last year's theses that match no staff
       member or Staff Name (each posted once, when it first appears)
-    - the bachelors or masters API serving a list read over a day ago (the
-      FINKI site behind it has been down that long)
     - student Moodle links the student link rebuild has fallen behind on
       for two checks in a row (a count only: the links are private), and
       their catching up
@@ -41,7 +44,7 @@
 
 The webhook URL is read from /root/directus/alerts.env (DISCORD_WEBHOOK_URL)
 and never printed. The last seen state lives in /var/lib/directus-alerts, so
-each problem is posted once when it starts and once when it is resolved.
+each problem is posted once.
 """
 import concurrent.futures
 import datetime
@@ -181,44 +184,34 @@ def catalog_status() -> int:
         return 0
 
 
-def check_operations(state: dict) -> list[str]:
-    """The last data operation failure and the last snapshot import error."""
+def log(event: str, **fields: object) -> None:
+    """One line of the journal, which Grafana reads."""
+    print(f"data.{event} " + json.dumps(fields))
+
+
+def log_operations(state: dict) -> None:
+    """The last data operation failure and the last snapshot import error, each
+    logged once. Their messages stay in Studio: more people can open Grafana."""
     row = sql(
-        "select coalesce(last_error_at::text,''), coalesce(last_error_code,''), "
-        "coalesce(last_failed_domain,''), "
-        "left(regexp_replace(coalesce(last_error_message,''), '\\s+', ' ', 'g'), 300), "
-        "coalesce(import_error,''), coalesce(import_finished_at::text,'') "
+        "select json_build_object('error_at', coalesce(last_error_at::text, ''), "
+        "'code', coalesce(last_error_code, ''), "
+        "'what', coalesce(last_failed_domain, 'unknown'), "
+        "'import_error', left(coalesce(import_error, ''), 100), "
+        "'import_at', coalesce(import_finished_at::text, '')) "
         "from data_operations order by id limit 1"
     )
     if not row:
-        return []
-    messages = []
-    error_at, code, domain, message, import_error, import_at = (row.split("\t") + [""] * 6)[:6]
-    if error_at and error_at != state.get("error_at") and code not in OVERTAKEN:
-        messages.append(
-            f"⚠️ **Directus data operation failed** ({domain or 'unknown'}): "
-            f"`{code}` {message}".strip()
-        )
-    state["error_at"] = error_at
-    import_key = f"{import_at}|{import_error[:100]}"
-    if import_error and import_key != state.get("import"):
-        messages.append(f"⚠️ **Moodle snapshot import failed**: {import_error[:300]}")
+        return
+    last = json.loads(row)
+    known = "error_at" in state
+    if (known and last["error_at"] and last["error_at"] != state["error_at"]
+            and last["code"] not in OVERTAKEN):
+        log("failed", what=last["what"], code=last["code"])
+    state["error_at"] = last["error_at"]
+    import_key = f"{last['import_at']}|{last['import_error']}"
+    if known and last["import_error"] and import_key != state.get("import"):
+        log("failed", what="Moodle snapshot import", code="")
     state["import"] = import_key
-    return messages
-
-
-def check_health(state: dict) -> list[str]:
-    """The health of the public files."""
-    messages = []
-    status = catalog_status()
-    was_ok = state.get("catalog", 200) == 200
-    if (status == 200) != was_ok:
-        messages.append(
-            "✅ /catalog answers again" if status == 200
-            else f"🔴 **{CATALOG} answers {status or 'nothing'}**"
-        )
-    state["catalog"] = status
-    return messages
 
 
 def check_timetable_names(state: dict) -> list[str]:
@@ -326,7 +319,8 @@ THESIS_APIS = {
     "bachelors": "https://bachelors-api.finki-hub.com/diplomas",
     "masters": "https://masters-api.finki-hub.com/masters",
 }
-THESIS_STALE_SECONDS = 24 * 3600
+TIMETABLES_API = "https://timetables-api.finki-hub.com/timetables"
+SOURCE_STALE_SECONDS = 24 * 3600
 
 
 # Conversations whose last message is the user's, asked between 15 minutes
@@ -395,57 +389,48 @@ def thesis_age(url: str) -> int | None:
     return int((datetime.datetime.now(datetime.UTC) - read).total_seconds())
 
 
-def check_thesis_apis(state: dict) -> list[str]:
-    """A thesis API whose list is over a day old, posted when it starts and
-    when it ends. An API that does not answer is left to Uptime Kuma."""
-    messages = []
-    known = state.setdefault("thesis_api_stale", {})
-    for name, url in THESIS_APIS.items():
-        age = thesis_age(url)
-        if age is None:
-            continue
-        stale = age > THESIS_STALE_SECONDS
-        if stale != known.get(name, False):
-            messages.append(
-                f"⚠️ **The {name} API still serves the list read {age // 3600} hours ago**: "
-                "the FINKI site behind it is down or changed."
-                if stale else f"✅ The {name} API serves a fresh list again"
-            )
-        known[name] = stale
-    return messages
+def timetable_age() -> int | None:
+    """Seconds since EduPage last gave the current timetable (the newest visible
+    one, listed first), or None when the API does not answer."""
+    agent = {"User-Agent": "finki-hub-alerts"}
+    try:
+        with urllib.request.urlopen(
+            urllib.request.Request(TIMETABLES_API, headers=agent), timeout=30
+        ) as response:
+            current = next(int(t["id"]) for t in json.load(response) if not t["hidden"])
+        request = urllib.request.Request(
+            f"{TIMETABLES_API}/{current}", method="HEAD", headers=agent)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            fetched = int(response.headers["X-Timetables-Fetched-At"]) / 1000
+        return int(time.time() - fetched)
+    except Exception:
+        return None
 
 
-def log_import(what: str, age: str, stale: bool, counted: str) -> None:
-    """One line per import for the Jobs dashboard in Grafana."""
-    if age != "":
-        print("data.import " + json.dumps({
-            "name": what, "at": int(time.time()) - int(age), "stale": int(stale),
-            "records": int(sql(f"select count(*) from {counted}")),
-        }))
+def log_sources() -> None:
+    """How old the data behind our APIs is. An API that does not answer is left
+    to Uptime Kuma."""
+    ages = {name: thesis_age(url) for name, url in THESIS_APIS.items()}
+    ages["timetables"] = timetable_age()
+    for name, age in ages.items():
+        if age is not None:
+            log("source", name=name, at=int(time.time()) - age,
+                stale=int(age > SOURCE_STALE_SECONDS))
 
 
-def check_stale(state: dict, *, key: str, table: str, column: str,
-                limit: int, what: str, flow: str, counted: str = "") -> list[str]:
-    """An import whose last success (the newest `column` of `table`) is older
-    than `limit` seconds, posted when it starts and when it ends. The log has
-    the number of rows in `counted`, or in `table`."""
+def log_import(what: str, *, table: str, column: str, limit: int,
+               counted: str = "") -> None:
+    """The last success of an import (the newest `column` of `table`), whether
+    it is older than `limit` seconds, and the number of rows in `counted`, or
+    in `table`."""
     age = sql(
         f"select coalesce(extract(epoch from now() - max({column}))::bigint::text, '') "
         f"from {table}"
     )
-    last = sql(f"select coalesce(to_char(max({column}) at time zone 'UTC', "
-               f"'YYYY-MM-DD HH24:MI'), 'never') from {table}")
-    stale = age != "" and int(age) > limit
-    log_import(what, age, stale, counted or table)
-    messages = []
-    if stale != state.get(key, False):
-        messages.append(
-            f"⚠️ **The {what} import has not succeeded since {last} UTC**. "
-            f"Run Data / {flow} in Studio to see why."
-            if stale else f"✅ The {what} import succeeded again"
-        )
-    state[key] = stale
-    return messages
+    if age != "":
+        log("import", name=what, at=int(time.time()) - int(age),
+            stale=int(int(age) > limit),
+            records=int(sql(f"select count(*) from {counted or table}")))
 
 
 def check_moodle(state: dict) -> list[str]:
@@ -632,30 +617,25 @@ def links() -> None:
 def watch() -> None:
     first_run = not STATE.exists()
     state = {} if first_run else json.loads(STATE.read_text())
+    # First, so a database that does not answer does not hide it.
+    log("file", name="courses.json", ok=int(catalog_status() == 200))
+    log_operations(state)
+    log_import("timetable", table="timetables", column="checked_at",
+               limit=TIMETABLE_STALE_SECONDS, counted="timetable_lessons")
+    # Every successful thesis import replaces them all, stamping imported_at.
+    log_import("thesis", table="bachelor_theses", column="imported_at",
+               limit=THESES_STALE_SECONDS)
+    log_import("faculty structure", table="institutes", column="imported_at",
+               limit=FACULTY_STALE_SECONDS, counted="staff")
+    log_import("exam schedule", table="exams", column="imported_at",
+               limit=EXAMS_STALE_SECONDS)
+    log_sources()
     messages = [
-        *check_operations(state),
-        *check_health(state),
         *check_timetable_names(state),
         *check_exam_names(state),
         *check_thesis_names(state),
-        *check_stale(state, key="timetables_stale", table="timetables",
-                     column="checked_at", limit=TIMETABLE_STALE_SECONDS,
-                     what="timetable", flow="Import timetables",
-                     counted="timetable_lessons"),
-        # Every successful thesis import replaces them all, stamping imported_at.
-        *check_stale(state, key="theses_stale", table="bachelor_theses",
-                     column="imported_at", limit=THESES_STALE_SECONDS,
-                     what="thesis", flow="Import theses"),
-        *check_stale(state, key="faculty_stale", table="institutes",
-                     column="imported_at", limit=FACULTY_STALE_SECONDS,
-                     what="faculty structure", flow="Import faculty structure",
-                     counted="staff"),
-        *check_stale(state, key="exams_stale", table="exams",
-                     column="imported_at", limit=EXAMS_STALE_SECONDS,
-                     what="exam schedule", flow="Import exam schedules"),
         *check_exam_issues(state),
         *check_moodle(state),
-        *check_thesis_apis(state),
         *check_unanswered(state),
         *check_student_links(state),
         *check_missing_students(state),
