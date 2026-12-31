@@ -85,12 +85,20 @@ export const parseProjectList = (html: string): ProjectLinks => {
   return { ids: [...new Set(ids)], total: Number(total) };
 };
 
-// A person of the team card: the name, then the email in small print.
-const personOf = (html: string): Person => ({
-  email: normalizeEmail(textOf(innerOf(html, 'small') ?? '')),
-  name: textOf(innerOf(html, 'p') ?? ''),
-  profile: null,
-});
+// The longest name or email the tables take.
+const longest = 255;
+
+// A person of the team card: the name, then the email in small print. None
+// without that print: the email is what tells a student, who is left out.
+const personOf = (html: string): null | Person => {
+  const name = textOf(innerOf(html, 'p') ?? '');
+  const print = innerOf(html, 'small');
+  if (name === '' || name.length > longest || print === null) {
+    return null;
+  }
+  const email = normalizeEmail(textOf(print));
+  return (email?.length ?? 0) > longest ? null : { email, name, profile: null };
+};
 
 const teamOf = (main: string, id: number): ProjectMember[] => {
   const card = region(main, teamStart, '</main>');
@@ -99,17 +107,17 @@ const teamOf = (main: string, id: number): ProjectMember[] => {
     throw new UnrecognizedPageError(`projects: ${String(id)} has no team`);
   }
   const coordinator = personOf(card.slice(0, split));
-  if (coordinator.name === '') {
+  if (coordinator === null) {
     throw new UnrecognizedPageError(
       `projects: ${String(id)} has no coordinator`,
     );
   }
   // The coordinator is listed among the members too, so an empty list is a
   // page that changed or was cut short.
-  const listed = elements(card.slice(split), 'li').map(({ inner }) =>
-    personOf(inner),
-  );
-  if (listed.length === 0 || listed.some(({ name }) => name === '')) {
+  const list = innerOf(card.slice(split), 'ul') ?? '';
+  const read = elements(list, 'li').map(({ inner }) => personOf(inner));
+  const listed = read.filter((person) => person !== null);
+  if (listed.length === 0 || listed.length < read.length) {
     throw new UnrecognizedPageError(
       `projects: ${String(id)} has unreadable members`,
     );

@@ -32,6 +32,7 @@ const listPage = (total: string, ...ids: readonly number[]): string =>
     .map((id) => `<a class="stretched-link" href="/project/${id}">Проект</a>`)
     .join('')}<a href="/public/projects?pageNum=2">2</a></main>`;
 
+const milasEmail = /<small class="text-muted">mila[^<]*<\/small>/u;
 const mile = 'Миле Јованов';
 
 const member = (name: string, email: string) => ({
@@ -67,6 +68,15 @@ describe('a project page', () => {
     });
   });
 
+  test('takes no list below the team for members', () => {
+    const longer = projectPage.replace(
+      '</main>',
+      '<ul><li><p>Извештај</p><small>1</small></li></ul></main>',
+    );
+
+    expect(parseProject(longer, 4).team).toEqual(project.team);
+  });
+
   test('is not misled by a text that names the headings of the page', () => {
     const misleading = projectPage.replace(
       'Втора цел.',
@@ -95,7 +105,18 @@ describe('a project page', () => {
     ['4 has no team', projectPage.replace('Членови на тимот:', 'Луѓе:')],
     [
       '4 has unreadable members',
-      projectPage.slice(0, projectPage.indexOf('<li')),
+      projectPage.slice(0, projectPage.indexOf('</li>') + '</li>'.length),
+    ],
+    [
+      '4 has unreadable members',
+      projectPage.replace(
+        milasEmail,
+        '<span>mila.dodevska@finki.ukim.mk</span>',
+      ),
+    ],
+    [
+      '4 has unreadable members',
+      projectPage.replace('Мила Додевска', 'М'.repeat(256)),
     ],
     [
       '4 has a label without a value',
