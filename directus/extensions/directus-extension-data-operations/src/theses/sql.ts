@@ -162,14 +162,15 @@ LEFT JOIN candidates c ON c."id" = b."id" AND c."theses" = 1
 WHERE b."id" = t."id" AND t."staff" IS DISTINCT FROM c."staff"`;
 
 // Publishes the index number of each master's thesis's student where the
-// thesis gives none: a master's number (the third digit is 9 or 0) of a
-// student matched by more than a hint. Runs after the students are matched.
+// thesis gives none: a master's number (the third digit is 9; a manual
+// student may be the same person's doctoral record, with 0) of a student
+// matched by more than a hint. Runs after the students are matched.
 export const matchedIndexesSql = `UPDATE "master_theses" t SET "matched_index" = f."index"
 FROM (
   SELECT m."id", CASE
     WHEN m."student_index" IS NULL
       AND l."match" NOT IN (${literals(thesisStudentHints)})
-      AND s."index_number" ~ '^[0-9]{2}[09][0-9]{3}$'
+      AND s."index_number" ~ '^[0-9]{2}9[0-9]{3}$'
     THEN s."index_number" END AS "index"
   FROM "master_theses" m
   LEFT JOIN "master_thesis_students" l ON l."thesis" = m."id"
