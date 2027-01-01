@@ -159,6 +159,11 @@ describe('a semester of the allocation', () => {
     ],
     ['no teacher filter', page.replace('id="professor"', ''), semester],
     ['no subjects', `${page.slice(0, page.indexOf('<h2'))}</main>`, semester],
+    [
+      'a row outside the body',
+      page.replace('</tbody>', '</tbody><tr><td>П</td></tr>'),
+      semester,
+    ],
   ])('refuses %s', (_case, html, name) => {
     expect(() => parseAllocation(html, name)).toThrow(UnrecognizedPageError);
   });
@@ -175,6 +180,17 @@ describe('the list of semesters', () => {
     expect(() =>
       parseAllocationList(listPage(['a1', semester]).replace('</main>', '')),
     ).toThrow(UnrecognizedPageError);
+  });
+
+  test('refuses a semester with an address it does not know', () => {
+    const moved = listPage(['a1', semester], ['b2', '2025-26-S']).replace(
+      '/allocation/b2',
+      '/allocation/b2/',
+    );
+
+    expect(() => parseAllocationList(moved)).toThrow(
+      'allocations: 2025-26-S has an unknown address',
+    );
   });
 
   test('knows the semester of a name', () => {
@@ -234,6 +250,14 @@ describe('reading the site', () => {
 
     expect(found.map((allocation) => allocation.semester)).toEqual([semester]);
     expect(unreadable).toEqual([`allocations: ${summer} is another page`]);
+  });
+
+  test('names a semester whose page is cut short', async () => {
+    await expect(
+      read(listPage(['b2', summer]), '<main>'),
+    ).resolves.toMatchObject({
+      unreadable: [`allocations: ${summer} is cut short`],
+    });
   });
 
   test('takes neither of a semester listed twice', async () => {
