@@ -72,9 +72,9 @@ const count = (html: string, tag: RegExp): number =>
   html.matchAll(tag).toArray().length;
 
 // The main content of a page that arrived whole.
-const mainOf = (html: string): string => {
+const mainOf = (html: string, what: string): string => {
   if (!html.includes('</main>')) {
-    throw new UnrecognizedPageError('allocations: a page is cut short');
+    throw new UnrecognizedPageError(`allocations: ${what} is cut short`);
   }
   return region(html, '<main', '</main>');
 };
@@ -82,12 +82,20 @@ const mainOf = (html: string): string => {
 // The semesters the front page links: the latest ten, the older ones need an
 // account.
 export const parseAllocationList = (html: string): AllocationLink[] => {
-  const links = elements(mainOf(html), 'a').flatMap(({ inner, open }) => {
-    const id = allocationLink.exec(attribute(open, 'href') ?? '')?.groups?.[
-      'id'
-    ];
-    return id === undefined ? [] : [{ id, semester: textOf(inner) }];
-  });
+  const links = elements(mainOf(html, 'the list'), 'a').flatMap(
+    ({ inner, open }) => {
+      const id = allocationLink.exec(attribute(open, 'href') ?? '')?.groups?.[
+        'id'
+      ];
+      const semester = textOf(inner);
+      if (id === undefined && semesterName.test(semester)) {
+        throw new UnrecognizedPageError(
+          `allocations: ${semester} has an unknown address`,
+        );
+      }
+      return id === undefined ? [] : [{ id, semester }];
+    },
+  );
   if (links.length === 0) {
     throw new UnrecognizedPageError('allocations: no semesters');
   }
@@ -138,7 +146,7 @@ export const parseAllocation = (
   html: string,
   semester: string,
 ): AllocatedSubject[] => {
-  const main = mainOf(html);
+  const main = mainOf(html, semester);
   const refuse = (reason: string): never => {
     throw new UnrecognizedPageError(`allocations: ${semester} ${reason}`);
   };
@@ -206,7 +214,8 @@ export const parseAllocation = (
     if (
       body === null ||
       count(section, bodyTag) !== 1 ||
-      count(body, rowTag) !== rows.length
+      // The head has a row of its own.
+      count(section, rowTag) !== rows.length + 1
     ) {
       return refuse(`has an incomplete table: ${heading}`);
     }
