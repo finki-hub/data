@@ -137,6 +137,26 @@ describe('a semester of the allocation', () => {
       page.replace('- 18 прв', '- 2147483648 прв'),
       semester,
     ],
+    [
+      'a table without a subject',
+      page.replace('<h2', '<h3').replace('</h2>', '</h3>'),
+      semester,
+    ],
+    [
+      'a table in two bodies',
+      page.replace('</tr>', '</tr></tbody><tbody>'),
+      semester,
+    ],
+    [
+      'a name too long for its column',
+      page.replaceAll('Петре Ламески', 'П'.repeat(256)),
+      semester,
+    ],
+    [
+      'an account too long for its column',
+      page.replaceAll('petre.lameski', 'p'.repeat(250)),
+      semester,
+    ],
     ['no teacher filter', page.replace('id="professor"', ''), semester],
     ['no subjects', `${page.slice(0, page.indexOf('<h2'))}</main>`, semester],
   ])('refuses %s', (_case, html, name) => {
@@ -145,13 +165,16 @@ describe('a semester of the allocation', () => {
 });
 
 describe('the list of semesters', () => {
-  test('reads the links, and refuses a page without any', () => {
+  test('reads the links, and refuses a page without any or cut short', () => {
     expect(parseAllocationList(listPage(['a1', semester]))).toEqual([
       { id: 'a1', semester },
     ]);
     expect(() => parseAllocationList(listPage())).toThrow(
       UnrecognizedPageError,
     );
+    expect(() =>
+      parseAllocationList(listPage(['a1', semester]).replace('</main>', '')),
+    ).toThrow(UnrecognizedPageError);
   });
 
   test('knows the semester of a name', () => {

@@ -58,23 +58,36 @@ const subjectHeading =
 const noSubject = 'Без предмет';
 const columns =
   'Професор|Предавања|Аудиториски|Лабораториски|Англиска група|Менторски';
+// The longest name or email the tables take.
+const longest = 255;
+const tableTag = /<table[\s>]/gu;
+const bodyTag = /<tbody[\s>]/gu;
 const rowTag = /<tr[\s>]/gu;
 const yesNo: ReadonlyMap<string, boolean> = new Map([
   ['Да', true],
   ['Не', false],
 ]);
 
+const count = (html: string, tag: RegExp): number =>
+  [...html.matchAll(tag)].length;
+
+// The main content of a page that arrived whole.
+const mainOf = (html: string): string => {
+  if (!html.includes('</main>')) {
+    throw new UnrecognizedPageError('allocations: a page is cut short');
+  }
+  return region(html, '<main', '</main>');
+};
+
 // The semesters the front page links: the latest ten, the older ones need an
 // account.
 export const parseAllocationList = (html: string): AllocationLink[] => {
-  const links = elements(region(html, '<main', '</main>'), 'a').flatMap(
-    ({ inner, open }) => {
-      const id = allocationLink.exec(attribute(open, 'href') ?? '')?.groups?.[
-        'id'
-      ];
-      return id === undefined ? [] : [{ id, semester: textOf(inner) }];
-    },
-  );
+  const links = elements(mainOf(html), 'a').flatMap(({ inner, open }) => {
+    const id = allocationLink.exec(attribute(open, 'href') ?? '')?.groups?.[
+      'id'
+    ];
+    return id === undefined ? [] : [{ id, semester: textOf(inner) }];
+  });
   if (links.length === 0) {
     throw new UnrecognizedPageError('allocations: no semesters');
   }
@@ -125,13 +138,10 @@ export const parseAllocation = (
   html: string,
   semester: string,
 ): AllocatedSubject[] => {
-  const main = region(html, '<main', '</main>');
+  const main = mainOf(html);
   const refuse = (reason: string): never => {
     throw new UnrecognizedPageError(`allocations: ${semester} ${reason}`);
   };
-  if (!html.includes('</main>')) {
-    refuse('is cut short');
-  }
   if (!textOf(innerOf(main, 'h1') ?? '').endsWith(` ${semester}`)) {
     refuse('is another page');
   }
@@ -143,10 +153,14 @@ export const parseAllocation = (
   const teacherOf = (row: string, heading: string): AllocatedTeacher => {
     const cells = elements(row, 'td').map(({ inner }) => textOf(inner));
     const [name = '', lectures = '', exercises = '', labs = ''] = cells;
+    const account = accounts.get(name) ?? null;
+    const email = account === null ? null : `${account}@${facultyDomain}`;
     const english = yesNo.get(cells[4] ?? '');
     const mentoring = yesNo.get(cells[5] ?? '');
     if (
       name === '' ||
+      name.length > longest ||
+      (email?.length ?? 0) > longest ||
       cells.length !== 6 ||
       [lectures, exercises, labs].some((value) => !hours.test(value)) ||
       english === undefined ||
@@ -154,7 +168,6 @@ export const parseAllocation = (
     ) {
       return refuse(`has an unreadable row under ${heading}`);
     }
-    const account = accounts.get(name) ?? null;
     return {
       english,
       exercises: Number(exercises),
@@ -162,7 +175,7 @@ export const parseAllocation = (
       lectures: Number(lectures),
       mentoring,
       person: {
-        email: account === null ? null : `${account}@${facultyDomain}`,
+        email,
         name,
         profile: null,
       },
@@ -170,6 +183,10 @@ export const parseAllocation = (
   };
 
   const sections = main.split('<h2').slice(1);
+  // A table outside them would be left out.
+  if (count(main, tableTag) !== sections.length) {
+    refuse('has a table without a subject');
+  }
   const subjects = sections.flatMap((section) => {
     const heading = textOf(innerOf(`<h2${section}`, 'h2') ?? '');
     if (heading === noSubject) {
@@ -186,7 +203,11 @@ export const parseAllocation = (
     // teachers.
     const body = innerOf(section, 'tbody');
     const rows = elements(body ?? '', 'tr');
-    if (body === null || rows.length !== (body.match(rowTag) ?? []).length) {
+    if (
+      body === null ||
+      count(section, bodyTag) !== 1 ||
+      count(body, rowTag) !== rows.length
+    ) {
       return refuse(`has an incomplete table: ${heading}`);
     }
     return [
