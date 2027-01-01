@@ -47,16 +47,18 @@ export type AllocationSemester = {
   readonly term: 'summer' | 'winter';
 };
 
-const allocationLink = /^\/allocation\/(?<id>[\da-f]+)$/u;
+const allocationLink = /^\/allocation\/(?<id>[\da-f]{1,64})$/u;
 const semesterName = /^(?<from>\d{4})-(?<to>\d{2})-(?<term>[SW])$/u;
-const hours = /^\d+(?:\.\d+)?$/u;
+// The sizes are what the columns take.
+const hours = /^\d{1,3}(?:\.\d+)?$/u;
 // "Алгоритми и податочни структури [APS] (2+2+2) - 243 прв пат запишани"
 const subjectHeading =
-  /^(?<subject>.+?) \[(?<code>[^\]]+)\] \([^)]*\) - (?<first>\d+|null) прв пат запишани$/u;
+  /^(?<subject>.+?) \[(?<code>[^\]]{1,255})\] \([^)]*\) - (?<first>\d{1,9}|null) прв пат запишани$/u;
 // Hours without a subject.
 const noSubject = 'Без предмет';
 const columns =
   'Професор|Предавања|Аудиториски|Лабораториски|Англиска група|Менторски';
+const rowTag = /<tr[\s>]/gu;
 const yesNo: ReadonlyMap<string, boolean> = new Map([
   ['Да', true],
   ['Не', false],
@@ -127,6 +129,9 @@ export const parseAllocation = (
   const refuse = (reason: string): never => {
     throw new UnrecognizedPageError(`allocations: ${semester} ${reason}`);
   };
+  if (!html.includes('</main>')) {
+    refuse('is cut short');
+  }
   if (!textOf(innerOf(main, 'h1') ?? '').endsWith(` ${semester}`)) {
     refuse('is another page');
   }
@@ -167,8 +172,7 @@ export const parseAllocation = (
   const sections = main.split('<h2').slice(1);
   const subjects = sections.flatMap((section) => {
     const heading = textOf(innerOf(`<h2${section}`, 'h2') ?? '');
-    // The filters have a heading too, without a table.
-    if (!section.includes('<table') || heading === noSubject) {
+    if (heading === noSubject) {
       return [];
     }
     const found = subjectHeading.exec(heading)?.groups;
@@ -178,7 +182,13 @@ export const parseAllocation = (
     if (found === undefined || head !== columns) {
       return refuse(`has an unknown table: ${heading}`);
     }
-    const rows = elements(innerOf(section, 'tbody') ?? '', 'tr');
+    // A table without its body or with a row left open is not one without
+    // teachers.
+    const body = innerOf(section, 'tbody');
+    const rows = elements(body ?? '', 'tr');
+    if (body === null || rows.length !== (body.match(rowTag) ?? []).length) {
+      return refuse(`has an incomplete table: ${heading}`);
+    }
     return [
       {
         code: found['code'] ?? '',
@@ -192,5 +202,7 @@ export const parseAllocation = (
   if (new Set(subjects.map(({ subject }) => subject)).size < subjects.length) {
     refuse('lists a subject twice');
   }
-  return subjects.length === 0 ? refuse('lists no subjects') : subjects;
+  return subjects.every(({ teachers }) => teachers.length === 0)
+    ? refuse('lists no teachers')
+    : subjects;
 };

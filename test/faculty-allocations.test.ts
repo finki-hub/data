@@ -23,6 +23,7 @@ const page =
     new URL('fixtures/faculty/raspredelba.html', import.meta.url),
     'utf8',
   );
+const wholeTable = /<table.*?<\/table>/su;
 const firstHeading = /<h2[^>]*>Автономна[^<]*/u;
 const robotics = 'Автономна роботика';
 const semester = '2026-27-W';
@@ -123,6 +124,19 @@ describe('a semester of the allocation', () => {
       page.replace('Вовед во паметни градови', () => robotics),
       semester,
     ],
+    ['a page cut short', page.replace('</main>', ''), semester],
+    ['a table without its body', page.replaceAll(/<\/?tbody>/gu, ''), semester],
+    [
+      'a row left open',
+      page.replace('</tr>\n                    </tbody>', '</tbody>'),
+      semester,
+    ],
+    ['a subject without its table', page.replace(wholeTable, ''), semester],
+    [
+      'a number too large for its column',
+      page.replace('- 18 прв', '- 2147483648 прв'),
+      semester,
+    ],
     ['no teacher filter', page.replace('id="professor"', ''), semester],
     ['no subjects', `${page.slice(0, page.indexOf('<h2'))}</main>`, semester],
   ])('refuses %s', (_case, html, name) => {
@@ -154,11 +168,15 @@ describe('the list of semesters', () => {
   });
 });
 
-const read = async (list: string) => {
+const read = async (list: string, second = page) => {
   const source = {
     json: () => Promise.resolve([]),
-    text: (url: string) =>
-      Promise.resolve(url === allocationListUrl ? list : page),
+    text: (url: string) => {
+      if (url === allocationListUrl) {
+        return Promise.resolve(list);
+      }
+      return Promise.resolve(url.endsWith('b2') ? second : page);
+    },
   };
   return readAllocations(
     { pause: () => Promise.resolve(), repository: '', site: '', source },
@@ -166,23 +184,49 @@ const read = async (list: string) => {
   );
 };
 
+const summer = '2025-26-S';
+
 describe('reading the site', () => {
   test('reads each listed semester and skips a mistyped one', async () => {
     await expect(
       read(listPage(['a1', semester], ['b2', '1025-26-W'])),
-    ).resolves.toMatchObject([
-      {
-        academicYear: '2026/2027',
-        page: 'https://raspredelba.finki.ukim.mk/allocation/a1',
-        term: 'winter',
-      },
-    ]);
+    ).resolves.toMatchObject({
+      read: [
+        {
+          academicYear: '2026/2027',
+          page: 'https://raspredelba.finki.ukim.mk/allocation/a1',
+          semester,
+          term: 'winter',
+        },
+      ],
+      unreadable: [],
+    });
   });
 
-  test('refuses a semester listed twice', async () => {
+  test('reads the others when a semester cannot be read', async () => {
+    const { read: found, unreadable } = await read(
+      listPage(['b2', summer], ['a1', semester]),
+      '<main></main>',
+    );
+
+    expect(found.map((allocation) => allocation.semester)).toEqual([semester]);
+    expect(unreadable).toEqual([`allocations: ${summer} is another page`]);
+  });
+
+  test('takes neither of a semester listed twice', async () => {
     await expect(
       read(listPage(['a1', semester], ['b2', semester])),
-    ).resolves.toEqual({ failed: `allocations: ${semester} is listed twice` });
+    ).resolves.toEqual({
+      read: [],
+      unreadable: [`allocations: ${semester} is listed twice`],
+    });
+  });
+
+  test('says why the list could not be read', async () => {
+    await expect(read(listPage())).resolves.toEqual({
+      read: [],
+      unreadable: ['allocations: no semesters'],
+    });
   });
 });
 
@@ -221,23 +265,31 @@ const ofAllocation = (issues: ReturnType<typeof planOf>['issues']) =>
 
 describe('the plan of the allocation', () => {
   test('matches the teachers and lists only a person who matches no one', () => {
-    const { allocations, issues } = planOf([
-      { academicYear: '2026/2027', page: 'p', subjects, term: 'winter' },
-    ]);
+    const { allocations, issues } = planOf({
+      read: [
+        {
+          academicYear: '2026/2027',
+          page: 'p',
+          semester,
+          subjects,
+          term: 'winter',
+        },
+      ],
+      unreadable: [],
+    });
 
-    expect(allocations?.rows[0]).toEqual({
+    expect(allocations.rows[0]).toEqual({
       academic_year: '2026/2027',
       code: 'AR',
       first_time: 18,
       page: 'p',
+      semester,
       subject: robotics,
       term: 'winter',
     });
-    expect(allocations?.semesters).toEqual([
-      { academic_year: '2026/2027', page: 'p', term: 'winter' },
-    ]);
+    expect(allocations.semesters).toEqual([{ semester }]);
     expect(
-      allocations?.staff.map(({ name, staff, subject }) => [
+      allocations.staff.map(({ name, staff, subject }) => [
         subject,
         name,
         staff,
@@ -254,9 +306,9 @@ describe('the plan of the allocation', () => {
   });
 
   test('keeps the last allocation and lists the site when it could not be read', () => {
-    const { allocations, issues } = planOf({ failed: 'no' });
+    const { allocations, issues } = planOf({ read: [], unreadable: ['no'] });
 
-    expect(allocations).toBeNull();
+    expect(allocations).toEqual({ rows: [], semesters: [], staff: [] });
     expect(ofAllocation(issues)).toMatchObject([
       { detail: 'no', kind: 'allocations_page' },
     ]);

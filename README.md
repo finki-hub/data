@@ -496,7 +496,7 @@ lists the site.
 It also reads the faculty's teaching allocation
 (`https://raspredelba.finki.ukim.mk`), a page per semester since winter
 2022/2023. `teaching_allocations` holds each subject of a semester: the
-`subject` as the site names it, its `code`, `academic_year`, `term`, how many
+`subject` as the site names it, its `code`, `semester` ("2026-27-W"), `academic_year`, `term`, how many
 take it for the first time (`first_time`, empty when the site does not say) and
 the `page`. `teaching_allocation_courses` links the courses it stands for,
 matched like the timetables' subjects (through `course_aliases` too), and
@@ -506,8 +506,9 @@ name (empty for "Демонстратор 1" and "Индустрија 1"). It i
 `course_teaching`, which says what the timetables say. A semester whose years
 do not follow each other (the site lists a copy as "1025-26-W") is skipped.
 The site shows only its latest ten semesters without an account, so a run
-replaces the ones it lists and keeps the older ones. A site that cannot be read
-changes nothing and is listed in **Needs attention**.
+replaces the ones it lists and keeps the older ones. A site or a semester that
+cannot be read, is cut short or changed shape keeps what is stored of it and is
+listed in **Needs attention**.
 
 It also reads the announced public defences of doctoral dissertations (the
 **Јавни одбрани на докторски дисертации** tab of

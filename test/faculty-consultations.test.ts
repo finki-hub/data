@@ -57,7 +57,7 @@ const planOf = (
       kadar,
       partners: [],
       photos: new Map(),
-      allocations: [],
+      allocations: { read: [], unreadable: [] },
       projects: [],
       repository: [],
     },

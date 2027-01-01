@@ -167,6 +167,7 @@ const remainingNotes = [
   'research_projects.changed: YYYY-MM-DD, the day the projects site last changed it.',
   'research_project_members.staff: Empty for someone who is not in Staff.',
   'teaching_allocations.subject: As the allocation site names it.',
+  'teaching_allocations.semester: As the allocation site names it: 2026-27-W.',
   'teaching_allocations.first_time: How many take it for the first time, as the site counts them; empty when it does not say.',
   'teaching_allocation_staff.staff: Empty while the allocation names no one: Демонстратор 1, Индустрија 1.',
   'teaching_allocation_staff.lectures: Groups, a part of one when it is shared.',

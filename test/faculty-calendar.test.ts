@@ -150,7 +150,7 @@ const pagesWith = (calendar: Pages['calendar']): Pages => ({
   kadar: [],
   partners: [],
   photos: new Map(),
-  allocations: [],
+  allocations: { read: [], unreadable: [] },
   projects: [],
   repository: [],
 });

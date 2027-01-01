@@ -1957,6 +1957,10 @@
         "code": {
           "label": "Abbreviation"
         },
+        "semester": {
+          "label": "Semester On The Site",
+          "note": "As the allocation site names it: 2026-27-W."
+        },
         "academic_year": {
           "label": "Academic Year",
           "related": {

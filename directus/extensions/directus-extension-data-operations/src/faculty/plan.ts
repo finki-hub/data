@@ -37,7 +37,15 @@ import {
 // The teaching allocation of a semester.
 export type Allocation = AllocationSemester & {
   readonly page: string;
+  // As the site names it: "2026-27-W".
+  readonly semester: string;
   readonly subjects: readonly AllocatedSubject[];
+};
+
+export type AllocationsRead = {
+  readonly read: readonly Allocation[];
+  // Why the site or a semester could not be read: what is stored of it stays.
+  readonly unreadable: readonly string[];
 };
 
 // A cycle's calendar feed: its events, or why it could not be read.
@@ -58,9 +66,7 @@ export type IssueRow = {
 };
 
 export type Pages = {
-  // The teaching allocations, or why their site could not be read: then
-  // they stay as the last run left them.
-  readonly allocations: readonly Allocation[] | { readonly failed: string };
+  readonly allocations: AllocationsRead;
   // The biography of each profile, by the id of its list entry.
   readonly bios: ReadonlyMap<number, null | string>;
   // The feed of each cycle the calendar page links, or why the page could
@@ -94,23 +100,19 @@ export type Pages = {
 };
 
 export type Plan = {
-  // The subjects of the teaching allocation and their teachers, or null to
-  // keep the ones the last run wrote.
-  readonly allocations: null | {
+  // The subjects of the teaching allocation and their teachers.
+  readonly allocations: {
     readonly rows: ReadonlyArray<{
       readonly academic_year: string;
       readonly code: string;
       readonly first_time: null | number;
       readonly page: string;
+      readonly semester: string;
       readonly subject: string;
       readonly term: AllocationSemester['term'];
     }>;
     // The semesters that were read: only these are replaced.
-    readonly semesters: ReadonlyArray<{
-      readonly academic_year: string;
-      readonly page: string;
-      readonly term: AllocationSemester['term'];
-    }>;
+    readonly semesters: ReadonlyArray<{ readonly semester: string }>;
     readonly staff: ReadonlyArray<{
       readonly english: boolean;
       readonly exercises: number;
@@ -118,7 +120,7 @@ export type Plan = {
       readonly lectures: number;
       readonly mentoring: boolean;
       readonly name: string;
-      readonly page: string;
+      readonly semester: string;
       readonly staff: null | number;
       readonly subject: string;
     }>;
@@ -522,35 +524,32 @@ const allocationsOf = (
   { issues, staffOf }: Resolver,
   staff: readonly StaffRef[],
 ): Plan['allocations'] => {
-  if ('failed' in allocations) {
-    issues.push({
+  issues.push(
+    ...allocations.unreadable.map((detail) => ({
       body: bodyNames.allocations,
-      detail: allocations.failed,
+      detail,
       email: null,
-      kind: 'allocations_page',
+      kind: 'allocations_page' as const,
       name: 'Teaching allocation',
       profile: null,
-    });
-    return null;
-  }
+    })),
+  );
   const names = new Map(staff.map(({ id, name }) => [id, name]));
   return {
-    rows: allocations.flatMap(({ academicYear, page, subjects, term }) =>
-      subjects.map(({ code, firstTime, subject }) => ({
-        academic_year: academicYear,
-        code,
-        first_time: firstTime,
-        page,
-        subject,
-        term,
-      })),
+    rows: allocations.read.flatMap(
+      ({ academicYear, page, semester, subjects, term }) =>
+        subjects.map(({ code, firstTime, subject }) => ({
+          academic_year: academicYear,
+          code,
+          first_time: firstTime,
+          page,
+          semester,
+          subject,
+          term,
+        })),
     ),
-    semesters: allocations.map(({ academicYear, page, term }) => ({
-      academic_year: academicYear,
-      page,
-      term,
-    })),
-    staff: allocations.flatMap(({ page, subjects }) =>
+    semesters: allocations.read.map(({ semester }) => ({ semester })),
+    staff: allocations.read.flatMap(({ semester, subjects }) =>
       subjects.flatMap(({ subject, teachers }) =>
         teachers.map(({ person, ...hours }) => {
           const member = placeholderTeacher.test(person.name)
@@ -562,7 +561,7 @@ const allocationsOf = (
               person.name === invalidAccount && member !== null
                 ? (names.get(member) ?? person.name)
                 : person.name,
-            page,
+            semester,
             staff: member,
             subject,
           };

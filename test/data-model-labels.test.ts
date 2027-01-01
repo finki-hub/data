@@ -687,6 +687,7 @@ const englishLabels: readonly string[] = [
   'teaching_allocations: Teaching allocations / Teaching allocation',
   'teaching_allocations.subject: Subject',
   'teaching_allocations.code: Abbreviation',
+  'teaching_allocations.semester: Semester on the site',
   'teaching_allocations.academic_year: Academic year',
   'teaching_allocations.term: Semester',
   'teaching_allocations.first_time: First-time students',

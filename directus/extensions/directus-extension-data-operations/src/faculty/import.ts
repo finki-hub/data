@@ -31,6 +31,7 @@ import {
 } from './parse.js';
 import {
   type Allocation,
+  type AllocationsRead,
   buildPlan,
   type CalendarRead,
   type IssueRow,
@@ -412,33 +413,46 @@ export const readProjects = async (
     return projects;
   });
 
-// The teaching allocation of the semesters its site lists.
+// The teaching allocation of the semesters its site lists. One that cannot
+// be read, such as a draft without teachers, does not hold back the others.
 export const readAllocations = async (
   feed: FacultyFeed,
   source: FacultySource,
-): Promise<Allocation[] | { readonly failed: string }> =>
-  readSite(feed, source, async (pageOf) => {
-    const semesters = parseAllocationList(await pageOf(allocationListUrl));
-    const allocations: Allocation[] = [];
-    const seen = new Set<string>();
-    for (const { id, semester: name } of semesters) {
-      const semester = allocationSemester(name);
-      if (semester === null) {
-        continue;
+): Promise<AllocationsRead> => {
+  const links = await readSite(feed, source, async (pageOf) =>
+    parseAllocationList(await pageOf(allocationListUrl)),
+  );
+  if ('failed' in links) {
+    return { read: [], unreadable: [links.failed] };
+  }
+  const read: Allocation[] = [];
+  const unreadable: string[] = [];
+  for (const { id, semester } of links) {
+    const page = allocationUrl(id);
+    const found = await readSite(feed, source, async (pageOf) => {
+      if (links.filter((link) => link.semester === semester).length > 1) {
+        throw new UnrecognizedPageError(
+          `allocations: ${semester} is listed twice`,
+        );
       }
-      if (seen.has(name)) {
-        throw new UnrecognizedPageError(`allocations: ${name} is listed twice`);
-      }
-      seen.add(name);
-      const page = allocationUrl(id);
-      allocations.push({
-        ...semester,
-        page,
-        subjects: parseAllocation(await pageOf(page), name),
-      });
+      const when = allocationSemester(semester);
+      return when === null
+        ? null
+        : {
+            ...when,
+            page,
+            semester,
+            subjects: parseAllocation(await pageOf(page), semester),
+          };
+    });
+    if (found !== null && 'failed' in found) {
+      unreadable.push(found.failed);
+    } else if (found !== null) {
+      read.push(found);
     }
-    return allocations;
-  });
+  }
+  return { read, unreadable: [...new Set(unreadable)] };
+};
 
 // Reads every page the import needs. Only addresses on the site are
 // fetched (and the partners portal, the projects and allocation sites, the calendar feeds its calendar page
@@ -685,13 +699,13 @@ const writePlan = async (client: SqlClient, plan: Plan): Promise<void> => {
     await run(client, insertProjectsSql, [json(plan.projects.rows)]);
     await run(client, insertProjectMembersSql, [json(plan.projects.members)]);
   }
-  if (plan.allocations !== null) {
-    await run(client, clearAllocationsSql, [json(plan.allocations.semesters)]);
-    await run(client, insertAllocationsSql, [json(plan.allocations.rows)]);
-    await run(client, clearAllocationCoursesSql);
-    await run(client, insertAllocationCoursesSql);
-    await run(client, insertAllocationStaffSql, [json(plan.allocations.staff)]);
-  }
+  // The courses are linked again for the stored semesters too, whether or not
+  // the site was read: a course or an alias can be newer than they are.
+  await run(client, clearAllocationsSql, [json(plan.allocations.semesters)]);
+  await run(client, insertAllocationsSql, [json(plan.allocations.rows)]);
+  await run(client, clearAllocationCoursesSql);
+  await run(client, insertAllocationCoursesSql);
+  await run(client, insertAllocationStaffSql, [json(plan.allocations.staff)]);
   if (plan.partners === null) {
     return;
   }
@@ -752,7 +766,7 @@ export const runFacultyImport = async (
     const dissertations = await writeDissertations(client, pages, staff);
     await run(client, linkDissertationStaffSql);
     return {
-      allocations: plan.allocations?.rows.length ?? 0,
+      allocations: plan.allocations.rows.length,
       bios: plan.profiles.filter(({ bio }) => bio !== null).length,
       calendar: plan.calendar.reduce(
         (total, { events }) => total + events.length,

@@ -374,6 +374,12 @@ export const facultyCollections: readonly ModelCollection[] = [
         nullable: false,
       }),
       text('code', 'Abbreviation'),
+      scalar('semester', 'string', {
+        ...imported,
+        label: 'Semester on the site',
+        note: 'As the allocation site names it: 2026-27-W.',
+        nullable: false,
+      }),
       m2o('academic_year', 'academic_years', {
         ...imported,
         label: 'Academic year',

@@ -427,7 +427,7 @@ const pagesOf = (): Pages => {
     kadar: parseKadarList(kadarList),
     partners: parsePartners(partnersPage),
     photos: parseMedia(mediaList),
-    allocations: [],
+    allocations: { read: [], unreadable: [] },
     projects: [],
     repository: [],
   };

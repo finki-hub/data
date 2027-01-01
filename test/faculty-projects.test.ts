@@ -229,7 +229,7 @@ const planOf = (projects: Pages['projects']) =>
       kadar: [],
       partners: [],
       photos: new Map(),
-      allocations: [],
+      allocations: { read: [], unreadable: [] },
       projects,
       repository: [],
     },
