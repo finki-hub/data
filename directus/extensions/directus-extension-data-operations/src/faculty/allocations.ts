@@ -69,7 +69,7 @@ const yesNo: ReadonlyMap<string, boolean> = new Map([
 ]);
 
 const count = (html: string, tag: RegExp): number =>
-  [...html.matchAll(tag)].length;
+  html.matchAll(tag).toArray().length;
 
 // The main content of a page that arrived whole.
 const mainOf = (html: string): string => {
