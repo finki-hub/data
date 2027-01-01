@@ -26,6 +26,13 @@ export const projectListUrl = (page: number): string =>
 export const projectUrl = (id: number): string =>
   `${projectsSite}/project/${String(id)}`;
 
+// The faculty's public site of who teaches what: a list of the latest
+// semesters, and a page per semester.
+export const allocationsSite = 'https://raspredelba.finki.ukim.mk';
+export const allocationListUrl = `${allocationsSite}/`;
+export const allocationUrl = (id: string): string =>
+  `${allocationsSite}/allocation/${id}`;
+
 export const projectRoles = ['coordinator', 'member'] as const;
 
 export type ProjectRole = (typeof projectRoles)[number];
@@ -91,6 +98,7 @@ export const partnerGroups: ReadonlyMap<string, PartnerTier> = new Map([
 
 // The kinds of attention the import records for the dashboard.
 export const issueKinds = [
+  'allocations_page',
   'calendar_page',
   'consultations',
   'deans_office',
@@ -112,6 +120,7 @@ export type FacultyBody = (typeof facultyBodies)[number];
 // The names the import gives the bodies it reads, as the dashboard lists
 // them.
 export const bodyNames = {
+  allocations: 'Teaching allocation',
   calendar: 'Academic calendar',
   centers: 'Centers',
   consultations: 'Consultation hours',

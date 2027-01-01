@@ -23,6 +23,10 @@ describe('the faculty structure model', () => {
       'unique faculty_body_members (body, staff)',
       'unique research_project_members (project, staff)',
       'index research_project_members (staff)',
+      'unique teaching_allocation_courses (allocation, course)',
+      'index teaching_allocation_courses (course)',
+      'index teaching_allocation_staff (allocation)',
+      'index teaching_allocation_staff (staff)',
     ]);
   });
 
@@ -41,6 +45,9 @@ describe('the faculty structure model', () => {
       'staff_consultations',
       'research_projects',
       'research_project_members',
+      'teaching_allocations',
+      'teaching_allocation_courses',
+      'teaching_allocation_staff',
     ]) {
       expect(
         findCollection(collection).fields.every(
@@ -62,6 +69,9 @@ describe('the faculty structure model', () => {
         'staff_consultations',
         'research_projects',
         'research_project_members',
+        'teaching_allocations',
+        'teaching_allocation_courses',
+        'teaching_allocation_staff',
       ]),
     );
     expect(published).not.toContain('faculty_import_issues');

@@ -37,6 +37,12 @@ export const docsGroups: readonly DocsGroup[] = [
         'The professors of a course in the years no timetable covers, inferred from its Moodle pages (about 97% right).',
       course_teaching:
         'Who teaches each course in each main timetable, by role and periods, matched from the timetables.',
+      teaching_allocation_courses:
+        'The courses an allocated subject stands for: one, or each part of a joint subject.',
+      teaching_allocation_staff:
+        'The teachers of each allocated subject: name, staff member (empty while no one is named), groups of lectures, exercises and labs, whether for an English group, and whether the site marks it as mentoring.',
+      teaching_allocations:
+        "The faculty's teaching allocation since winter 2022/2023, as its site (raspredelba.finki.ukim.mk) publishes it: a subject per semester, with how many students take it for the first time.",
       teaching_assignments: 'Teaching staff of a course kept by hand.',
     },
     description: 'Who teaches a course, from each source.',

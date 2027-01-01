@@ -35,6 +35,7 @@ export type Trigger = 'manual' | 'schedule';
 // The counts a run may report, each a non-negative integer.
 export const countKeys = [
   'added',
+  'allocations',
   'bachelors',
   'calendar',
   'centers',

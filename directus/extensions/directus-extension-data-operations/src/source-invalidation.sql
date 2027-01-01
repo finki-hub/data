@@ -22,11 +22,12 @@
 -- doctoral_dissertation_students, student_earlier_records, institutes,
 -- faculty_body_members, institute_members, faculty_centers,
 -- faculty_import_issues, partners, academic_calendar, staff_consultations,
--- research_projects, research_project_members, exams, exam_courses,
--- exam_rooms, exam_changes, exam_change_courses, exam_import_issues,
--- student_moodle_links, staff_moodle_links, course_past_teaching,
--- moodle_import_rows, data_operations, data_operation_matches, directus_*)
--- carry no trigger.
+-- research_projects, research_project_members, teaching_allocations,
+-- teaching_allocation_courses, teaching_allocation_staff, exams,
+-- exam_courses, exam_rooms, exam_changes, exam_change_courses,
+-- exam_import_issues, student_moodle_links, staff_moodle_links,
+-- course_past_teaching, moodle_import_rows, data_operations,
+-- data_operation_matches, directus_*) carry no trigger.
 --
 -- Invalidation is per table and marks whole domains: an UPDATE that moves
 -- a mapping to another course or year, and any DELETE, marks the domain,

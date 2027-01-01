@@ -1,4 +1,4 @@
-import { key, roomResolvedSql } from '../teaching/sql.js';
+import { courseResolvedSql, key, roomResolvedSql } from '../teaching/sql.js';
 
 // The statements of the faculty structure import. Every one runs inside a
 // transaction that opened the guard of the faculty writer (the four
@@ -96,6 +96,35 @@ FROM json_to_recordset(?::json) AS r("id" integer, "name" text, "status" text, "
 export const insertProjectMembersSql = `INSERT INTO "research_project_members" ("project", "staff", "name", "role")
 SELECT r."project", r."staff", r."name", r."role"
 FROM json_to_recordset(?::json) AS r("project" integer, "staff" integer, "name" text, "role" text)`;
+
+// Binding: the semesters that were read, as JSON. Their subjects go, their
+// courses and teachers with them; a semester the site no longer lists stays.
+export const clearAllocationsSql = `DELETE FROM "teaching_allocations" a
+USING json_to_recordset(?::json) AS r("semester" text)
+WHERE a."semester" = r."semester"`;
+
+// Binding: the subjects of those semesters as JSON.
+export const insertAllocationsSql = `INSERT INTO "teaching_allocations" ("semester", "subject", "code", "academic_year", "term", "first_time", "page", "imported_at")
+SELECT r."semester", r."subject", r."code", y."id", r."term", r."first_time", r."page", now()
+FROM json_to_recordset(?::json) AS r("semester" text, "subject" text, "code" text, "academic_year" text, "term" text, "first_time" integer, "page" text)
+LEFT JOIN "academic_years" y ON y."label" = r."academic_year"`;
+
+export const clearAllocationCoursesSql =
+  'DELETE FROM "teaching_allocation_courses"';
+
+// Every course an allocated subject is, matched as the timetables' subjects
+// are.
+export const insertAllocationCoursesSql = `WITH ${courseResolvedSql('teaching_allocations')}
+INSERT INTO "teaching_allocation_courses" ("allocation", "course")
+SELECT DISTINCT a."id", c."course"
+FROM "teaching_allocations" a
+JOIN subject_courses c ON c."subject" = a."subject" AND c."course" IS NOT NULL`;
+
+// Binding: the teachers as JSON, each with the semester and name of the subject.
+export const insertAllocationStaffSql = `INSERT INTO "teaching_allocation_staff" ("allocation", "staff", "name", "lectures", "exercises", "labs", "english", "mentoring")
+SELECT a."id", r."staff", r."name", r."lectures", r."exercises", r."labs", r."english", r."mentoring"
+FROM json_to_recordset(?::json) AS r("semester" text, "subject" text, "staff" integer, "name" text, "lectures" real, "exercises" real, "labs" real, "english" boolean, "mentoring" boolean)
+JOIN "teaching_allocations" a ON a."semester" = r."semester" AND a."subject" = r."subject"`;
 
 // Binding: the cycle, then its events as JSON ({name, starts, ends, sort}).
 // Replaces the events of that cycle only: a cycle whose feed could not be

@@ -35,6 +35,7 @@ const leftUncounted = collectionPage('moodle_left_uncounted');
 const staffPage = collectionPage('staff');
 const timetableStaffNamesPage = collectionPage('timetable_staff_names');
 const issueKindLabels = {
+  allocations_page: 'Teaching allocation',
   calendar_page: 'Academic calendar',
   consultations: 'Consultation hours',
   deans_office: "Dean's office",
@@ -245,17 +246,17 @@ const kindLabels = {
         know: correct the entry's link (or its code) under Curriculum. A
         partners page issue means the partners page could not be read or changed
         shape: the partners stay as the last run left them. A research projects
-        issue means the same for the projects site. A defences page issue means
-        the defences tab or one of its announcements could not be read: the
-        readable announcements are still added; add the defence it names (or,
-        for the tab, those on the page) to Doctoral Dissertations by hand once
-        it has taken place. An academic calendar issue means the calendar page
-        or a cycle's feed could not be read or changed shape: that cycle's
-        events stay as the last run left them. A consultation hours issue means
-        a slot of a staff profile could not be read, so it is missing from
-        Consultation Hours, or that no profile lists any, which keeps the last
-        run's. A UKIM repository issue means the repository could not be read:
-        nothing was added from it, and the next run tries again.
+        or teaching allocation issue means the same for its site. A defences
+        page issue means the defences tab or one of its announcements could not
+        be read: the readable announcements are still added; add the defence it
+        names (or, for the tab, those on the page) to Doctoral Dissertations by
+        hand once it has taken place. An academic calendar issue means the
+        calendar page or a cycle's feed could not be read or changed shape: that
+        cycle's events stay as the last run left them. A consultation hours
+        issue means a slot of a staff profile could not be read, so it is
+        missing from Consultation Hours, or that no profile lists any, which
+        keeps the last run's. A UKIM repository issue means the repository could
+        not be read: nothing was added from it, and the next run tries again.
       </p>
       <ul>
         <li

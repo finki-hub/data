@@ -9,17 +9,21 @@ import {
   partnerTiers,
   projectRoles,
 } from '../../directus/extensions/directus-extension-data-operations/src/faculty/vocabulary.js';
-import { staffTemplate } from './content-collections.js';
+import { timetableTerms } from '../../directus/extensions/directus-extension-data-operations/src/teaching/vocabulary.js';
+import { courseTemplate, staffTemplate } from './content-collections.js';
 import { enumField, labelledChoices, m2o, scalar } from './fields.js';
 
 // FINKI's internal structure: the institutes with their heads and members,
 // the centers with their heads, the partner companies and institutions by
 // tier, the academic calendar of each cycle, the consultation hours of
-// staff, the research projects and their teams, and the teaching and research council
+// staff, the research projects and their teams, the teaching allocation of
+// each semester, and the teaching and research council
 // (a flag on staff, declared with staff in content-collections.ts). Data / Import faculty structure reads them from the
 // public pages of finki.ukim.mk every day and matches the people to staff
 // by their profile page, then email, then name. The photo and the biography
 // of a staff member come from the same import.
+
+const staffLabel = 'Staff member';
 
 export const instituteTemplate = '{{name}}';
 
@@ -42,6 +46,8 @@ const importedAt = (noted = false) =>
     }),
   });
 
+const allocationTemplate = '{{subject}} ({{academic_year.label}} {{term}})';
+
 export const facultyCollections: readonly ModelCollection[] = [
   {
     collection: 'faculty_body_members',
@@ -58,7 +64,7 @@ export const facultyCollections: readonly ModelCollection[] = [
       scalar('position', 'string', { ...imported, label: 'Position' }),
       m2o('staff', 'staff', {
         ...imported,
-        label: 'Staff member',
+        label: staffLabel,
         nullable: false,
         template: staffTemplate,
       }),
@@ -123,7 +129,7 @@ export const facultyCollections: readonly ModelCollection[] = [
           readOnly: true,
           template: '{{institute.name}}',
         },
-        label: 'Staff member',
+        label: staffLabel,
         nullable: false,
         template: staffTemplate,
       }),
@@ -234,7 +240,7 @@ export const facultyCollections: readonly ModelCollection[] = [
           readOnly: true,
           template: '{{day}} {{starts}} to {{ends}}: {{place}}',
         },
-        label: 'Staff member',
+        label: staffLabel,
         nullable: false,
         template: staffTemplate,
       }),
@@ -332,7 +338,7 @@ export const facultyCollections: readonly ModelCollection[] = [
           readOnly: true,
           template: '{{project.name}} ({{role}})',
         },
-        label: 'Staff member',
+        label: staffLabel,
         note: 'Empty for someone who is not in Staff.',
         template: staffTemplate,
       }),
@@ -355,6 +361,150 @@ export const facultyCollections: readonly ModelCollection[] = [
     singleton: false,
     sort: 60,
   },
+  // Who teaches each subject by the faculty's own allocation, kept apart
+  // from course_teaching, which comes from the timetables.
+  {
+    collection: 'teaching_allocations',
+    displayTemplate: allocationTemplate,
+    fields: [
+      scalar('subject', 'text', {
+        ...imported,
+        label: 'Subject',
+        note: 'As the allocation site names it.',
+        nullable: false,
+      }),
+      text('code', 'Abbreviation'),
+      scalar('semester', 'string', {
+        ...imported,
+        label: 'Semester on the site',
+        note: 'As the allocation site names it: 2026-27-W.',
+        nullable: false,
+      }),
+      m2o('academic_year', 'academic_years', {
+        ...imported,
+        label: 'Academic year',
+        template: '{{label}}',
+      }),
+      enumField(
+        'term',
+        labelledChoices(timetableTerms, { summer: 'Summer', winter: 'Winter' }),
+        { ...imported, label: 'Semester', nullable: false },
+      ),
+      scalar('first_time', 'integer', {
+        ...imported,
+        label: 'First-time students',
+        note: 'How many take it for the first time, as the site counts them; empty when it does not say.',
+      }),
+      text('page', 'Page'),
+      importedAt(),
+    ],
+    hidden: false,
+    icon: 'assignment_ind',
+    label: { plural: 'Teaching allocations', singular: 'Teaching allocation' },
+    singleton: false,
+    sort: 61,
+  },
+  {
+    collection: 'teaching_allocation_courses',
+    displayTemplate: '{{course.name}}',
+    fields: [
+      m2o('allocation', 'teaching_allocations', {
+        ...imported,
+        alias: {
+          field: 'courses',
+          fields: ['course'],
+          label: 'Courses',
+          readOnly: true,
+          template: '{{course.name}}',
+        },
+        label: 'Allocation',
+        nullable: false,
+        template: allocationTemplate,
+      }),
+      m2o('course', 'courses', {
+        ...imported,
+        alias: {
+          field: 'allocations',
+          fields: ['allocation'],
+          label: 'Teaching allocations',
+          readOnly: true,
+          template:
+            '{{allocation.academic_year.label}} {{allocation.term}}: {{allocation.subject}}',
+        },
+        label: 'Course',
+        nullable: false,
+        template: courseTemplate,
+      }),
+    ],
+    hidden: false,
+    icon: 'assignment',
+    label: {
+      plural: 'Teaching allocation courses',
+      singular: 'Teaching allocation course',
+    },
+    singleton: false,
+    sort: 62,
+  },
+  {
+    collection: 'teaching_allocation_staff',
+    displayTemplate: '{{allocation.subject}}: {{name}}',
+    fields: [
+      m2o('allocation', 'teaching_allocations', {
+        ...imported,
+        alias: {
+          field: 'teachers',
+          fields: ['name', 'lectures', 'exercises', 'labs', 'mentoring'],
+          label: 'Teachers',
+          readOnly: true,
+          template: '{{name}}',
+        },
+        label: 'Allocation',
+        nullable: false,
+        template: allocationTemplate,
+      }),
+      m2o('staff', 'staff', {
+        ...imported,
+        alias: {
+          field: 'allocations',
+          fields: ['allocation', 'lectures', 'exercises', 'labs'],
+          label: 'Teaching allocations',
+          readOnly: true,
+          template:
+            '{{allocation.academic_year.label}} {{allocation.term}}: {{allocation.subject}}',
+        },
+        label: staffLabel,
+        note: 'Empty while the allocation names no one: Демонстратор 1, Индустрија 1.',
+        template: staffTemplate,
+      }),
+      text('name', 'Name', 'text'),
+      ...(
+        [
+          ['lectures', 'Lectures'],
+          ['exercises', 'Exercises'],
+          ['labs', 'Labs'],
+        ] as const
+      ).map(([field, label]) =>
+        scalar(field, 'float', {
+          ...imported,
+          label,
+          note: 'Groups, a part of one when it is shared.',
+        }),
+      ),
+      scalar('english', 'boolean', { ...imported, label: 'English group' }),
+      scalar('mentoring', 'boolean', {
+        ...imported,
+        label: 'Mentoring',
+      }),
+    ],
+    hidden: false,
+    icon: 'supervisor_account',
+    label: {
+      plural: 'Teaching allocation teachers',
+      singular: 'Teaching allocation teacher',
+    },
+    singleton: false,
+    sort: 63,
+  },
   {
     collection: 'faculty_import_issues',
     displayTemplate: '{{body}}: {{name}}',
@@ -362,6 +512,7 @@ export const facultyCollections: readonly ModelCollection[] = [
       enumField(
         'kind',
         labelledChoices(issueKinds, {
+          allocations_page: 'Teaching allocation',
           calendar_page: 'Academic calendar',
           consultations: 'Consultation hours',
           deans_office: "Dean's office",
@@ -428,5 +579,29 @@ export const facultyKeys: readonly CompositeKey[] = [
     columns: ['staff'],
     kind: 'index',
     name: 'research_project_members_staff_index',
+  },
+  {
+    collection: 'teaching_allocation_courses',
+    columns: ['allocation', 'course'],
+    kind: 'unique',
+    name: 'teaching_allocation_courses_allocation_course_unique',
+  },
+  {
+    collection: 'teaching_allocation_courses',
+    columns: ['course'],
+    kind: 'index',
+    name: 'teaching_allocation_courses_course_index',
+  },
+  {
+    collection: 'teaching_allocation_staff',
+    columns: ['allocation'],
+    kind: 'index',
+    name: 'teaching_allocation_staff_allocation_index',
+  },
+  {
+    collection: 'teaching_allocation_staff',
+    columns: ['staff'],
+    kind: 'index',
+    name: 'teaching_allocation_staff_staff_index',
   },
 ];

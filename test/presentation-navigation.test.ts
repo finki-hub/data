@@ -145,6 +145,9 @@ describe('navigation', () => {
         'course_past_teaching',
         'course_accreditation_staff',
         'teaching_assignments',
+        'teaching_allocations',
+        'teaching_allocation_courses',
+        'teaching_allocation_staff',
       ],
       folder_theses: [
         'bachelor_theses',
